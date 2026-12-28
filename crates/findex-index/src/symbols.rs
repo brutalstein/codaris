@@ -483,9 +483,11 @@ mod tests {
         assert!(
             inspect_indexed_file_in_db(workspace.path(), &db, Path::new("../outside.rs")).is_err()
         );
-        assert!(
-            inspect_indexed_file_in_db(workspace.path(), &db, Path::new("C:\\outside.rs")).is_err()
-        );
+        #[cfg(windows)]
+        let absolute_outside = Path::new("C:\\outside.rs");
+        #[cfg(not(windows))]
+        let absolute_outside = Path::new("/outside.rs");
+        assert!(inspect_indexed_file_in_db(workspace.path(), &db, absolute_outside).is_err());
     }
 
     #[test]
