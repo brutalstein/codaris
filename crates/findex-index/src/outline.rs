@@ -15,6 +15,8 @@ use std::path::Path;
 
 const MAX_SYMBOLS: usize = 6;
 const MAX_PURPOSE: usize = 90;
+/// An entry file ranks like one that this many files import.
+const ENTRY_WEIGHT: usize = 4;
 /// Room kept for the counts of what is not listed.
 const TAIL: usize = 500;
 const HEAD: &str = "# Code map (from Findex, current files)\n\
@@ -26,6 +28,7 @@ const TOOLING: &[&str] = &["validation", "scripts", "tools", "ci", ".github"];
 
 struct File {
     path: String,
+    defined: usize,
     users: BTreeSet<usize>,
     /// Names other files import from it, with how many files do.
     wanted: HashMap<String, usize>,
@@ -105,9 +108,8 @@ fn purpose(path: &str, text: &str) -> Option<String> {
 /// Definitions worth a line number: what others import first, then the longest ones.
 fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT name, start_line, end_line, kind = 'module' FROM symbols
-         WHERE path = ?1 AND kind <> 'impl'
-           AND (kind <> 'module' OR name LIKE 'test%')
+        "SELECT name, start_line, end_line, kind IN ('impl', 'module') FROM symbols
+         WHERE path = ?1 AND (kind <> 'module' OR name LIKE 'test%')
          ORDER BY start_line, end_line DESC",
     )?;
     let rows = stmt.query_map([&file.path], |row| {
@@ -121,11 +123,11 @@ fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
     let mut found: Vec<(usize, i64, i64, String)> = Vec::new();
     let mut end = 0;
     for row in rows {
-        let (name, first, last, tests) = row?;
-        // Outermost definitions only, and nothing of an inline test module.
+        let (name, first, last, hidden) = row?;
+        // Outermost definitions only: nothing inside an `impl` or an inline test module.
         if first > end {
             end = last;
-            if tests {
+            if hidden {
                 continue;
             }
             // Overloads share a name; the first one is where reading starts.
@@ -143,6 +145,15 @@ fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
         .into_iter()
         .map(|(_, _, line, name)| format!("{name}:{line}"))
         .collect())
+}
+
+fn weight(file: &File) -> usize {
+    let name = file.path.rsplit('/').next().unwrap_or_default();
+    let entry = matches!(
+        name.split('.').next(),
+        Some("main" | "__main__" | "cli" | "app")
+    );
+    file.users.len() + if entry { ENTRY_WEIGHT } else { 0 }
 }
 
 fn product(path: &str) -> bool {
@@ -176,6 +187,7 @@ fn outline_in_db(database: &Path, max: usize) -> Result<Option<String>> {
         .iter()
         .map(|path| File {
             path: path.clone(),
+            defined: 0,
             users: BTreeSet::new(),
             wanted: HashMap::new(),
         })
@@ -189,10 +201,17 @@ fn outline_in_db(database: &Path, max: usize) -> Result<Option<String>> {
             *files[edge.to].wanted.entry(name.clone()).or_default() += 1;
         }
     }
+    let mut count = conn.prepare("SELECT count(*) FROM symbols WHERE path = ?1")?;
+    for file in &mut files {
+        file.defined = count.query_row([&file.path], |row| row.get::<_, i64>(0))? as usize;
+    }
+    // Most imported first; a program's entry is imported by nothing and still matters. Where
+    // imports are not read, the file that defines more comes first.
     files.sort_by(|a, b| {
-        (b.users.len(), a.path.matches('/').count(), &a.path).cmp(&(
-            a.users.len(),
+        (weight(b), a.path.matches('/').count(), b.defined, &a.path).cmp(&(
+            weight(a),
             b.path.matches('/').count(),
+            a.defined,
             &b.path,
         ))
     });
@@ -340,13 +359,17 @@ mod tests {
                     "tree.go",
                     "package t\ntype node struct{}\nfunc (n *node) getValue() {}\n",
                 ),
+                (
+                    "s.rs",
+                    "pub struct S;\nimpl S {\n    pub fn open(&self) {}\n}\n",
+                ),
                 ("a.py", "class Store:\n    def save(self):\n        pass\n"),
             ],
             4000,
         )
         .expect("a map");
         assert!(map.contains("getValue:3"), "{map}");
-        assert!(!map.contains("save:"), "{map}");
+        assert!(!map.contains("save:") && !map.contains("open:"), "{map}");
     }
 
     #[test]
