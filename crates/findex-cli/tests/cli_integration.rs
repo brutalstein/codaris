@@ -314,7 +314,10 @@ fn hooks_add_a_map_and_named_code_only_in_a_repository() {
         "def synchronize():\n    pass\n",
     )
     .expect("write");
-    let plain = context_of(&ask("who calls synchronize"), "UserPromptSubmit");
+    let plain = context_of(
+        &ask("resynchronized? who calls synchronize"),
+        "UserPromptSubmit",
+    );
     assert!(plain.contains("state.py:1"), "{plain}");
     for silent in [
         "devam et",

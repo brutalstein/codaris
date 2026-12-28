@@ -4,6 +4,8 @@
 //! A hook must never get in the way, so every failure ends with no output and exit code 0.
 
 use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::fmt::Write;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +21,8 @@ const PROMPT_BUDGET: usize = 1_200;
 /// A bare word this long that names exactly one definition is meant as that name.
 const MIN_PLAIN_NAME: usize = 8;
 const MAX_PLAIN_NAMES: usize = 3;
+/// Words looked up in one prompt at most, so a long one does not use up the hook's time.
+const MAX_LOOKUPS: usize = 40;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -122,17 +126,25 @@ fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {
 
 /// `text` with the words that name one definition put in backticks, if there are any.
 fn quote_names(project: &Path, database: &Path, text: &str) -> Result<Option<String>> {
-    let mut quoted = text.to_owned();
+    let mut quoted = String::with_capacity(text.len());
+    let mut asked = HashSet::new();
     let mut found = 0;
-    let words = text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
-    for word in words.filter(|word| word.len() >= MIN_PLAIN_NAME) {
-        if found == MAX_PLAIN_NAMES || quoted.contains(&format!("`{word}`")) {
-            continue;
-        }
-        let hits = findex_index::search_symbols_in_db(project, database, word, 2)?.hits;
-        if matches!(&hits[..], [hit] if hit.name.eq_ignore_ascii_case(word)) {
-            quoted = quoted.replacen(word, &format!("`{word}`"), 1);
+    let in_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    for part in text.split_inclusive(|c: char| !in_word(c)) {
+        let word = part.trim_end_matches(|c: char| !in_word(c));
+        let named = word.len() >= MIN_PLAIN_NAME
+            && found < MAX_PLAIN_NAMES
+            && asked.len() < MAX_LOOKUPS
+            && asked.insert(word)
+            && matches!(
+                &findex_index::search_symbols_in_db(project, database, word, 2)?.hits[..],
+                [hit] if hit.name.eq_ignore_ascii_case(word)
+            );
+        if named {
             found += 1;
+            let _ = write!(quoted, "`{word}`{}", &part[word.len()..]);
+        } else {
+            quoted.push_str(part);
         }
     }
     Ok((found > 0).then_some(quoted))
@@ -147,7 +159,7 @@ fn floor(text: &str, mut at: usize) -> usize {
 }
 
 /// Shortens `text` to `max` bytes. List entries go first, from the longest section, so that
-/// every section of a map keeps its strongest entries.
+/// every section keeps its strongest entries.
 fn fit(text: &str, max: usize) -> String {
     const NOTE: &str = "\n(shortened to fit)\n";
     if text.len() <= max {
