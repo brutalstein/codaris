@@ -18,8 +18,6 @@ license = "MIT"
 publish = false
 rust-version = "1.89"
 repository = "https://github.com/brutalstein/findex"
-homepage = "https://github.com/brutalstein/findex"
-description = "Local-first, evidence-backed code intelligence engine and MCP server"
 
 [workspace.dependencies]
 # Internal workspace crates

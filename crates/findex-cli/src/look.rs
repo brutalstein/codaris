@@ -402,16 +402,15 @@ fn remove(repository: &Repository) -> Result<()> {
     let db_path = index.join("index.sqlite3");
     findex_index::invalidate_cached_connection(&db_path);
     // On Unix, rename() succeeds even when another process holds the SQLite DB open.
-    // Probe an exclusive advisory lock on the DB file first so we do not unlink an
-    // actively used index out from under a live MCP session.
+    // Probe an exclusive advisory lock on the DB file first (std::fs::File::try_lock,
+    // stabilized in Rust 1.89) so we do not unlink an actively used index.
     #[cfg(unix)]
     let _lock_guard = if db_path.is_file() {
-        use fs4::fs_std::FileExt;
         let file = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .open(&db_path)?;
-        if file.try_lock_exclusive().is_err() {
+        if file.try_lock().is_err() {
             return Err(
                 format!("{repository} is in use; close the sessions that asked about it").into(),
             );

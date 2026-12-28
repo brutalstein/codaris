@@ -171,7 +171,7 @@ jobs:
   # ---------------------------------------------------------------------------
   macos:
     name: macOS (arm64 + x64 Tests, Harnesses, Package)
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 35
     permissions:
       contents: read
