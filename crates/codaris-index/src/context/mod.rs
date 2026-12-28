@@ -39,7 +39,6 @@ const MAX_SITE_FILES: usize = 400;
 const MAX_MANIFESTS: usize = 200;
 const MAX_IDENTIFIERS: usize = 3;
 const MAX_BUDGET: usize = 8000;
-const MAX_RANKED: usize = 32;
 /// Lines shown from a definition body when the task asks for the definition.
 const MAX_BODY_LINES: usize = 40;
 /// Indexed files one named file (`lib.rs`) may match, and definitions
@@ -181,6 +180,14 @@ pub fn context_in_db(
                 None => None,
             };
             let mut found = definitions(&root, &conn, &identifier, scope.as_ref(), &mut report)?;
+            let report_def_lookup =
+                report.intent == "definition" && is_report(task, &report.identifiers);
+            if report_def_lookup && found.is_empty() {
+                report.missing.push(format!(
+                    "no definition of `{identifier}` found (syntax or `fn`/`def`/`class` text)"
+                ));
+                continue;
+            }
             let exact = |d: &Evidence| {
                 let name = d.enclosing.as_deref().and_then(|e| e.split_once(' '));
                 name.is_some_and(|(_, name)| name == identifier)
@@ -1330,7 +1337,7 @@ fn subjects(
             opening: raises.map(|index| index + 1),
             costs: vec![OnceCell::new(); source.len()],
             // `kind path:first-last [enclosing]`, whose name and numbers are not known yet.
-            heading: estimate(&hit.path) + 16,
+            heading: estimate(&hit.path) + 8,
             // Secrets are masked in the lines shown, by `region`.
             lines: source.iter().map(|line| (*line).to_owned()).collect(),
             centres,
@@ -1398,30 +1405,30 @@ fn concept(
     if ranking.dense {
         report.scope = "admitted indexed files; BLAKE3 verified when read; files ranked by lexical, syntax-name and local-embedding signals, not type-resolved";
     }
-    if ranking.truncated || ranking.files.len() > MAX_RANKED {
+    let max_open = (report.budget_tokens / 120).clamp(8, 24);
+    if ranking.truncated || ranking.files.len() > max_open {
         report.truncated = true;
-        report.missing.push(format!("concept retrieval uses a bounded candidate window and at most {MAX_RANKED} ranked files; narrow the task to inspect more"));
+        report.missing.push(format!("concept retrieval uses a bounded candidate window and at most {max_open} ranked files; narrow the task to inspect more"));
     }
     let names = if tests_first {
         Vec::new()
     } else {
         report.identifiers.clone()
     };
-    let roles = ranking.files.iter();
-    let roles: Vec<_> = roles.map(|f| (f.score, is_test_path(&f.path))).collect();
+    let roles: Vec<_> = ranking.files.iter().map(|f| (f.score, false)).collect();
     let signals = regions::file_signals(&roles);
     let files: Vec<_> = ranking.files.iter().zip(signals).collect();
     let (mut hits, mut open, mut raised) = (Vec::new(), Vec::new(), Vec::new());
     // Read a page of files at once; a further page only replaces stale ones.
-    for page in files.chunks(MAX_RANKED) {
-        if hits.len() >= MAX_RANKED {
+    for page in files.chunks(max_open) {
+        if hits.len() >= max_open {
             break;
         }
         for ((hit, _), subject) in page
             .iter()
             .zip(subjects(root, conn, &ranking, page, &names)?)
         {
-            if hits.len() >= MAX_RANKED {
+            if hits.len() >= max_open {
                 break;
             }
             let Some((subject, raises)) = subject else {
@@ -1454,7 +1461,43 @@ fn concept(
     let definitions: Vec<&Evidence> = named.iter().filter(|e| e.kind == "definition").collect();
     let spent = definitions.iter().map(|e| estimate(&render_evidence(e)));
     let budget = room.saturating_sub(spent.sum());
-    let shown = regions::allocate(&open, budget, open.len(), 0.0);
+    if !tests_first {
+        let has_source = hits
+            .iter()
+            .any(|hit| is_code_path(&hit.path) && !is_test_path(&hit.path));
+        if has_source {
+            for (hit, subject) in hits.iter().zip(&mut open) {
+                if !is_code_path(&hit.path) {
+                    subject.chance *= 0.25;
+                } else if is_test_path(&hit.path) {
+                    subject.chance *= 0.35;
+                }
+            }
+            if open.len() > 3 {
+                let mut paired: Vec<_> = hits.into_iter().zip(open).collect();
+                paired.sort_by_key(|(hit, _)| {
+                    if !is_code_path(&hit.path) {
+                        2_u8
+                    } else if is_test_path(&hit.path) {
+                        1_u8
+                    } else {
+                        0_u8
+                    }
+                });
+                (hits, open) = paired.into_iter().unzip();
+            }
+        }
+    }
+    let certain = if report.budget_tokens >= 3000 {
+        6
+    } else if report.budget_tokens >= 1500 {
+        4
+    } else {
+        3
+    }
+    .min(open.len());
+    let discovery = (report.budget_tokens as f32 / 180.0).clamp(4.0, 18.0);
+    let shown = regions::allocate(&open, budget, certain, discovery);
     report.truncated |= shown.iter().any(Option::is_none);
     for ((hit, subject), lines) in hits.into_iter().zip(&open).zip(shown) {
         if let Some(lines) = lines {
@@ -3326,5 +3369,62 @@ void render_duration() {}
         let report = context_in_db(root.path(), &db, &task, 1200, SyncStats::default());
         let report = report.expect("context");
         assert!(report.evidence.is_empty() && !report.missing.is_empty());
+    }
+
+    #[test]
+    fn multi_sentence_bug_report_with_backticks_and_tests_mention_routes_to_concept() {
+        let task = "Returning `205 Reset Content` drops the response headers. \
+                    The reproduction case tests everything across the middleware stack \
+                    and verifies that headers stay intact.";
+        assert_eq!(route(task), "concept");
+        assert!(
+            !identifiers(task).contains(&"Content".to_string()),
+            "{:?}",
+            identifiers(task)
+        );
+    }
+
+    #[test]
+    fn noun_dependencies_does_not_route_to_callers() {
+        assert_eq!(route("Support Annotated dependencies"), "concept");
+        assert_eq!(route("which modules depend on `flush_pending`"), "callers");
+        assert_eq!(route("who depends on `flush_pending`"), "callers");
+    }
+
+    #[test]
+    fn concept_grows_top_source_file_past_opening_stub_when_many_files_exist() {
+        let body = "    let token = rotate_session_key(state, counter);\n".repeat(28);
+        let top = format!(
+            "pub fn rotate_session_key_handler(state: &State, counter: u32) {{\n{body}}}\n"
+        );
+        let mut files = vec![("src/session_key.rs".to_string(), top)];
+        for i in 0..14 {
+            files.push((
+                format!("src/other_{i}.rs"),
+                format!(
+                    "pub fn helper_{i}() {{\n    let _ = session_key_info();\n    let _ = {i};\n    let _ = {i} + 1;\n}}\n"
+                ),
+            ));
+        }
+        let borrowed: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
+        let (root, _state, db) = project(&borrowed);
+        for budget in [1000, 2000] {
+            let report = ask(&root, &db, "session key rotation handler", budget);
+            assert_eq!(report.ranked[0], "src/session_key.rs");
+            let first = report
+                .evidence
+                .iter()
+                .find(|e| e.path == "src/session_key.rs")
+                .expect("top file present");
+            let shown_lines = first.end_line + 1 - first.line;
+            assert!(
+                shown_lines > 10,
+                "budget {budget}: expected top source file to grow well past 3 lines, got {shown_lines}"
+            );
+            assert!(report.used_tokens <= budget);
+        }
     }
 }

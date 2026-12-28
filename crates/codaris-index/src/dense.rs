@@ -60,6 +60,11 @@ fn model() -> Option<&'static Model> {
     MODEL.get_or_init(|| Model::load().ok()).as_ref()
 }
 
+/// True when a verified optional local embedding model is installed.
+pub(crate) fn has_model() -> bool {
+    model().is_some()
+}
+
 fn model_candidate_dirs() -> Vec<std::path::PathBuf> {
     let mut dirs = Vec::new();
     if let Ok(exe) = std::env::current_exe() {

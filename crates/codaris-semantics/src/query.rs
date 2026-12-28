@@ -3,9 +3,17 @@
 
 use crate::infer::*;
 use crate::ir::*;
-use crate::resolve::{constructs, Link, LinkKind, Place, Status};
+use crate::resolve::{constructs, Link, LinkKind, Place, Status, SymSet};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+
+/// Which kinds of uses to collect in `Program::uses_filtered`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UsesKind {
+    All,
+    CallsOnly,
+    ImplementationsOnly,
+}
 
 /// Files one question may read, names a definition may go by, and places that may be resolved for it.
 const MAX_FILES: usize = 1_500;
@@ -93,6 +101,7 @@ fn stem(path: &str) -> &str {
 
 impl Program {
     /// The declaration that stands for all overloads of a function.
+    /// Prefers the declaration with a body (matching `add_target`), falling back to `.min()`.
     pub fn whole(&self, at: At) -> At {
         let def = self.def(at);
         let function = |d: DefId| {
@@ -104,9 +113,21 @@ impl Program {
         if !function(at.1) {
             return at;
         }
-        let all = def.also.iter().copied().chain([at.1]);
-        let first = all.filter(|d| function(*d)).min();
-        (at.0, first.unwrap_or(at.1))
+        if def.also.is_empty() {
+            return at;
+        }
+        let mut with_body: Option<DefId> = None;
+        let mut any: Option<DefId> = None;
+        for d in def.also.iter().copied().chain([at.1]) {
+            if !function(d) {
+                continue;
+            }
+            any = Some(any.map_or(d, |cur| cur.min(d)));
+            if self.def((at.0, d)).has_body {
+                with_body = Some(with_body.map_or(d, |cur| cur.min(d)));
+            }
+        }
+        (at.0, with_body.or(any).unwrap_or(at.1))
     }
 
     /// `Outer.inner`: the definitions around a definition, then its own name.
@@ -189,21 +210,33 @@ impl Program {
     }
 
     /// Names under which a definition can be written: its own, and those that imports, exports and constants give it.
-    fn aliases(&mut self, target: At) -> (Vec<Sym>, BTreeSet<String>, bool) {
+    /// Returns `(names, own_files, alias_files, capped)` so each pass scans only files that can hold its symbols.
+    fn aliases(&mut self, target: At) -> (Vec<Sym>, BTreeSet<String>, BTreeSet<String>, bool) {
         let mut names: Vec<Sym> = Vec::new();
-        let mut files: BTreeSet<String> = BTreeSet::new();
+        let mut own_files: BTreeSet<String> = BTreeSet::new();
+        let mut alias_files: BTreeSet<String> = BTreeSet::new();
+        let mut total_files: usize = 0;
         let mut capped = false;
         let mut queue: VecDeque<Sym> = self.def(target).name.into_iter().collect();
         let own = self.file(target.0);
         let own_name = self.def(target).name;
         let goal: Vec<At> = [target].into_iter().chain(self.twin(target)).collect();
-        files.insert(own.path.to_string());
+        if own_name.is_some() {
+            own_files.insert(own.path.to_string());
+        } else {
+            alias_files.insert(own.path.to_string());
+        }
+        total_files += 1;
         let mut modules: BTreeSet<String> = BTreeSet::new();
         if self.def(target).name.is_none() {
             modules.insert(own.path.to_string());
         }
         loop {
             while let Some(name) = queue.pop_front() {
+                if self.worked >= self.patience {
+                    capped = true;
+                    break;
+                }
                 if names.contains(&name) || name == self.s.default && Some(name) != own_name {
                     continue;
                 }
@@ -212,28 +245,58 @@ impl Program {
                     break;
                 }
                 names.push(name);
+                let is_own = Some(name) == own_name;
                 let found = self.source.containing(&self.text(name));
                 for path in found {
-                    if files.len() >= MAX_FILES && !files.contains(&path) {
+                    if self.worked >= self.patience {
                         capped = true;
                         break;
                     }
+                    let seen = own_files.contains(&path) || alias_files.contains(&path);
+                    if total_files >= MAX_FILES && !seen {
+                        capped = true;
+                        break;
+                    }
+                    if !seen {
+                        total_files += 1;
+                    }
                     let Some(file) = self.load(&path) else {
-                        files.insert(path);
+                        if is_own {
+                            own_files.insert(path);
+                        } else {
+                            alias_files.insert(path);
+                        }
                         continue;
                     };
                     if self.renamed(file, name, &goal, &mut queue) {
                         modules.insert(path.clone());
                     }
-                    files.insert(path);
+                    if is_own {
+                        own_files.insert(path);
+                    } else {
+                        alias_files.insert(path);
+                    }
                 }
+            }
+            if self.worked >= self.patience {
+                capped = true;
+                break;
             }
             // `export default f`, `module.exports = f`: whoever imports that file chooses the name.
             let Some(module) = modules.pop_first() else {
                 break;
             };
             let word = stem(&module).to_owned();
-            for path in self.source.containing(&word).into_iter().take(MAX_FILES) {
+            // Pre-filter default-export importers by `/{word}` so short stems like `locales/no.ts`
+            // ("no") do not load hundreds of unrelated files mentioning "no" in code or prose.
+            let mut candidates = self.source.containing(&format!("/{word}"));
+            if candidates.is_empty() && word.len() > 2 {
+                let bare = self.source.containing(&word);
+                if bare.len() <= 64 {
+                    candidates = bare;
+                }
+            }
+            for path in candidates.into_iter().take(MAX_FILES) {
                 let Some(file) = self.load(&path) else {
                     continue;
                 };
@@ -261,7 +324,7 @@ impl Program {
                 }
             }
         }
-        (names, files, capped)
+        (names, own_files, alias_files, capped)
     }
 
     /// Collects the other names a file gives to `name`; `true` when it is what the file exports as a whole. Only
@@ -273,21 +336,35 @@ impl Program {
             Value(ExprId),
             Export,
         }
+        let is_method = goal
+            .iter()
+            .all(|g| matches!(self.def(*g).this, This::Def(_)));
         let f = self.file(file);
         let is = |e: ExprId| last_name(&f, e) == Some(name);
         let mut found: BTreeMap<Sym, Vec<Way>> = BTreeMap::new();
         for (scope, one) in f.scopes.iter().enumerate() {
             for (local, bindings) in &one.names {
-                let same = |b: &Binding| match &b.kind {
-                    Bind::Import(_, Some(n), _) => *n == name,
-                    Bind::Var(var) => match var.path[..] {
-                        [] => var.from == From::Value && var.value.is_some_and(is),
-                        [crate::ir::Step::Key(key)] => key == name,
+                if *local == name {
+                    continue;
+                }
+                let mut matched = false;
+                for b in bindings {
+                    matched = match &b.kind {
+                        Bind::Import(module, Some(n), _) if *n == name => {
+                            !is_method && !matches!(self.module(file, *module), Slot::Outside)
+                        }
+                        Bind::Var(var) => match var.path[..] {
+                            [] => var.from == From::Value && var.value.is_some_and(is),
+                            [crate::ir::Step::Key(key)] => key == name,
+                            _ => false,
+                        },
                         _ => false,
-                    },
-                    _ => false,
-                };
-                if *local != name && bindings.iter().any(same) {
+                    };
+                    if matched {
+                        break;
+                    }
+                }
+                if matched {
                     let way = Way::Bound(scope as ScopeId);
                     found.entry(*local).or_default().push(way);
                 }
@@ -310,15 +387,24 @@ impl Program {
             is(e) || matches!(f.literal(e), Some(d) if f.defs[d as usize].name == Some(name))
         });
         for (as_name, exports) in &f.exports {
-            let same = |e: &Export| match e {
-                Export::Local(n) | Export::From(_, n) => *n == name,
-                Export::Value(value) => {
-                    let own = |d: DefId| f.defs[d as usize].name == Some(name);
-                    is(*value) || f.literal(*value).is_some_and(own)
+            let mut matched = false;
+            for e in exports {
+                matched = match e {
+                    Export::Local(n) => *n == name,
+                    Export::From(module, n) if *n == name => {
+                        !is_method && !matches!(self.module(file, *module), Slot::Outside)
+                    }
+                    Export::Value(value) => {
+                        let own = |d: DefId| f.defs[d as usize].name == Some(name);
+                        is(*value) || f.literal(*value).is_some_and(own)
+                    }
+                    Export::From(..) | Export::Namespace(_) => false,
+                };
+                if matched {
+                    break;
                 }
-                Export::Namespace(_) => false,
-            };
-            if exports.iter().any(same) {
+            }
+            if matched {
                 if *as_name == self.s.default {
                     whole = true;
                 } else if *as_name != name {
@@ -341,6 +427,12 @@ impl Program {
             if leads {
                 queue.push_back(other);
             }
+        }
+        if whole {
+            self.begin();
+            let hits = self.exported(file, self.s.default, Space::Any, &mut HashSet::new());
+            let to = self.leads_to(&hits);
+            whole = to.iter().any(|t| goal.contains(&self.whole(*t)));
         }
         whole
     }
@@ -375,15 +467,15 @@ impl Program {
         let held = top.filter(|(_, all)| all.iter().any(|b| matches!(b.kind, Bind::Var(_))));
         let mut names: Vec<Sym> = held.map(|(name, _)| *name).collect();
         names.sort_by_key(|n| self.text(*n));
-        let words: HashSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
+        let syms = SymSet::from_iter(names.iter().copied());
         let mut paths: BTreeSet<String> = BTreeSet::new();
-        for word in &words {
-            paths.extend(self.source.containing(word));
+        for name in &names {
+            paths.extend(self.source.containing(&self.text(*name)));
         }
         let capped = paths.len() > MAX_FILES;
         let mut out = Vec::new();
         for other in paths.iter().filter(|p| *p != path).take(MAX_FILES) {
-            for (link, _) in self.resolved(other, &|name| words.contains(name)) {
+            for (link, _) in self.resolved_syms(other, &syms, UsesKind::All) {
                 if link.variable == Some(file) {
                     out.push(link);
                 }
@@ -392,14 +484,23 @@ impl Program {
         (out, capped)
     }
 
-    /// One line of a file, as it was read.
+    /// One line of a file, as it was read, in O(1) via `f.lines`.
     pub fn line(&mut self, path: &str, line: u32) -> Option<String> {
         let file = self.load(path)?;
         let f = &self.files[file as usize];
-        f.source
-            .lines()
-            .nth(line as usize - 1)
-            .map(ToOwned::to_owned)
+        let index = (line as usize).checked_sub(1)?;
+        let start = *f.lines.get(index)? as usize;
+        if start >= f.source.len() {
+            return None;
+        }
+        let end = f
+            .lines
+            .get(index + 1)
+            .map_or(f.source.len(), |&next| next as usize);
+        let slice = f.source.get(start..end)?;
+        let slice = slice.strip_suffix('\n').unwrap_or(slice);
+        let slice = slice.strip_suffix('\r').unwrap_or(slice);
+        Some(slice.to_owned())
     }
 
     /// Did a file parse in full?
@@ -471,15 +572,26 @@ impl Program {
 
     /// Everything that calls, names, imports, extends or replaces a definition.
     pub fn incoming(&mut self, target: At) -> Incoming {
-        let mut out = self.uses(&[target]);
+        self.incoming_filtered(target, UsesKind::All)
+    }
+
+    /// Uses of a definition restricted to `kind`, excluding unrelated `Elsewhere` hits.
+    pub fn incoming_filtered(&mut self, target: At, kind: UsesKind) -> Incoming {
+        let mut out = self.uses_filtered(&[target], kind);
         out.relations.retain(|r| r.tier < Tier::Elsewhere);
         out
     }
 
     /// Every place that writes the name of one of these definitions, and which of them it is bound to, if any.
     pub fn uses(&mut self, wanted: &[At]) -> Incoming {
+        self.uses_filtered(wanted, UsesKind::All)
+    }
+
+    /// Places writing one of these definitions, pushing `UsesKind` filtering into file link scanning.
+    pub fn uses_filtered(&mut self, wanted: &[At], kind: UsesKind) -> Incoming {
         let mut names: Vec<Sym> = Vec::new();
-        let mut files: BTreeSet<String> = BTreeSet::new();
+        let mut own_files: BTreeSet<String> = BTreeSet::new();
+        let mut alias_files: BTreeSet<String> = BTreeSet::new();
         let mut capped = false;
         let mut targets: Vec<(At, usize)> = Vec::new();
         let mut above: Vec<(At, usize)> = Vec::new();
@@ -487,64 +599,91 @@ impl Program {
         for (index, target) in wanted.iter().enumerate() {
             let target = self.whole(*target);
             own.extend(self.def(target).name);
-            let (more, places, cut) = self.aliases(target);
+            let (more, own_places, alias_places, cut) = self.aliases(target);
             capped |= cut;
             names.extend(more);
-            files.extend(places);
+            own_files.extend(own_places);
+            alias_files.extend(alias_places);
             targets.push((target, index));
             targets.extend(self.twin(target).map(|t| (t, index)));
-            above.extend(self.replaced(target).into_iter().map(|t| (t, index)));
+            if kind != UsesKind::ImplementationsOnly {
+                above.extend(self.replaced(target).into_iter().map(|t| (t, index)));
+            }
         }
-        let words: BTreeSet<String> = names.iter().map(|n| self.text(*n).to_string()).collect();
-        let own: BTreeSet<String> = own.iter().map(|n| self.text(*n).to_string()).collect();
+        let own_syms = SymSet::from_iter(own.iter().copied());
+        let alias_syms =
+            SymSet::from_iter(names.iter().copied().filter(|s| !own_syms.contains(*s)));
+        let own_words: BTreeSet<String> = own.iter().map(|n| self.text(*n).to_string()).collect();
+        let alias_words: BTreeSet<String> = names
+            .iter()
+            .copied()
+            .filter(|s| !own_syms.contains(*s))
+            .map(|n| self.text(n).to_string())
+            .collect();
         let mut out = Incoming {
-            names: words.difference(&own).cloned().collect(),
+            names: alias_words.into_iter().collect(),
             ..Incoming::default()
         };
         let mut places = 0;
         // Its own names first: an alias as common as `parse` must not use up what the question may cost.
-        let passes = [true, false].into_iter();
-        let work = passes.flat_map(|first| files.iter().map(move |path| (first, path)));
-        for (first, path) in work {
-            if !first && out.names.is_empty() {
-                break;
-            }
-            if self.load(path).is_none() {
-                out.unread += usize::from(first);
+        let passes: [(bool, &BTreeSet<String>, &SymSet); 2] = [
+            (true, &own_files, &own_syms),
+            (false, &alias_files, &alias_syms),
+        ];
+        'passes: for (first, pass_files, syms) in passes {
+            if syms.is_empty() {
                 continue;
             }
-            out.files += usize::from(first);
-            if places > MAX_PLACES {
-                capped = true;
-                break;
-            }
-            let asked = |name: &str| words.contains(name) && own.contains(name) == first;
-            for (link, to) in self.resolved(path, &asked) {
-                places += 1;
-                let hit = |all: &[(At, usize)]| {
-                    to.iter().find_map(|t| {
-                        let t = self.whole(*t);
-                        all.iter().find(|(a, _)| *a == t).copied()
-                    })
-                };
-                let bound = hit(&targets);
-                let replaced = hit(&above).filter(|_| link.kind == LinkKind::Call);
-                let unknown = matches!(link.status, Status::Unresolved | Status::Value);
-                let tier = match (bound, replaced) {
-                    (Some(_), _) if link.compiled => Tier::Compiler,
-                    (Some(_), _) => Tier::Inferred,
-                    (None, Some(_)) => Tier::Possible,
-                    _ if !own.contains(&link.name) => continue,
-                    _ if unknown => Tier::Unresolved,
-                    _ => Tier::Elsewhere,
-                };
-                let through = replaced.filter(|_| bound.is_none());
-                out.relations.push(Relation {
-                    link,
-                    tier,
-                    target: bound.or(replaced).map(|(_, index)| index),
-                    through: through.map(|(t, _)| self.place(t)),
-                });
+            for path in pass_files {
+                if self.worked >= self.patience {
+                    capped = true;
+                    break 'passes;
+                }
+                let seen_before = !first && own_files.contains(path);
+                if self.load(path).is_none() {
+                    if !seen_before {
+                        out.unread += 1;
+                    }
+                    continue;
+                }
+                if !seen_before {
+                    out.files += 1;
+                }
+                if places > MAX_PLACES {
+                    capped = true;
+                    break 'passes;
+                }
+                for (link, to) in self.resolved_syms(path, syms, kind) {
+                    places += 1;
+                    let hit = |all: &[(At, usize)]| {
+                        to.iter().find_map(|t| {
+                            let t = self.whole(*t);
+                            all.iter().find(|(a, _)| *a == t).copied()
+                        })
+                    };
+                    let bound = hit(&targets);
+                    let replaced = hit(&above).filter(|_| link.kind == LinkKind::Call);
+                    let unknown = matches!(link.status, Status::Unresolved | Status::Value);
+                    let tier = match (bound, replaced) {
+                        (Some(_), _) if link.compiled => Tier::Compiler,
+                        (Some(_), _) => Tier::Inferred,
+                        (None, Some(_)) => Tier::Possible,
+                        _ if !own_words.contains(&link.name) => continue,
+                        _ if unknown => Tier::Unresolved,
+                        _ => Tier::Elsewhere,
+                    };
+                    let through = replaced.filter(|_| bound.is_none());
+                    out.relations.push(Relation {
+                        link,
+                        tier,
+                        target: bound.or(replaced).map(|(_, index)| index),
+                        through: through.map(|(t, _)| self.place(t)),
+                    });
+                }
+                if self.worked >= self.patience {
+                    capped = true;
+                    break 'passes;
+                }
             }
         }
         out.capped = capped;
@@ -630,11 +769,16 @@ impl Program {
                 }
             }
         }
+        let kind = if all {
+            UsesKind::All
+        } else {
+            UsesKind::CallsOnly
+        };
         while let Some((at, steps, next, tier)) = queue.pop_front() {
             if steps >= depth {
                 continue;
             }
-            let found = self.incoming(at);
+            let found = self.incoming_filtered(at, kind);
             out.capped |= found.capped;
             out.unread += found.unread;
             // One step per caller: its surest and first call.

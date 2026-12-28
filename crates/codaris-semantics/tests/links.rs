@@ -411,3 +411,100 @@ fn scan_ambient_only_reads_declaration_or_declare_candidates() {
         "scan_ambient read too many non-ambient files: {reads:?}"
     );
 }
+
+#[test]
+fn uses_filtered_respects_calls_only_and_implementations_only() {
+    use codaris_semantics::UsesKind;
+    let mut program = program(&[
+        (
+            "base.ts",
+            "export class Base {\n  run(): number { return 1; }\n}\nexport function helper() { return 2; }\n",
+        ),
+        (
+            "sub.ts",
+            "import { Base, helper } from './base';\nexport class Sub extends Base {\n  run(): number { return helper(); }\n}\nexport function drive(b: Base) {\n  const fnRef = helper;\n  const methodRef = b.run;\n  b.run();\n  return [fnRef, methodRef];\n}\n",
+        ),
+    ]);
+    let base_class = program.definitions_of("Base", None, Some("base.ts"));
+    let base_run = program.definitions_of("run", Some("Base"), Some("base.ts"));
+    let helper = program.definitions_of("helper", None, Some("base.ts"));
+    assert_eq!(base_class.len(), 1);
+    assert_eq!(base_run.len(), 1);
+    assert_eq!(helper.len(), 1);
+
+    let helper_calls = program.uses_filtered(&helper, UsesKind::CallsOnly);
+    assert!(!helper_calls.relations.is_empty());
+    assert!(
+        helper_calls
+            .relations
+            .iter()
+            .all(|r| r.link.kind == LinkKind::Call),
+        "CallsOnly returned non-call links: {:?}",
+        helper_calls
+            .relations
+            .iter()
+            .map(|r| r.link.kind)
+            .collect::<Vec<_>>()
+    );
+    let helper_all = program.uses(&helper);
+    assert!(helper_all
+        .relations
+        .iter()
+        .any(|r| r.link.kind == LinkKind::Import));
+    assert!(helper_all
+        .relations
+        .iter()
+        .any(|r| r.link.kind == LinkKind::Reference));
+
+    let run_calls = program.uses_filtered(&base_run, UsesKind::CallsOnly);
+    assert_eq!(run_calls.relations.len(), 1);
+    assert_eq!(run_calls.relations[0].link.kind, LinkKind::Call);
+    assert_eq!(run_calls.relations[0].link.line, 8);
+
+    let run_impls = program.uses_filtered(&base_run, UsesKind::ImplementationsOnly);
+    assert_eq!(run_impls.relations.len(), 1);
+    assert_eq!(run_impls.relations[0].link.kind, LinkKind::Override);
+    assert_eq!(run_impls.relations[0].link.line, 3);
+
+    let base_impls = program.uses_filtered(&base_class, UsesKind::ImplementationsOnly);
+    assert_eq!(base_impls.relations.len(), 1);
+    assert_eq!(base_impls.relations[0].link.kind, LinkKind::Base);
+    assert_eq!(base_impls.relations[0].link.line, 2);
+}
+
+#[test]
+fn whole_prefers_overload_declaration_with_body() {
+    let mut program = program(&[
+        (
+            "overloads.ts",
+            "export function createMachine(id: string): string;\nexport function createMachine(id: string, strict: boolean): string;\nexport function createMachine(id: string, strict?: boolean): string {\n  return strict ? id.toUpperCase() : id;\n}\n",
+        ),
+        (
+            "ambient.d.ts",
+            "export declare function build(a: string): string;\nexport declare function build(a: number): number;\n",
+        ),
+    ]);
+    let defs = program.definitions_of("createMachine", None, Some("overloads.ts"));
+    assert_eq!(defs.len(), 1);
+    let place = program.place(defs[0]);
+    assert_eq!(
+        place.line, 3,
+        "expected body declaration on line 3, got {place:?}"
+    );
+    assert_eq!(
+        program.definition_at("overloads.ts", 1),
+        Some(defs[0]),
+        "signature at line 1 should canonicalize to body at line 3"
+    );
+    assert_eq!(
+        program.line("overloads.ts", 3).as_deref(),
+        Some("export function createMachine(id: string, strict?: boolean): string {")
+    );
+    assert_eq!(program.line("overloads.ts", 0), None);
+    assert_eq!(program.line("overloads.ts", 99), None);
+
+    // Bodyless overloads fall back deterministically to the first declaration.
+    let ambient = program.definitions_of("build", None, Some("ambient.d.ts"));
+    assert_eq!(ambient.len(), 1);
+    assert_eq!(program.place(ambient[0]).line, 1);
+}

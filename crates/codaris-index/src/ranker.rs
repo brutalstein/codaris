@@ -946,7 +946,19 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             .sum()
     };
 
-    let squashed_task = squashed(&query.task);
+    let task_tokens: Vec<String> = query
+        .task
+        .split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_')))
+        .map(squashed)
+        .filter(|t| !t.is_empty())
+        .collect();
+    let task_whole: HashSet<&str> = task_tokens.iter().map(String::as_str).collect();
+    let mut task_phrases: HashSet<String> = task_tokens.iter().cloned().collect();
+    for width in [2, 3] {
+        for window in task_tokens.windows(width) {
+            task_phrases.insert(window.concat());
+        }
+    }
     let squashed_names: HashSet<String> = query.names.iter().map(|n| squashed(n)).collect();
     let mut ranked = Vec::with_capacity(candidates.len());
     let mut summaries = Vec::with_capacity(candidates.len());
@@ -965,9 +977,22 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             .and_then(|s| s.to_str())
             .unwrap_or_default();
         let directory = directory(&candidate.path);
-        let stem_words: HashSet<String> = stems(stem_name).collect();
-        let covered = query.mask(stem_name);
-        let dir_mask = query.mask(directory);
+        let (effective_stem, effective_dir) =
+            if matches!(stem_name, "index" | "mod" | "__init__" | "package-info")
+                && !directory.is_empty()
+            {
+                let (grandparent, parent) = directory.rsplit_once('/').unwrap_or(("", directory));
+                if !parent.is_empty() && !is_generic_dir(parent) {
+                    (parent, grandparent)
+                } else {
+                    (stem_name, directory)
+                }
+            } else {
+                (stem_name, directory)
+            };
+        let stem_words: HashSet<String> = stems(effective_stem).collect();
+        let covered = query.mask(effective_stem);
+        let dir_mask = query.mask(effective_dir);
         counts.fill(0.0);
         by_passage.clear();
         for (term, key) in keys.iter().enumerate() {
@@ -987,10 +1012,15 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
         let mut passages: Vec<f32> = by_passage.values().copied().collect();
         passages.sort_by(|a, b| b.total_cmp(a));
         let defines = query.names.iter().filter(|n| summary.defines(n)).count();
-        let key = squashed(stem_name);
+        let key = squashed(effective_stem);
         let flag = |on: bool| f32::from(u8::from(on));
         let other_role = context::is_test_path(&candidate.path) && !query.about_tests
             || context::is_vendored_path(&candidate.path);
+        let stem_in_task = !other_role
+            && ((key.len() > 3 && task_phrases.contains(&key))
+                || (key.len() == 3
+                    && task_whole.contains(key.as_str())
+                    && !FILLER.contains(&key.as_str())));
         let signals: Signals = [
             bm25(&counts, summary.words(), mean_words),
             bm25(&in_outline, summary.outline_words() + 1.0, mean_outline),
@@ -1017,7 +1047,7 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             candidate.similar[1].max(0.0),
             candidate.similar[2].max(0.0),
             // A test named after the subject points at the subject, not at itself.
-            flag(!other_role && key.len() > 3 && squashed_task.contains(&key)),
+            flag(stem_in_task),
             query.weight(covered | dir_mask) / total,
             0.0,
             0.0,
@@ -1140,6 +1170,22 @@ fn directory(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(directory, _)| directory)
 }
 
+pub(crate) fn is_generic_dir(dir: &str) -> bool {
+    matches!(
+        dir.to_ascii_lowercase().as_str(),
+        "src"
+            | "lib"
+            | "pkg"
+            | "packages"
+            | "app"
+            | "core"
+            | "internal"
+            | "crates"
+            | "dist"
+            | "build"
+    )
+}
+
 /// Similarities of the files in `HashMap` order: best passage, next three, outline.
 pub(crate) type Similar = HashMap<i64, [f32; 3]>;
 
@@ -1255,5 +1301,51 @@ mod tests {
                 "M.load"
             ]
         );
+    }
+
+    #[test]
+    fn barrel_folder_stem_outranks_false_camelcase_substring_match() {
+        let (_dir, conn) = index(&[
+            (
+                "src/middleware/serve-static/index.ts",
+                "export const serveStatic = (opts: { rewriteRequestPath?: (p: string) => string }) => {\n  const path = opts.rewriteRequestPath ? opts.rewriteRequestPath('/a') : '/a'\n  return path\n}\n",
+            ),
+            (
+                "src/request.ts",
+                "export class HonoRequest {\n  checkRequest() { return this.rewriteRequestPath('/a') }\n  rewriteRequestPath(p: string) { return p }\n}\n",
+            ),
+        ]);
+        let ranking =
+            rank_files(&conn, "serve-static: check rewriteRequestPath", false).expect("rank");
+        let paths: Vec<_> = ranking.files.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(
+            paths[0], "src/middleware/serve-static/index.ts",
+            "barrel folder stem should outrank request.ts: {paths:?}"
+        );
+        let serve = &ranking.files[0];
+        let req = ranking
+            .files
+            .iter()
+            .find(|r| r.path == "src/request.ts")
+            .expect("request.ts");
+        assert_eq!(serve.signals[16], 1.0, "serve-static matches stem_in_task");
+        assert_eq!(
+            req.signals[16], 0.0,
+            "request must not false-match inside rewriteRequestPath"
+        );
+    }
+
+    #[test]
+    fn three_char_standalone_token_matches_barrel_stem_in_task() {
+        let (_dir, conn) = index(&[
+            (
+                "src/middleware/jwk/index.ts",
+                "export const jwk = () => verifyToken()\n",
+            ),
+            ("src/other.ts", "export const verifyToken = () => 'jwk'\n"),
+        ]);
+        let ranking = rank_files(&conn, "jwk verifyToken", false).expect("rank");
+        assert_eq!(ranking.files[0].path, "src/middleware/jwk/index.ts");
+        assert_eq!(ranking.files[0].signals[16], 1.0);
     }
 }

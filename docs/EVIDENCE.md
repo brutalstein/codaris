@@ -1,9 +1,18 @@
 # Evidence status
 
-Living summary of what Codaris has demonstrated, as of **2026-12-28**
-(version 0.3.0). Every number points to a committed run under
+Living summary of what Codaris has demonstrated, as of **2026-12-29**
+(version 0.4.0). Every number points to a committed run under
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten.
+
+## Independent 10-competitor benchmarks & v0.4.0 upgrades — 2026-12-29
+
+Zero-author-bias head-to-head evaluation on **6 pinned independent public OSS repositories** (`psf/requests`, `BurntSushi/ripgrep`, `honojs/hono`, `colinhacks/zod`, `statelyai/xstate`, `fastapi/fastapi`; 7,989 tracked files) against **10 real installed competitors** (`ripgrep 16.0.0`, `git grep 2.51.2`, `Universal Ctags 6.2.1`, `ast-grep 0.44.1`, `Semble 0.9.2`, `codebase-memory-mcp 0.13.0`, `Repowise 0.66.0`, `Graphify 0.9.137`, `Repomix 1.19.0`) graded against **TypeScript 7.1.2**, **Pyright 1.1.414**, **tree-sitter-rust**, and **180 real unseen git commits** (0 filenames; Codaris purely lexical, 0 MB model):
+- **Static call graphs & multi-hop (200 targets, 411 GT edges, 125 2–4-hop chains):** `v0.3.0 → v0.4.0` pooled Caller F1 **`97.2% → 98.2%`** (`+10.0 pp` over #2 `Repowise 88.2%`), pooled Multi-Hop **`94.4/95.2% → 97.6%`** (`122/125`; `xstate` `80/84% → 96.0%`), **`0.0%` false completeness (`0/125`)**, median repo p50 **`3.56 → 2.01 ms`**, max repo p95 **`534.2 → 95.8 ms` (5.57× faster)**. **Honest limits:** 2 ultra-common `trace(callers)` targets still spike (`3,848 ms` `xstate`, `1,136 ms` `fastapi`), and `codaris_trace` remains TS/JS/Python-only (`0%` on Rust `ripgrep`; fallback `codaris_context` has `45.9%` wrong-type callers on overloaded Rust methods vs. `0%` for `Repowise`/`CBM`/`Graphify`).
+- **Zero-bias bug-fix retrieval (180 real git commits, 0 filenames):** Full reports `codaris_context` Hit@1 **`63.3% → 68.3%`** (`+6.1 pp` over hybrid neural `Semble 0.9.2`), MRR@10 **`0.721 → 0.761`** (`+4.5 pp` vs. `Semble 0.717`, `p>0 = 0.968`), p95 **`284.5 → 113.0 ms`**; short queries `#1` on every metric (`56.7%` H@1 / `0.674` MRR / `0.701` NDCG; 95% CI vs. `Semble` still crosses zero); crushes `ripgrep_bm25`, `ctags`, and `CBM` by `+0.25 to +0.34` MRR (`p>0 = 1.000`).
+- **Speed, indexing & 1-file edit latency (90 mined symbols × 6 repos):** Warm MCP `codaris_search` p50 **`13.16 → 4.38 ms` (3.0× faster, beats `Semble` `6.03 ms` pooled)** and p99 **`48.8 → 14.0 ms`**; `codaris_find_symbol` **`0.48 ms`** p50 / **`1.46 ms`** p99; `codaris_rank` **`8.00 ms`** p50; cold CLI `codaris search` p95 **`635.4 → 178.8 ms` (3.55× faster)**; `fastapi` cold index **`5.97 → 3.95 s` (1.51×)**; 1-file edit **`32.4–44.2 ms`** (beats stateless `rg` `48–107 ms` on all 3 repos). **Honest limits:** cold CLI p50 (`139 ms`) still trails stateless `rg` (`45 ms`), and `fastapi` disk (`49 MB`) trails `ctags` (`9.3 MB`) and `Semble` (`24.1 MB`).
+- **Token-budget context packing & staleness safety (75 commits × 4 budgets):** `codaris_context` now leads `Semble` on Hunk Recall at `500`, `1,000`, and `2,000` tokens (`0.223 vs 0.191` @ 1k, `0.261 vs 0.253` @ 2k), boosts Target-File Precision `1.5×–4.7×` (`0.116 → 0.550` @ 2k), beats `head-1` on single-file commits @ 2k (`0.289 vs 0.210`), and remains the **only indexed tool with `0/2` deleted symbols and `0/2` stale lines** after live disk mutation. **Honest tradeoff:** deeper top-file packing lowered File Recall (`0.835 → 0.602` @ 2k) and 4k Hunk Recall (`0.332` vs. `Semble` `0.373`).
+- Full tables, methodology, pinned SHAs, and raw JSON links: [`docs/BENCHMARKS.md`](BENCHMARKS.md) and [`validation/results/20261229-independent-competitors/NOTE.md`](../validation/results/20261229-independent-competitors/NOTE.md).
 
 ## Production engine & native Windows benchmarks (v0.3.0) — 2026-12-28
 

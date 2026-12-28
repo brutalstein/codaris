@@ -402,3 +402,39 @@ fn a_cut_impact_answer_says_so() {
     let all = impact(root, Path::new("limits.ts"), 1, 8).expect("impact");
     assert!(all.hits.len() == 5 && !all.truncated);
 }
+
+#[test]
+fn trace_path_uses_forward_walker_for_overloads_and_dispatch() {
+    let project = tempdir().expect("root");
+    let root = project.path();
+    write(
+        root,
+        "machine.ts",
+        "export interface Runner { exec(): void; }\nexport class ConcreteRunner implements Runner {\n  exec(): void { finish(); }\n}\nexport function finish(): void {}\nexport function createMachine(a: string): void;\nexport function createMachine(a: string, b: number): void;\nexport function createMachine(a: string, b?: number): void {\n  if (b !== undefined) { finish(); }\n}\nexport function boot(r: Runner): void {\n  createMachine('ok', 1);\n  r.exec();\n}\n",
+    );
+    let mut direct = question(Relationship::Path, "finish");
+    direct.from = Some("boot".to_owned());
+    direct.depth = 4;
+    let direct_ans = trace(root, &direct).expect("direct path");
+    assert_eq!(direct_ans.rows.len(), 2);
+    assert_eq!(direct_ans.rows[0].to[0].name, "createMachine");
+    assert_eq!(direct_ans.rows[0].to[0].line, 8);
+    assert_eq!(direct_ans.rows[1].to[0].name, "finish");
+
+    let mut dispatch = question(Relationship::Path, "ConcreteRunner.exec");
+    dispatch.from = Some("boot".to_owned());
+    dispatch.depth = 4;
+    let dispatch_ans = trace(root, &dispatch).expect("dispatch path");
+    assert_eq!(dispatch_ans.rows.len(), 1);
+    assert_eq!(
+        serde_json::to_value(dispatch_ans.rows[0].tier).expect("tier"),
+        "possible"
+    );
+    assert_eq!(
+        dispatch_ans.rows[0]
+            .bound_to
+            .as_ref()
+            .map(|d| d.name.as_str()),
+        Some("Runner.exec")
+    );
+}

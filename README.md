@@ -99,7 +99,23 @@ claude plugin install codaris@codaris-marketplace
 
 ## Where Codaris Stands Today (Objective Competitive Assessment)
 
-Every claim in this repository is backed by committed raw runs under [`validation/results/`](validation/results/) and summarized in [`docs/EVIDENCE.md`](docs/EVIDENCE.md). All charts below are generated programmatically from committed JSON artifacts by [`docs/assets/render.py`](docs/assets/render.py) — zero hand-edited numbers.
+Every claim in this repository is backed by committed raw runs under [`validation/results/`](validation/results/), summarized in [`docs/EVIDENCE.md`](docs/EVIDENCE.md), and detailed across **10 real installed open-source competitors on 6 pinned public repositories** in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). All charts below are generated programmatically from committed JSON artifacts by [`docs/assets/render.py`](docs/assets/render.py) — zero hand-edited numbers.
+
+### Independent 10-Competitor Head-to-Head (`v0.3.0` → `v0.4.0`, Zero Author Queries)
+
+Evaluated head-to-head on native Windows x64 across **6 pinned public repositories** (`psf/requests`, `BurntSushi/ripgrep`, `honojs/hono`, `colinhacks/zod`, `statelyai/xstate`, `fastapi/fastapi` — 7,989 files) using **TypeScript 7.1.2**, **Pyright 1.1.414**, **tree-sitter-rust**, and **180 real git commits** (0 filenames; Codaris purely lexical, 0 MB model):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-independent-accuracy-dark.svg">
+  <img src="docs/assets/benchmark-independent-accuracy-light.svg" width="100%" alt="Independent accuracy benchmarks comparing Codaris v0.3.0 and v0.4.0 against Semble 0.9.2, Repowise 0.66.0, Graphify 0.9.137, codebase-memory-mcp 0.13.0, Universal Ctags 6.2.1, ripgrep 16.0.0, ast-grep 0.44.1, and head-1 control.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-independent-speed-dark.svg">
+  <img src="docs/assets/benchmark-independent-speed-light.svg" width="100%" alt="Independent speed and latency benchmarks comparing Codaris v0.3.0 and v0.4.0 against Semble 0.9.2, ripgrep 16.0.0, git grep 2.51.2, Universal Ctags 6.2.1, ast-grep 0.44.1, and codebase-memory-mcp 0.13.0.">
+</picture>
+
+> See **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)** for full per-repo tables, paired `v0.3.0 → v0.4.0` deltas, Repomix whole-repo packing, live-disk staleness audit (`0/2` stale lines — only passing indexed tool), and honest remaining weak spots (`xstate` single-query `trace(callers)` p99 `1,916 ms`, Rust non-typed call graphs, cold CLI p50 vs. `rg`, and 4k-budget file recall tradeoff).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/competitive-scorecard-dark.svg">

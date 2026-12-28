@@ -457,10 +457,18 @@ impl Program {
         self.steps >= MAX_STEPS
     }
 
+    /// Number of currently memoized type queries.
+    pub(crate) fn memo_len(&self) -> usize {
+        self.memo.len()
+    }
+
     /// Counts work; `false` once the budget is gone.
     pub(crate) fn step(&mut self, cost: u32) -> bool {
         self.steps = self.steps.saturating_add(cost);
-        if self.steps >= MAX_STEPS || self.active.len() >= MAX_ACTIVE {
+        if self.steps >= MAX_STEPS {
+            return false;
+        }
+        if self.active.len() >= MAX_ACTIVE {
             self.low = 0;
             return false;
         }
@@ -484,6 +492,7 @@ impl Program {
             return Ty::Unknown;
         }
         self.active.insert(key, depth);
+        let start_steps = self.steps;
         let before = std::mem::replace(&mut self.low, usize::MAX);
         let found = work(self);
         self.active.remove(&key);
@@ -494,7 +503,11 @@ impl Program {
             self.memo.insert(key, found.clone());
             self.low = before;
         } else {
-            if depth == 0 && self.steps >= MAX_STEPS && self.exhausted_asks.len() < 16_384 {
+            if self.steps >= MAX_STEPS
+                && self.low >= depth
+                && (depth == 0 || self.steps - start_steps >= MAX_STEPS / 2)
+                && self.exhausted_asks.len() < 16_384
+            {
                 self.exhausted_asks.insert(key);
             }
             self.low = self.low.min(before);
@@ -517,7 +530,7 @@ impl Program {
         let before = std::mem::replace(&mut self.low, usize::MAX);
         let found = Rc::new(self.linear_of(at));
         self.active.remove(&key);
-        if self.low >= depth {
+        if self.low >= depth && self.steps < MAX_STEPS {
             self.linear.insert(at, found.clone());
             self.low = before;
         } else {

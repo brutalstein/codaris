@@ -267,9 +267,8 @@ fn try_open(db: &Path) -> rusqlite::Result<Connection> {
     }
     Ok(conn)
 }
-fn project_file(project: &Path, relative: &Path) -> Result<(String, PathBuf)> {
+fn project_file_in_root(root: &Path, relative: &Path) -> Result<(String, PathBuf)> {
     let path = normalized_relative_key(relative)?;
-    let root = project.canonicalize()?;
     let full = root.join(relative);
     if is_disallowed_project_path(relative) {
         return Err("sensitive or excluded project path".into());
@@ -283,13 +282,17 @@ fn project_file(project: &Path, relative: &Path) -> Result<(String, PathBuf)> {
     }
     let resolved = full.canonicalize()?;
     if resolved
-        .strip_prefix(&root)
+        .strip_prefix(root)
         .ok()
         .is_none_or(is_disallowed_project_path)
     {
         return Err("file escapes workspace or points to excluded material".into());
     }
     Ok((path, full))
+}
+fn project_file(project: &Path, relative: &Path) -> Result<(String, PathBuf)> {
+    let root = project.canonicalize()?;
+    project_file_in_root(&root, relative)
 }
 /// Restrict imported paths to the exact same eligible and indexed sources as
 /// the lexical engine; never trust a SCIP producer's document paths or content.
@@ -574,13 +577,20 @@ fn currently_admitted(index: &Connection, path: &str, digest: &str) -> bool {
         .is_some_and(|indexed| indexed == digest)
 }
 
-fn verify_path(project: &Path, path: &str, digest: &str) -> bool {
-    let Ok((_, full)) = project_file(project, Path::new(path)) else {
+pub(crate) fn verify_path_in_root(root: &Path, path: &str, digest: &str) -> bool {
+    let Ok((_, full)) = project_file_in_root(root, Path::new(path)) else {
         return false;
     };
     fs::read(full).ok().is_some_and(|bytes| {
         bytes.len() as u64 <= MAX_SOURCE_BYTES && blake3::hash(&bytes).to_hex().as_str() == digest
     })
+}
+
+fn verify_path(project: &Path, path: &str, digest: &str) -> bool {
+    let Ok(root) = project.canonicalize() else {
+        return false;
+    };
+    verify_path_in_root(&root, path, digest)
 }
 
 /// Safe exact-symbol lookup. All returned paths are rechecked against both the

@@ -102,6 +102,7 @@ pub fn refresh_known_paths_into(
                     None
                 }
                 Some(meta) if meta.file_type().is_file() && meta.len() <= MAX_SOURCE_BYTES => {
+                    let stamp = super::file_stamp(&meta);
                     let inside = match absolute.canonicalize() {
                         Ok(resolved) => resolved
                             .strip_prefix(&project)
@@ -115,11 +116,13 @@ pub fn refresh_known_paths_into(
                     };
                     if inside {
                         match super::source_reads::read_one(&absolute) {
-                            Ok(bytes) => Some(bytes).filter(|bytes| {
-                                (bytes.len() as u64) <= MAX_SOURCE_BYTES
-                                    && !bytes.contains(&0)
-                                    && std::str::from_utf8(bytes).is_ok()
-                            }),
+                            Ok(bytes) => Some(bytes)
+                                .filter(|bytes| {
+                                    (bytes.len() as u64) <= MAX_SOURCE_BYTES
+                                        && !bytes.contains(&0)
+                                        && std::str::from_utf8(bytes).is_ok()
+                                })
+                                .map(|bytes| (bytes, stamp)),
                             Err(err) if !super::keeps_entry(&err) => None,
                             Err(_) => {
                                 report.unreadable += 1;
@@ -134,7 +137,7 @@ pub fn refresh_known_paths_into(
             }
         };
 
-        if let Some(bytes) = verified {
+        if let Some((bytes, stamp)) = verified {
             let digest = blake3::hash(&bytes).to_hex().to_string();
             let contents = std::str::from_utf8(&bytes)?;
             if digest == old_hash {
@@ -156,7 +159,14 @@ pub fn refresh_known_paths_into(
             } else {
                 None
             };
-            let file_id = super::store_document(&tx, &key, contents, &digest, bytes.len() as i64)?;
+            let file_id = super::store_document_with_stamp(
+                &tx,
+                &key,
+                contents,
+                &digest,
+                bytes.len() as i64,
+                stamp,
+            )?;
             let names = super::names_for_summary(&key, contents, analysis.as_ref());
             let summary = super::summary::summarize_owned(contents, &names, &mut known);
             super::summary::write_in_tx(&tx, file_id, &digest, &summary)?;

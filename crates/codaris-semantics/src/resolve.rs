@@ -2,8 +2,53 @@
 
 use crate::infer::*;
 use crate::ir::*;
+use crate::query::UsesKind;
 use serde::Serialize;
 use std::collections::HashSet;
+
+/// Small deduplicated symbol set for fast `u32` membership checks without string lookup.
+pub(crate) struct SymSet {
+    items: Vec<Sym>,
+}
+
+impl SymSet {
+    pub(crate) fn from_iter(iter: impl IntoIterator<Item = Sym>) -> Self {
+        let mut items: Vec<Sym> = iter.into_iter().collect();
+        items.sort_unstable();
+        items.dedup();
+        Self { items }
+    }
+
+    #[inline]
+    pub(crate) fn contains(&self, sym: Sym) -> bool {
+        if self.items.len() <= 16 {
+            self.items.contains(&sym)
+        } else {
+            self.items.binary_search(&sym).is_ok()
+        }
+    }
+
+    #[inline]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+}
+
+#[derive(Clone, Copy)]
+enum NameFilter<'a> {
+    Str(&'a dyn Fn(&str) -> bool),
+    Syms(&'a SymSet),
+}
+
+impl NameFilter<'_> {
+    #[inline]
+    fn matches(&self, names: &Names, sym: Sym) -> bool {
+        match self {
+            Self::Str(keep) => keep(&names.text(sym)),
+            Self::Syms(set) => set.contains(sym),
+        }
+    }
+}
 
 /// Parts of an expression that are worked out one by one when the whole is too much at once.
 const MAX_PARTS: usize = 24;
@@ -358,7 +403,10 @@ impl Program {
         let What::Expr(expr) = site.what else {
             return answer;
         };
-        if !self.spent() || self.futile.get(&file).is_some_and(|n| *n >= MAX_FUTILE) {
+        if !self.spent()
+            || !answer.targets.is_empty()
+            || self.futile.get(&file).is_some_and(|n| *n >= MAX_FUTILE)
+        {
             return answer;
         }
         let mut parts = Vec::new();
@@ -366,6 +414,7 @@ impl Program {
         if parts.len() < 2 {
             return answer;
         }
+        let memo_before = self.memo_len();
         let mut retry_steps: u32 = 0;
         for part in parts {
             if retry_steps >= MAX_STEPS {
@@ -374,6 +423,10 @@ impl Program {
             self.begin();
             self.expr_type(file, part);
             retry_steps = retry_steps.saturating_add(self.steps);
+        }
+        if self.memo_len() == memo_before {
+            *self.futile.entry(file).or_default() += 1;
+            return answer;
         }
         let again = self.attempt(file, site);
         // Untyped code of thousands of lines gains nothing from it.
@@ -526,8 +579,14 @@ impl Program {
     pub fn links_within(&mut self, places: &[(String, u32, u32)], steps: u64) -> Vec<Link> {
         self.patience = self.worked.saturating_add(steps);
         let mut out = Vec::new();
+        let all_names = |_: &str| true;
         for (path, first, last) in places {
-            let all = self.linked(path, &|_| true, Some((*first, *last)));
+            let all = self.linked(
+                path,
+                NameFilter::Str(&all_names),
+                Some((*first, *last)),
+                UsesKind::All,
+            );
             out.extend(all.into_iter().map(|(link, _)| link));
         }
         self.patience = u64::MAX;
@@ -540,69 +599,96 @@ impl Program {
         path: &str,
         keep: &dyn Fn(&str) -> bool,
     ) -> Vec<(Link, Vec<At>)> {
-        self.linked(path, keep, None)
+        self.linked(path, NameFilter::Str(keep), None, UsesKind::All)
+    }
+
+    /// Fast `Sym`-filtered link resolution restricted to `kind`.
+    pub(crate) fn resolved_syms(
+        &mut self,
+        path: &str,
+        syms: &SymSet,
+        kind: UsesKind,
+    ) -> Vec<(Link, Vec<At>)> {
+        self.linked(path, NameFilter::Syms(syms), None, kind)
     }
 
     /// With `lines`, only the uses on them and the methods that start there: no imports and no bases.
     fn linked(
         &mut self,
         path: &str,
-        keep: &dyn Fn(&str) -> bool,
+        filter: NameFilter<'_>,
         lines: Option<(u32, u32)>,
+        kind: UsesKind,
     ) -> Vec<(Link, Vec<At>)> {
         let Some(file) = self.load(path) else {
             return Vec::new();
         };
         let f = self.file(file);
         let mut out = Vec::new();
-        for site in &f.sites {
-            if !inside(lines, || f.line(site.at)) || !keep(&self.names.text(site.name)) {
-                continue;
+        if kind != UsesKind::ImplementationsOnly {
+            for site in &f.sites {
+                if kind == UsesKind::CallsOnly
+                    && !matches!(site.role, Role::Call | Role::New | Role::Decorator)
+                {
+                    continue;
+                }
+                if !inside(lines, || f.line(site.at)) || !filter.matches(&self.names, site.name) {
+                    continue;
+                }
+                if self.worked >= self.patience {
+                    return out;
+                }
+                out.push(self.site_link(file, site));
             }
-            if self.worked >= self.patience {
-                return out;
-            }
-            out.push(self.site_link(file, site));
         }
-        for import in &f.imports {
-            if lines.is_some() {
-                break;
+        if kind == UsesKind::All && lines.is_none() {
+            for import in &f.imports {
+                if self.worked >= self.patience {
+                    return out;
+                }
+                if !filter.matches(&self.names, import.name)
+                    && !filter.matches(&self.names, import.local)
+                {
+                    continue;
+                }
+                self.begin();
+                let hits = match self.module(file, import.module) {
+                    Slot::Module(target) => {
+                        self.exported(target, import.name, Space::Any, &mut HashSet::new())
+                    }
+                    Slot::Folder(dir) => {
+                        let dir = self.text(dir);
+                        self.submodule(&dir, import.name)
+                    }
+                    Slot::Def(block) => {
+                        let seen = &mut HashSet::new();
+                        self.of_package(block, import.name, Space::Any, seen)
+                    }
+                    other => vec![self.plain(other)],
+                };
+                let answer = self.targets(&hits, false);
+                let link = self.link(
+                    LinkKind::Import,
+                    file,
+                    import.at,
+                    if import.name == self.s.default {
+                        import.local
+                    } else {
+                        import.name
+                    },
+                    None,
+                    &answer,
+                );
+                out.push((link, answer.targets));
             }
-            if !keep(&self.names.text(import.name)) && !keep(&self.names.text(import.local)) {
-                continue;
-            }
-            self.begin();
-            let hits = match self.module(file, import.module) {
-                Slot::Module(target) => {
-                    self.exported(target, import.name, Space::Any, &mut HashSet::new())
-                }
-                Slot::Folder(dir) => {
-                    let dir = self.text(dir);
-                    self.submodule(&dir, import.name)
-                }
-                Slot::Def(block) => {
-                    let seen = &mut HashSet::new();
-                    self.of_package(block, import.name, Space::Any, seen)
-                }
-                other => vec![self.plain(other)],
-            };
-            let answer = self.targets(&hits, false);
-            let link = self.link(
-                LinkKind::Import,
-                file,
-                import.at,
-                if import.name == self.s.default {
-                    import.local
-                } else {
-                    import.name
-                },
-                None,
-                &answer,
-            );
-            out.push((link, answer.targets));
         }
-        for id in 0..f.defs.len() as DefId {
-            self.class_links((file, id), keep, lines, &mut out);
+        if kind != UsesKind::CallsOnly {
+            for id in 0..f.defs.len() as DefId {
+                if self.worked >= self.patience {
+                    break;
+                }
+                self.class_links((file, id), filter, lines, &mut out);
+            }
         }
         out.into_iter().map(|one| self.confirm(one)).collect()
     }
@@ -661,19 +747,18 @@ impl Program {
     /// The bases a class names.
     pub(crate) fn bases_of(&mut self, class: At) -> Vec<(Link, Vec<At>)> {
         let mut out = Vec::new();
-        self.base_links(class, &|_| true, &mut out);
+        let all_names = |_: &str| true;
+        self.base_links(class, NameFilter::Str(&all_names), &mut out);
         out.into_iter().map(|one| self.confirm(one)).collect()
     }
 
-    fn base_links(
-        &mut self,
-        class: At,
-        keep: &dyn Fn(&str) -> bool,
-        out: &mut Vec<(Link, Vec<At>)>,
-    ) {
+    fn base_links(&mut self, class: At, filter: NameFilter<'_>, out: &mut Vec<(Link, Vec<At>)>) {
         let f = self.file(class.0);
         for base in &f.defs[class.1 as usize].bases {
-            if !keep(&self.names.text(base.name)) {
+            if self.worked >= self.patience {
+                break;
+            }
+            if !filter.matches(&self.names, base.name) {
                 continue;
             }
             self.begin();
@@ -693,7 +778,7 @@ impl Program {
     fn class_links(
         &mut self,
         class: At,
-        keep: &dyn Fn(&str) -> bool,
+        filter: NameFilter<'_>,
         lines: Option<(u32, u32)>,
         out: &mut Vec<(Link, Vec<At>)>,
     ) {
@@ -703,7 +788,7 @@ impl Program {
             return;
         }
         if lines.is_none() {
-            self.base_links(class, keep, out);
+            self.base_links(class, filter, out);
         }
         for member in &def.members {
             let Some(name) = member.name else { continue };
@@ -719,8 +804,10 @@ impl Program {
             if !inside(lines, || f.line(at)) || self.worked >= self.patience {
                 continue;
             }
-            let text = self.names.text(name);
-            if !keep(&text) || &*text == "constructor" || member.is_static && f.lang == Lang::Ts {
+            if (member.is_static && f.lang == Lang::Ts)
+                || !filter.matches(&self.names, name)
+                || &*self.names.text(name) == "constructor"
+            {
                 continue;
             }
             self.begin();

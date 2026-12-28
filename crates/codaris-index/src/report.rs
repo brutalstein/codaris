@@ -303,7 +303,21 @@ pub(crate) fn pointed_at(places: &[Place], files: &[(i64, String)]) -> HashMap<i
             .rsplit_once('.')
             .map_or(path.as_str(), |(stem, _)| stem);
         // A package is imported by the name of its directory.
-        let stem = stem.strip_suffix("/__init__").unwrap_or(stem);
+        let stem = if let Some(parent) = stem.strip_suffix("/__init__") {
+            parent
+        } else if let Some(parent) = stem
+            .strip_suffix("/index")
+            .or_else(|| stem.strip_suffix("/mod"))
+        {
+            let dir = parent.rsplit('/').next().unwrap_or_default();
+            if !dir.is_empty() && !crate::ranker::is_generic_dir(dir) {
+                parent
+            } else {
+                stem
+            }
+        } else {
+            stem
+        };
         if let Some(parts) = components(stem.split('/')) {
             if let Some(name) = parts.last() {
                 by_name.entry(name.clone()).or_default().push((*id, parts));

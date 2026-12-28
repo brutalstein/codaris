@@ -310,6 +310,24 @@ pub(super) fn render(found: &Architecture, budget: usize) -> String {
             text,
         });
     }
+    for (index, (comp, cycle)) in found
+        .file_cycles
+        .iter()
+        .filter_map(|c| c.component.as_deref().map(|comp| (comp, c)))
+        .filter(|(comp, _)| whole || found.about.iter().any(|id| id == comp))
+        .take(5)
+        .enumerate()
+    {
+        let text = format!(
+            "- File cycle in `{comp}`: {}",
+            list(&cycle.files, 6, |path| format!("`{path}`"))
+        );
+        lines.push(Line {
+            at: (4, 0, found.cycles.len() + index),
+            rank: 27 + 6 * index,
+            text,
+        });
+    }
     if whole {
         let mut shared: Vec<(usize, &String)> = found
             .components
@@ -461,7 +479,14 @@ impl Architecture {
                     halve(&mut one[key], 0);
                 }
             }
-            for key in ["packages", "decisions", "matches", "likely_files", "cycles"] {
+            for key in [
+                "packages",
+                "decisions",
+                "matches",
+                "likely_files",
+                "cycles",
+                "file_cycles",
+            ] {
                 halve(&mut value[key], 0);
             }
             if round > 1 {

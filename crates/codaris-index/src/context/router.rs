@@ -70,6 +70,10 @@ const CALLER_WORDS: &[&str] = &[
     "caller",
     "callers",
     "calls",
+    "depend",
+    "dependent",
+    "depending",
+    "depends",
     "implement",
     "invoke",
     "invoked",
@@ -104,7 +108,6 @@ const CALLER_STEMS: &[&str] = &[
     "callsite",
     "çağır",
     "çağrı",
-    "depend",
     "implementations",
     "implementers",
     "implementors",
@@ -137,17 +140,47 @@ const IMPACT_STEMS: &[&str] = &[
     "silin",
 ];
 
+/// First sentence of `prose`, sliced at `. `, `? `, `! `, or `\n` (preserving `?`/`!`).
+fn opening_sentence(prose: &str) -> &str {
+    let prose = prose.trim_start();
+    let bytes = prose.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'\n' {
+            return &prose[..i];
+        }
+        if matches!(b, b'.' | b'?' | b'!') && bytes.get(i + 1) == Some(&b' ') {
+            return if b == b'.' { &prose[..i] } else { &prose[..=i] };
+        }
+    }
+    prose
+}
+
 /// Intent of a task from its text alone, before any index access. Callers
 /// and impact need a named identifier; without one the task is a concept
 /// search, or a file request when it names a file.
 pub(super) fn route(task: &str) -> &'static str {
     // `show tests/util.rs` names a file: words inside a path state no intent.
     let prose = task
-        .split_whitespace()
-        .filter(|token| file_paths(token).is_empty())
+        .lines()
+        .map(|line| {
+            line.split_whitespace()
+                .filter(|token| file_paths(token).is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
         .collect::<Vec<_>>()
-        .join(" ");
+        .join("\n");
     let terms = words(&prose);
+    if terms.len() > 14 {
+        let opening = opening_sentence(&prose);
+        let opening_terms = words(opening);
+        let opening_quoted = opening.contains('`');
+        return match classify(&opening_terms, opening_quoted) {
+            "tests" => "tests",
+            intent @ ("callers" | "impact") if !identifiers(opening).is_empty() => intent,
+            _ => "concept",
+        };
+    }
     let intent = classify(&terms, prose.contains('`'));
     let explicit_definition = asks_where_defined(&terms);
     let defect = terms.iter().any(|word| {
@@ -238,6 +271,7 @@ fn classify(words: &[String], quoted: bool) -> &'static str {
 /// does (`is `parse` tested?`). Otherwise a test runner, a protocol spec or a
 /// cipher suite is a subject like any other, and tests must be asked for.
 fn asks_for_tests(words: &[String], quoted: bool) -> bool {
+    let quoted = quoted && words.len() <= 12;
     let is = |w: &String, set: &[&str]| set.contains(&w.as_str());
     let test = |w: &String| {
         w.starts_with("test")
@@ -338,14 +372,15 @@ pub(super) fn identifiers(task: &str) -> Vec<String> {
         }
     };
     for part in qualified_parts(task) {
+        if part.trim().contains(char::is_whitespace) {
+            continue;
+        }
+        if let Some(last) = part
+            .trim_end_matches("()")
+            .rsplit(|c: char| c == ':' || c == '.' || c.is_whitespace())
+            .find(|s| !s.is_empty())
         {
-            if let Some(last) = part
-                .trim_end_matches("()")
-                .rsplit(|c: char| c == ':' || c == '.' || c.is_whitespace())
-                .find(|s| !s.is_empty())
-            {
-                push(last);
-            }
+            push(last);
         }
     }
     for token in task.split(|c: char| !(c.is_alphanumeric() || c == '_')) {

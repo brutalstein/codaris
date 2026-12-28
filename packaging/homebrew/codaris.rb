@@ -3,7 +3,7 @@
 class Codaris < Formula
   desc "Local-first, hash-verified code navigation and MCP server for AI coding agents"
   homepage "https://github.com/brutalstein/codaris"
-  version "0.3.0"
+  version "0.4.0"
   license "MIT"
 
   on_macos do

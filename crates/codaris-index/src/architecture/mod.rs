@@ -36,6 +36,8 @@ const MAX_INTERFACE: usize = 12;
 const MAX_CHOSEN: usize = 4;
 /// Files that fit a question best.
 const MAX_FILES: usize = 8;
+/// File-level import cycles exposed on an architecture answer.
+const MAX_FILE_CYCLES: usize = 16;
 
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -139,6 +141,14 @@ pub struct Match {
     pub component: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FileCycle {
+    /// Shared component id when every file in the cycle belongs to one part; omitted when cross-part.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    pub files: Vec<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Architecture {
     /// Changes whenever an indexed file does.
@@ -150,6 +160,11 @@ pub struct Architecture {
     pub dependencies: Vec<Dependency>,
     /// Parts that need each other in a circle, imports for types and tests left out.
     pub cycles: Vec<Vec<String>>,
+    /// Directed non-test file-to-file import edges in the source graph.
+    pub file_edges: usize,
+    /// File-level strongly connected import cycles, type-only and test imports left out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub file_cycles: Vec<FileCycle>,
     pub decisions: Vec<Statement>,
     /// Definitions a question in words may mean, likeliest first.
     pub matches: Vec<Match>,
@@ -239,6 +254,8 @@ struct CachedModel {
     words: Words,
     between: BTreeMap<(usize, usize), Vec<usize>>,
     cycles: Vec<Vec<String>>,
+    file_edges: usize,
+    file_cycles: Vec<FileCycle>,
 }
 
 struct ArchCacheEntry {
@@ -306,12 +323,18 @@ fn load_or_build_model(database: &Path, conn: &Connection) -> Result<Arc<CachedM
         })
         .collect();
     let mut between: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    let mut file_arrows: Vec<(usize, usize)> = Vec::new();
+    let mut file_edges: usize = 0;
     for (edge_idx, edge) in graph
         .edges
         .iter()
         .enumerate()
         .filter(|(_, e)| !graph.tests[e.from] && !graph.tests[e.to])
     {
+        file_edges += 1;
+        if edge.kind != Kind::Type {
+            file_arrows.push((edge.from, edge.to));
+        }
         if let (Some(a), Some(b)) = (home[edge.from], home[edge.to]) {
             if a != b {
                 between.entry((a, b)).or_default().push(edge_idx);
@@ -327,6 +350,17 @@ fn load_or_build_model(database: &Path, conn: &Connection) -> Result<Arc<CachedM
         .into_iter()
         .map(|all| all.into_iter().map(|i| ids[i].clone()).collect())
         .collect();
+    let file_cycles = circles(graph.files.len(), &file_arrows)
+        .into_iter()
+        .map(|group| {
+            let first_home = group.first().copied().and_then(|f| home[f]);
+            let component = first_home
+                .filter(|&comp| group.iter().all(|&f| home[f] == Some(comp)))
+                .map(|comp| ids[comp].clone());
+            let files = group.into_iter().map(|f| graph.files[f].clone()).collect();
+            FileCycle { component, files }
+        })
+        .collect();
     let model = Arc::new(CachedModel {
         graph,
         parts,
@@ -336,6 +370,8 @@ fn load_or_build_model(database: &Path, conn: &Connection) -> Result<Arc<CachedM
         words,
         between,
         cycles,
+        file_edges,
+        file_cycles,
     });
     let mut cache = arch_cache()
         .lock()
@@ -484,6 +520,15 @@ fn describe(
         )?);
         debug_assert_eq!(part.files.len(), components[index].files);
     }
+    let mut file_cycles = Vec::new();
+    for cycle in &model.file_cycles {
+        if file_cycles.len() >= MAX_FILE_CYCLES {
+            break;
+        }
+        if cycle.files.iter().all(|path| reader.live(path)) {
+            file_cycles.push(cycle.clone());
+        }
+    }
     Ok(Architecture {
         snapshot: graph.snapshot.clone(),
         source_files: graph.tests.iter().filter(|t| !**t).count(),
@@ -492,6 +537,8 @@ fn describe(
         components,
         dependencies,
         cycles: model.cycles.clone(),
+        file_edges: model.file_edges,
+        file_cycles,
         decisions: words.decisions.clone(),
         matches: chosen.matches,
         likely_files: chosen.files,
@@ -933,34 +980,77 @@ fn component(
 }
 
 /// Groups of nodes that all reach each other, largest first.
+/// Iterative Tarjan's strongly connected components in O(V + E).
 fn circles(count: usize, arrows: &[(usize, usize)]) -> Vec<Vec<usize>> {
     let mut next = vec![Vec::new(); count];
-    for (from, to) in arrows {
-        next[*from].push(*to);
+    let mut has_self_loop = vec![false; count];
+    for &(from, to) in arrows {
+        if from < count && to < count {
+            if from == to {
+                has_self_loop[from] = true;
+            } else {
+                next[from].push(to);
+            }
+        }
     }
-    let reach = |from: usize| {
-        let (mut seen, mut open) = (vec![false; count], vec![from]);
-        while let Some(at) = open.pop() {
-            for to in &next[at] {
-                if !std::mem::replace(&mut seen[*to], true) {
-                    open.push(*to);
+    const UNVISITED: usize = usize::MAX;
+    let mut index_of = vec![UNVISITED; count];
+    let mut lowlink = vec![0_usize; count];
+    let mut on_stack = vec![false; count];
+    let mut tarjan_stack: Vec<usize> = Vec::new();
+    let mut call_stack: Vec<(usize, usize)> = Vec::new();
+    let mut next_index = 0_usize;
+    let mut out: Vec<Vec<usize>> = Vec::new();
+
+    for start in 0..count {
+        if index_of[start] != UNVISITED {
+            continue;
+        }
+        index_of[start] = next_index;
+        lowlink[start] = next_index;
+        next_index += 1;
+        tarjan_stack.push(start);
+        on_stack[start] = true;
+        call_stack.push((start, 0));
+
+        while let Some((v, edge_idx)) = call_stack.last_mut() {
+            let v = *v;
+            if *edge_idx < next[v].len() {
+                let w = next[v][*edge_idx];
+                *edge_idx += 1;
+                if index_of[w] == UNVISITED {
+                    index_of[w] = next_index;
+                    lowlink[w] = next_index;
+                    next_index += 1;
+                    tarjan_stack.push(w);
+                    on_stack[w] = true;
+                    call_stack.push((w, 0));
+                } else if on_stack[w] {
+                    lowlink[v] = lowlink[v].min(index_of[w]);
+                }
+            } else {
+                call_stack.pop();
+                if let Some(&(parent, _)) = call_stack.last() {
+                    lowlink[parent] = lowlink[parent].min(lowlink[v]);
+                }
+                if lowlink[v] == index_of[v] {
+                    let mut group = Vec::new();
+                    while let Some(w) = tarjan_stack.pop() {
+                        on_stack[w] = false;
+                        group.push(w);
+                        if w == v {
+                            break;
+                        }
+                    }
+                    let is_cycle = group.len() >= 2
+                        || (group.len() == 1 && group.first().is_some_and(|&n| has_self_loop[n]));
+                    if is_cycle {
+                        group.sort_unstable();
+                        out.push(group);
+                    }
                 }
             }
         }
-        seen
-    };
-    let all: Vec<Vec<bool>> = (0..count).map(reach).collect();
-    let mut done = vec![false; count];
-    let mut out = Vec::new();
-    for a in 0..count {
-        if done[a] || !all[a][a] {
-            continue;
-        }
-        let group: Vec<usize> = (a..count).filter(|b| all[a][*b] && all[*b][a]).collect();
-        for b in &group {
-            done[*b] = true;
-        }
-        out.push(group);
     }
     out.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     out
@@ -971,5 +1061,31 @@ impl Architecture {
     #[must_use]
     pub fn render(&self, budget: usize) -> String {
         render::render(self, budget.clamp(MIN_BUDGET, MAX_BUDGET))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::circles;
+
+    #[test]
+    fn tarjan_circles_matches_cycle_and_ordering_semantics() {
+        assert!(circles(0, &[]).is_empty());
+        assert!(circles(3, &[(0, 1), (1, 2)]).is_empty());
+        // Tail + 2-cycle + cross-edge + 3-cycle + self-loop.
+        let arrows = [
+            (0, 1),
+            (1, 2),
+            (2, 1),
+            (0, 2),
+            (3, 4),
+            (4, 5),
+            (5, 3),
+            (6, 6),
+        ];
+        assert_eq!(
+            circles(7, &arrows),
+            vec![vec![3, 4, 5], vec![1, 2], vec![6]]
+        );
     }
 }

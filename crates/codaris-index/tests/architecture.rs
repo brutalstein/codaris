@@ -392,3 +392,80 @@ fn answers_during_updates_are_of_one_state() {
     });
     assert_eq!(arrows(&project, &project.whole()), ["app -> lib"]);
 }
+
+#[test]
+fn intra_component_file_cycles_are_detected_live_verified_and_exclude_types() {
+    let project = Project::new(&[
+        (
+            "pkg/a.py",
+            "from pkg.b import b_fn\ndef a_fn():\n    return b_fn()\n",
+        ),
+        (
+            "pkg/b.py",
+            "from pkg.a import a_fn\ndef b_fn():\n    return a_fn()\n",
+        ),
+        ("pkg/c.py", "def c_fn():\n    return 1\n"),
+        ("other/x.py", "def x_fn():\n    return 2\n"),
+    ]);
+    let found = project.whole();
+    assert!(
+        found.cycles.is_empty(),
+        "single component has no inter-part cycle"
+    );
+    assert_eq!(found.file_edges, 2);
+    assert_eq!(found.file_cycles.len(), 1);
+    assert_eq!(found.file_cycles[0].component.as_deref(), Some("pkg"));
+    assert_eq!(found.file_cycles[0].files, ["pkg/a.py", "pkg/b.py"]);
+
+    let text = found.render(2000);
+    assert!(
+        text.contains("- File cycle in `pkg`: `pkg/a.py`, `pkg/b.py`"),
+        "{text}"
+    );
+    let json: serde_json::Value = serde_json::from_str(&found.json(2000)).expect("valid json");
+    assert_eq!(json["file_edges"], 2);
+    assert_eq!(json["file_cycles"][0]["component"], "pkg");
+    assert_eq!(
+        json["file_cycles"][0]["files"],
+        serde_json::json!(["pkg/a.py", "pkg/b.py"])
+    );
+
+    // Asking about an unrelated part omits the cycle from text.
+    let other_text = project.ask(Some("other"), Direction::Both).render(2000);
+    assert!(!other_text.contains("File cycle in `pkg`"), "{other_text}");
+    let pkg_text = project.ask(Some("pkg"), Direction::Both).render(2000);
+    assert!(
+        pkg_text.contains("- File cycle in `pkg`: `pkg/a.py`, `pkg/b.py`"),
+        "{pkg_text}"
+    );
+
+    // Modifying one file in the cycle without reindexing omits the stale cycle.
+    write(
+        project.root.path(),
+        "pkg/b.py",
+        "def b_fn():\n    return 0\n",
+    );
+    let stale = project.ask_as_indexed(None, Direction::Both);
+    assert!(stale.file_cycles.is_empty(), "{:?}", stale.file_cycles);
+    assert!(stale.stale_files_left_out >= 1);
+    assert!(!stale.render(2000).contains("File cycle in `pkg`"));
+
+    // Type-only imports do not create file cycles.
+    let types_only = Project::new(&[
+        (
+            "src/a.ts",
+            "import { b } from './b';\nexport const a = b;\n",
+        ),
+        (
+            "src/b.ts",
+            "import type { a } from './a';\nexport const b = 1;\nexport type A = typeof a;\n",
+        ),
+    ]);
+    let types_found = types_only.whole();
+    assert!(
+        types_found.file_cycles.is_empty(),
+        "{:?}",
+        types_found.file_cycles
+    );
+    assert_eq!(types_found.file_edges, 2);
+}

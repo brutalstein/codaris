@@ -5,10 +5,12 @@
 
 use crate::resolve::utf8_column;
 use crate::{
-    database, open, project_file, storage_dir, verify_path, ImpactHit, ImpactReport, Result,
+    database, open, open_index_ro, project_file, storage_dir, verify_path_in_root, ImpactHit,
+    ImpactReport, Result,
 };
 use codaris_index::semantic::{ask, Compiled, Snapshot};
-use codaris_semantics::query::{Relation, Tier};
+use codaris_semantics::query::{Relation, Tier, UsesKind};
+use codaris_semantics::walk::{Bounds, Hop, Via, Walker};
 use codaris_semantics::{supported, At, LinkKind, Place, Program, Status};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -23,6 +25,8 @@ pub const MAX_STEPS: usize = 8;
 pub const MAX_ROWS: usize = 5000;
 /// Definitions followed while looking for a path between two.
 const MAX_FOLLOWED: usize = 400;
+/// Inference step budget for a single `Relationship::Path` query.
+const PATH_WORK: u64 = 1_000_000;
 const MAX_LINE: usize = 160;
 /// Places shown that share only the name.
 const MAX_UNRESOLVED: usize = 8;
@@ -232,13 +236,17 @@ pub(crate) fn live(
     index: &Path,
     paths: BTreeSet<String>,
 ) -> Result<(BTreeMap<String, String>, BTreeSet<String>)> {
-    let conn = Connection::open_with_flags(index, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    if paths.is_empty() {
+        return Ok((BTreeMap::new(), BTreeSet::new()));
+    }
+    let root = project.canonicalize()?;
+    let conn = open_index_ro(index)?;
     let mut stmt = conn.prepare("SELECT hash FROM files WHERE path=?1")?;
     let (mut digests, mut changed) = (BTreeMap::new(), BTreeSet::new());
     for path in paths {
         let hash: Option<String> = stmt.query_row(params![path], |r| r.get(0)).optional()?;
         // Parsed files are kept between questions: look at the disk once more before citing a line.
-        match hash.filter(|hash| verify_path(project, &path, hash)) {
+        match hash.filter(|hash| verify_path_in_root(&root, &path, hash)) {
             Some(hash) => {
                 digests.insert(path, hash);
             }
@@ -299,7 +307,12 @@ fn run(program: &mut Program, question: &Question) -> Answer {
 }
 
 fn uses(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answer) {
-    let found = program.uses(wanted);
+    let kind = match answer.relationship {
+        Relationship::Callers => UsesKind::CallsOnly,
+        Relationship::Implementations => UsesKind::ImplementationsOnly,
+        _ => UsesKind::All,
+    };
+    let found = program.uses_filtered(wanted, kind);
     answer.truncated = found.capped;
     note_unread(found.unread, answer);
     if !found.names.is_empty() {
@@ -419,6 +432,34 @@ fn callees(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answ
     answer.external = external.into_iter().take(60).collect();
 }
 
+fn hop_row(program: &mut Program, hop: &Hop, depth: usize) -> Row {
+    let mut known = |place: &Place| match program.at(place) {
+        Some(at) => definition(program, at),
+        None => Definition {
+            name: place.name.clone(),
+            kind: place.kind,
+            path: place.path.clone(),
+            line: place.line,
+            end_line: place.end_line,
+        },
+    };
+    let from = hop.link.from.as_ref().map(&mut known);
+    let bound_to = hop.through.as_ref().map(&mut known);
+    let from = from.or_else(|| Some(definition(program, hop.from)));
+    let to = vec![definition(program, hop.to)];
+    Row {
+        kind: hop.link.kind,
+        tier: Some(hop.tier),
+        depth,
+        path: hop.link.path.clone(),
+        line: hop.link.line,
+        from,
+        to,
+        bound_to,
+        text: line_of(program, &hop.link.path, hop.link.line),
+    }
+}
+
 fn path(program: &mut Program, wanted: &[At], question: &Question, answer: &mut Answer) {
     let start = question.from.as_deref().unwrap_or_default();
     let sources = find(program, start);
@@ -430,24 +471,32 @@ fn path(program: &mut Program, wanted: &[At], question: &Question, answer: &mut 
         return;
     };
     let depth = question.depth.clamp(1, MAX_STEPS);
-    let found = program.reach(wanted, Some(source), false, depth, MAX_FOLLOWED);
+    let bounds = Bounds {
+        depth,
+        nodes: MAX_FOLLOWED,
+        work: PATH_WORK,
+    };
+    let found = Walker::new(program, PATH_WORK).connect(
+        &[source],
+        wanted,
+        &[Via::Call, Via::Dispatch],
+        &bounds,
+    );
     note_unread(found.unread, answer);
-    if found.steps.is_empty() {
+    let best = found.ways.iter().min_by_key(|way| {
+        let worst = way.iter().map(|h| h.tier).max().unwrap_or(Tier::Inferred);
+        (worst, way.len())
+    });
+    let Some(way) = best else {
         answer.truncated |= found.capped;
         answer.notes.push(match found.capped {
             true => format!("no path found among the first {MAX_FOLLOWED} callers; there may be one"),
             false => format!("no chain of at most {depth} known calls; calls that could not be resolved may still connect them"),
         });
-    }
-    for (index, step) in found.steps.iter().enumerate() {
-        let mut row = row(program, &step.relation, index + 1, wanted);
-        if let Some(next) = found.steps.get(index + 1) {
-            let place = next.relation.link.from.as_ref();
-            let at = place.and_then(|p| program.at(p));
-            row.to = at.map(|a| definition(program, a)).into_iter().collect();
-        }
-        row.tier = Some(step.relation.tier);
-        answer.rows.push(row);
+        return;
+    };
+    for (index, hop) in way.iter().enumerate() {
+        answer.rows.push(hop_row(program, hop, index + 1));
     }
 }
 

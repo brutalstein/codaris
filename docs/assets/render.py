@@ -257,6 +257,15 @@ def load_all_metrics() -> dict:
     prod_base = load_json("20261228-production-benchmarks/baseline-v0.2.0.json")
     prod_cand = load_json("20261228-production-benchmarks/candidate-v0.3.0.json")
 
+    indep_speed_b = load_json("20261229-independent-competitors/baseline-v0.3.0/speed_resources.json")
+    indep_speed_a = load_json("20261229-independent-competitors/speed_resources.json")
+    indep_ret_b = load_json("20261229-independent-competitors/baseline-v0.3.0/retrieval_localization.json")
+    indep_ret_a = load_json("20261229-independent-competitors/retrieval_localization.json")
+    indep_sem_b = load_json("20261229-independent-competitors/baseline-v0.3.0/semantic_graphs.json")
+    indep_sem_a = load_json("20261229-independent-competitors/semantic_graphs.json")
+    indep_ctx_b = load_json("20261229-independent-competitors/baseline-v0.3.0/context_architecture.json")
+    indep_ctx_a = load_json("20261229-independent-competitors/context_architecture.json")
+
     return {
         "orig": (orig_model, orig_lex, orig_semble),
         "agent": (agent_model, agent_lex, agent_semble),
@@ -289,6 +298,16 @@ def load_all_metrics() -> dict:
         "prod_cmp": prod_cmp,
         "prod_base": prod_base,
         "prod_cand": prod_cand,
+        "indep": {
+            "speed_b": indep_speed_b,
+            "speed_a": indep_speed_a,
+            "ret_b": indep_ret_b,
+            "ret_a": indep_ret_a,
+            "sem_b": indep_sem_b,
+            "sem_a": indep_sem_a,
+            "ctx_b": indep_ctx_b,
+            "ctx_a": indep_ctx_a,
+        },
     }
 
 
@@ -785,11 +804,129 @@ def chart_cover(m: dict, c: dict[str, str]) -> tuple[int, str]:
     return height, svg_wrap(height, "".join(out), c, "Codaris: local-first, hash-verified code intelligence engine")
 
 
+def chart_independent_accuracy(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    ind = m["indep"]
+    rb = ind["ret_b"]["suites"]["full_report_redacted"]["pooled_source_files"]
+    ra = ind["ret_a"]["suites"]["full_report_redacted"]["pooled_source_files"]
+    sb = ind["sem_b"]["pooled_typed"]
+    sa = ind["sem_a"]["pooled_typed"]
+    cb = ind["ctx_b"]["suite1_context_budget"]["overall"]
+    ca = ind["ctx_a"]["suite1_context_budget"]["overall"]
+
+    height = 560
+    out = [header(
+        "Independent 10-Competitor Accuracy Benchmarks (v0.3.0 -> v0.4.0)",
+        "6 pinned public OSS repos (7,989 files): 180 real git commits (0 filenames), 200 compiler-oracle targets (tsc 7.1 + Pyright 1.1.414), 75 budget commits.",
+        c,
+    )]
+
+    # Top-left: 180 Real Commits Full-Report MRR@10
+    out.append(card(28, 82, 422, 224, c, "180 Real Commits Localization (MRR@10)", "No filenames — Codaris lexical (0 MB) vs. neural Semble & rivals"))
+    out.append(hbars(44, 134, 390, [
+        ("Codaris v0.4.0 (context)", 100 * ra["codaris_context"]["mrr@10"], "primary", f"{100 * ra['codaris_context']['mrr@10']:.1f}%"),
+        ("Codaris v0.3.0 (context)", 100 * rb["codaris_context"]["mrr@10"], "secondary", f"{100 * rb['codaris_context']['mrr@10']:.1f}%"),
+        ("Semble 0.9.2 (neural)", 100 * ra["semble"]["mrr@10"], "rival", f"{100 * ra['semble']['mrr@10']:.1f}%"),
+        ("Universal Ctags 6.2.1", 100 * ra["ctags_symbol_rank"]["mrr@10"], "rival2", f"{100 * ra['ctags_symbol_rank']['mrr@10']:.1f}%"),
+        ("ripgrep 16.0 BM25", 100 * ra["ripgrep_bm25"]["mrr@10"], "rival2", f"{100 * ra['ripgrep_bm25']['mrr@10']:.1f}%"),
+    ], 100.0, c, row_h=32))
+
+    # Top-right: Compiler-Oracle Static Call-Graph F1 & Multi-Hop
+    out.append(card(470, 82, 422, 224, c, "Compiler-Oracle Call-Graph F1 (200 Targets)", "Graded against tsc 7.1.2 & Pyright 1.1.414 (zod/hono/xstate/requests/fastapi)"))
+    out.append(hbars(486, 134, 390, [
+        ("Codaris v0.4.0 (TS/Py)", 100 * sa["codaris_v030"]["caller_edge_pooled"]["f1"], "primary", f"{100 * sa['codaris_v030']['caller_edge_pooled']['f1']:.1f}%"),
+        ("Codaris v0.3.0 (TS/Py)", 100 * sb["codaris_v030"]["caller_edge_pooled"]["f1"], "secondary", f"{100 * sb['codaris_v030']['caller_edge_pooled']['f1']:.1f}%"),
+        ("Repowise 0.66.0", 100 * sa["repowise"]["caller_edge_pooled"]["f1"], "rival", f"{100 * sa['repowise']['caller_edge_pooled']['f1']:.1f}%"),
+        ("Graphify 0.9.137", 100 * sa["graphify"]["caller_edge_pooled"]["f1"], "rival2", f"{100 * sa['graphify']['caller_edge_pooled']['f1']:.1f}%"),
+        ("codebase-memory 0.13", 100 * sa["codebase_memory_mcp"]["caller_edge_pooled"]["f1"], "rival2", f"{100 * sa['codebase_memory_mcp']['caller_edge_pooled']['f1']:.1f}%"),
+    ], 100.0, c, row_h=32))
+
+    # Bottom-left: 125 Multi-Hop 2-4-Hop Chain Accuracy
+    out.append(card(28, 322, 422, 214, c, "125 Multi-Hop Chains (2-4 Hops, Exact Path)", "Codaris v0.4.0: 0/125 false completeness; xstate jumped 80/84% -> 96%"))
+    out.append(hbars(44, 374, 390, [
+        ("Codaris v0.4.0", 100 * sa["codaris_v030"]["multi_hop_pooled"]["accuracy"], "primary", f"{100 * sa['codaris_v030']['multi_hop_pooled']['accuracy']:.1f}%"),
+        ("Codaris v0.3.0", 100 * sb["codaris_v030"]["multi_hop_pooled"]["accuracy"], "secondary", f"{100 * sb['codaris_v030']['multi_hop_pooled']['accuracy']:.1f}%"),
+        ("Repowise 0.66.0", 100 * sa["repowise"]["multi_hop_pooled"]["accuracy"], "rival", f"{100 * sa['repowise']['multi_hop_pooled']['accuracy']:.1f}%"),
+        ("codebase-memory 0.13", 100 * sa["codebase_memory_mcp"]["multi_hop_pooled"]["accuracy"], "rival2", f"{100 * sa['codebase_memory_mcp']['multi_hop_pooled']['accuracy']:.1f}%"),
+        ("Graphify 0.9.137", 100 * sa["graphify"]["multi_hop_pooled"]["accuracy"], "rival2", f"{100 * sa['graphify']['multi_hop_pooled']['accuracy']:.1f}%"),
+    ], 100.0, c, row_h=30))
+
+    # Bottom-right: 1,000-Token Budget Hunk Recall & Precision
+    out.append(card(470, 322, 422, 214, c, "1,000-Token Budget Hunk Recall (75 Commits)", "v0.4.0 leads Semble at 500-2k tok (+4.7x target-file prec; 4k tradeoff noted)"))
+    out.append(hbars(486, 374, 390, [
+        ("Codaris v0.4.0", 100 * ca["codaris_context"]["1000"]["hunk_recall"], "primary", f"{100 * ca['codaris_context']['1000']['hunk_recall']:.1f}%"),
+        ("Semble 0.9.2", 100 * ca["semble_chunks"]["1000"]["hunk_recall"], "rival", f"{100 * ca['semble_chunks']['1000']['hunk_recall']:.1f}%"),
+        ("Codaris v0.3.0", 100 * cb["codaris_context"]["1000"]["hunk_recall"], "secondary", f"{100 * cb['codaris_context']['1000']['hunk_recall']:.1f}%"),
+        ("codebase-memory 0.13", 100 * ca["codebase_memory_mcp"]["1000"]["hunk_recall"], "rival2", f"{100 * ca['codebase_memory_mcp']['1000']['hunk_recall']:.1f}%"),
+        ("head-1 control", 100 * ca["head1_oracle_control"]["1000"]["hunk_recall"], "rival2", f"{100 * ca['head1_oracle_control']['1000']['hunk_recall']:.1f}%"),
+    ], 30.0, c, row_h=30))
+
+    return height, svg_wrap(height, "".join(out), c, "Independent 10-competitor accuracy benchmarks comparing Codaris v0.3.0 and v0.4.0")
+
+
+def chart_independent_speed(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    ind = m["indep"]
+    qb = ind["speed_b"]["query_latency"]["pooled"]
+    qa = ind["speed_a"]["query_latency"]["pooled"]
+    inc = ind["speed_a"]["incremental_edit"]["fastapi"]["tools"]
+    sem_b = ind["sem_b"]["pooled_typed"]
+    sem_a = ind["sem_a"]["pooled_typed"]
+
+    height = 550
+    out = [header(
+        "Independent Speed, Incremental Sync & Tail-Latency Benchmarks (v0.3.0 -> v0.4.0)",
+        "Native Windows x64 across 6 pinned OSS repos (90 mined symbols, 3,318-file fastapi edit sync, 5-repo semantic graph p95). Lower is faster.",
+        c,
+    )]
+
+    # Top-left: Warm Search & Symbol Lookup p50 (ms)
+    out.append(card(28, 82, 422, 222, c, "Pooled Query Latency p50 (90 Symbols, ms)", "Lower is faster — warm MCP codaris_search beats Semble 0.9.2 pooled"))
+    out.append(hbars(44, 134, 390, [
+        ("ctags (static disk)", qa["ctags_lookup"]["p50_ms"], "rival2", f"{qa['ctags_lookup']['p50_ms']:.2f} ms"),
+        ("Codaris v0.4 find_sym", qa["codaris_mcp_find_symbol"]["p50_ms"], "win", f"{qa['codaris_mcp_find_symbol']['p50_ms']:.2f} ms"),
+        ("Codaris v0.4 search", qa["codaris_mcp_search"]["p50_ms"], "primary", f"{qa['codaris_mcp_search']['p50_ms']:.2f} ms"),
+        ("Semble 0.9.2 (warm)", qa["semble_warm"]["p50_ms"], "rival", f"{qa['semble_warm']['p50_ms']:.2f} ms"),
+        ("Codaris v0.3 search", qb["codaris_mcp_search"]["p50_ms"], "secondary", f"{qb['codaris_mcp_search']['p50_ms']:.2f} ms"),
+        ("ripgrep 16.0 (CLI)", qa["ripgrep"]["p50_ms"], "rival2", f"{qa['ripgrep']['p50_ms']:.1f} ms"),
+    ], 50.0, c, row_h=27))
+
+    # Top-right: 1-File Edit Sync Latency on fastapi (3,318 files)
+    out.append(card(470, 82, 422, 222, c, "1-File Edit -> Searchable (fastapi, 3,318 files)", "Lower is faster — warm MCP beats even stateless ripgrep & git grep"))
+    out.append(hbars(486, 134, 390, [
+        ("Codaris v0.4 warm MCP", inc["codaris_mcp_warm"]["latency_ms"], "win", f"{inc['codaris_mcp_warm']['latency_ms']:.1f} ms"),
+        ("ripgrep 16.0 stateless", inc["ripgrep_stateless"]["latency_ms"], "rival", f"{inc['ripgrep_stateless']['latency_ms']:.1f} ms"),
+        ("git grep stateless", inc["git_grep_stateless"]["latency_ms"], "rival2", f"{inc['git_grep_stateless']['latency_ms']:.1f} ms"),
+        ("Codaris v0.4 CLI inc", inc["codaris_index_incremental"]["latency_ms"], "secondary", f"{inc['codaris_index_incremental']['latency_ms']:.1f} ms"),
+        ("Semble incremental", inc["semble_incremental"]["latency_ms"], "loss", f"{inc['semble_incremental']['latency_ms']:.0f} ms"),
+    ], 700.0, c, row_h=32))
+
+    # Bottom-left: Semantic Graph Max Repo p95 Reduction (ms)
+    out.append(card(28, 320, 422, 206, c, "Semantic Call-Graph Max Repo p95 (ms)", "5.57x p95 reduction (xstate); single-query p99 still 1,916 ms vs CBM 31 ms"))
+    out.append(hbars(44, 372, 390, [
+        ("Repowise (pre-built)", sem_a["repowise"]["latency_across_repos_ms"]["max_repo_p95_ms"], "win", f"{sem_a['repowise']['latency_across_repos_ms']['max_repo_p95_ms']:.2f} ms"),
+        ("codebase-memory 0.13", sem_a["codebase_memory_mcp"]["latency_across_repos_ms"]["max_repo_p95_ms"], "rival", f"{sem_a['codebase_memory_mcp']['latency_across_repos_ms']['max_repo_p95_ms']:.1f} ms"),
+        ("Codaris v0.4.0", sem_a["codaris_v030"]["latency_across_repos_ms"]["max_repo_p95_ms"], "primary", f"{sem_a['codaris_v030']['latency_across_repos_ms']['max_repo_p95_ms']:.1f} ms"),
+        ("Codaris v0.3.0", sem_b["codaris_v030"]["latency_across_repos_ms"]["max_repo_p95_ms"], "loss", f"{sem_b['codaris_v030']['latency_across_repos_ms']['max_repo_p95_ms']:.1f} ms"),
+    ], 600.0, c, row_h=34))
+
+    # Bottom-right: Cold CLI Search p95 (ms) — Honest Gap vs ripgrep
+    out.append(card(470, 320, 422, 206, c, "Cold CLI Search p95 (90 Symbols, ms)", "3.55x faster in v0.4.0 (beats git grep p99), still behind stateless ripgrep"))
+    out.append(hbars(486, 372, 390, [
+        ("ripgrep 16.0 (CLI)", qa["ripgrep"]["p95_ms"], "win", f"{qa['ripgrep']['p95_ms']:.1f} ms"),
+        ("git grep (CLI)", qa["git_grep"]["p95_ms"], "rival", f"{qa['git_grep']['p95_ms']:.1f} ms"),
+        ("Codaris v0.4 CLI", qa["codaris_cli_search"]["p95_ms"], "primary", f"{qa['codaris_cli_search']['p95_ms']:.1f} ms"),
+        ("Codaris v0.3 CLI", qb["codaris_cli_search"]["p95_ms"], "loss", f"{qb['codaris_cli_search']['p95_ms']:.1f} ms"),
+    ], 700.0, c, row_h=34))
+
+    return height, svg_wrap(height, "".join(out), c, "Independent speed and latency benchmarks comparing Codaris v0.3.0 and v0.4.0 against competitors")
+
+
 def main() -> int:
     metrics = load_all_metrics()
     builders = {
         "cover": chart_cover,
         "competitive-scorecard": chart_scorecard,
+        "benchmark-independent-accuracy": chart_independent_accuracy,
+        "benchmark-independent-speed": chart_independent_speed,
         "benchmark-retrieval": chart_retrieval,
         "benchmark-functions": chart_functions,
         "benchmark-structural": chart_structural,

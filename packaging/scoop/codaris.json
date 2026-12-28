@@ -1,11 +1,11 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first, hash-verified code navigation and MCP server for AI coding agents",
   "homepage": "https://github.com/brutalstein/codaris",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/brutalstein/codaris/releases/download/v0.3.0/codaris-windows-x64.zip",
+      "url": "https://github.com/brutalstein/codaris/releases/download/v0.4.0/codaris-windows-x64.zip",
       "hash": "REPLACE_WITH_WINDOWS_X64_SHA256"
     }
   },

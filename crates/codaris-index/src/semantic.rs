@@ -7,7 +7,7 @@ use crate::{connect, live_source, Result};
 use codaris_semantics::query::Tier;
 use codaris_semantics::{supported, LinkKind, Program, Source};
 use rusqlite::{params, Connection};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -15,7 +15,7 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 
 /// Parsed files are dropped after a question once they stand for more source than this.
-const MAX_HELD: usize = 24 * 1024 * 1024;
+const MAX_HELD: usize = 96 * 1024 * 1024;
 
 /// (path, line, column) → (path, line) of the definitions a compiler named there.
 pub type Compiled = dyn Fn(&str, u32, u32) -> Option<Vec<(String, u32)>>;
@@ -28,6 +28,8 @@ struct Indexed {
     compiled: Option<Rc<Compiled>>,
     /// A file changed on disk since it was indexed: what was answered without it is not kept.
     missed: Cell<bool>,
+    /// Per-snapshot memo of `containing(word)` queries.
+    containing_cache: RefCell<HashMap<String, Rc<Vec<String>>>>,
 }
 
 impl Source for Indexed {
@@ -52,12 +54,22 @@ impl Source for Indexed {
     }
 
     fn containing(&self, word: &str) -> Vec<String> {
+        if let Some(cached) = self.containing_cache.borrow().get(word) {
+            return (**cached).clone();
+        }
         let find = || -> Result<Vec<String>> {
             if !word.chars().any(char::is_alphanumeric) {
                 return Ok(self.paths());
             }
             let mut stmt = self.conn.prepare_cached(
-                "SELECT docs.path FROM docs WHERE docs MATCH ?1 AND instr(docs.body, ?2) > 0
+                "SELECT docs.path FROM docs
+                 WHERE docs MATCH ?1
+                   AND (
+                     docs.path LIKE '%.ts' OR docs.path LIKE '%.tsx' OR docs.path LIKE '%.mts' OR docs.path LIKE '%.cts'
+                     OR docs.path LIKE '%.js' OR docs.path LIKE '%.jsx' OR docs.path LIKE '%.mjs' OR docs.path LIKE '%.cjs'
+                     OR docs.path LIKE '%.py' OR docs.path LIKE '%.pyi'
+                   )
+                   AND instr(docs.body, ?2) > 0
                  ORDER BY docs.path",
             )?;
             let phrase = format!("body : \"{}\"", word.replace('"', "\"\""));
@@ -66,6 +78,11 @@ impl Source for Indexed {
         };
         let mut found = find().unwrap_or_default();
         found.retain(|p| supported(p) && self.files.contains_key(p));
+        let mut cache = self.containing_cache.borrow_mut();
+        if cache.len() >= 4_096 {
+            cache.clear();
+        }
+        cache.insert(word.to_owned(), Rc::new(found.clone()));
         found
     }
 }
@@ -239,6 +256,7 @@ fn run<T>(
                 conn: conn.clone(),
                 compiled,
                 missed: Cell::new(false),
+                containing_cache: RefCell::new(HashMap::new()),
             });
             let program = match old {
                 Some(engine) => engine.program.renew(source.clone()),

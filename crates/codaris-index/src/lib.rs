@@ -38,16 +38,16 @@ use codaris_core::{
     ensure_private_dir, ensure_private_file, is_disallowed_project_path, normalized_relative_key,
     storage_dir, MAX_FILES_PER_SYNC, MAX_SOURCE_BYTES,
 };
-use ignore::WalkBuilder;
+use ignore::{ParallelVisitor, ParallelVisitorBuilder, WalkBuilder, WalkState};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -235,32 +235,38 @@ pub struct SearchReport {
 /// Embed every indexed source file now, so the first task does not wait for it.
 /// Does nothing without the optional model.
 pub fn embed(project: &Path) -> Result<()> {
-    dense::update_all(&connect(&storage_dir(project)?.join("index.sqlite3"))?)
+    if !dense::has_model() {
+        return Ok(());
+    }
+    let cached = cached_connect(&storage_dir(project)?.join("index.sqlite3"))?;
+    let conn = cached
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    dense::update_all(&conn)
 }
 
 pub fn synchronize(project: &Path) -> Result<SyncStats> {
-    let directory = storage_dir(project)?;
+    let canonical = project.canonicalize()?;
+    let directory = storage_dir(&canonical)?;
     ensure_private_dir(&directory)?;
-    synchronize_into(project, &directory.join("index.sqlite3"))
+    synchronize_into_canonical(&canonical, &directory.join("index.sqlite3"))
 }
 
 pub fn search(project: &Path, query: &str, limit: usize) -> Result<SearchReport> {
-    let sync = synchronize(project)?;
-    let directory = storage_dir(project)?;
-    search_in_db(
-        project,
-        &directory.join("index.sqlite3"),
-        query,
-        limit,
-        sync,
-    )
+    let canonical = project.canonicalize()?;
+    let directory = storage_dir(&canonical)?;
+    ensure_private_dir(&directory)?;
+    let db = directory.join("index.sqlite3");
+    let sync = synchronize_into_canonical(&canonical, &db)?;
+    search_in_db_canonical(&canonical, &db, query, limit, sync)
 }
 
 /// Lexical schema revision kept in `PRAGMA user_version`.
 /// 2: FTS `terms` column with camelCase sub-words and path words.
 /// 3: `docs.rowid` = `files.id`, so updates never scan the FTS table by path.
 /// 4: FTS5 `secure-delete`, so removed text leaves the index segments.
-const LEXICAL_SCHEMA: i64 = 4;
+/// 5: `files` stat-cache columns (`mtime_sec`, `mtime_nsec`, `ctime_sec`, `ctime_nsec`).
+const LEXICAL_SCHEMA: i64 = 5;
 
 /// A corrupt cache must not be automatically deleted or regenerated:
 /// other Codaris processes may be using its WAL and automatic deletion can
@@ -349,7 +355,11 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
                      id INTEGER PRIMARY KEY,
                      path TEXT UNIQUE NOT NULL,
                      hash TEXT NOT NULL,
-                     size_bytes INTEGER NOT NULL
+                     size_bytes INTEGER NOT NULL,
+                     mtime_sec INTEGER NOT NULL DEFAULT 0,
+                     mtime_nsec INTEGER NOT NULL DEFAULT 0,
+                     ctime_sec INTEGER NOT NULL DEFAULT 0,
+                     ctime_nsec INTEGER NOT NULL DEFAULT 0
                  );
                  CREATE VIRTUAL TABLE docs USING fts5(
                      path UNINDEXED,
@@ -444,13 +454,63 @@ pub fn verify_index_into(database: &Path) -> Result<IndexHealth> {
     })
 }
 
+/// Zero-allocation precheck: true iff `camel_parts(identifier)` would split
+/// into more than one part (skips plain TitleCase prose words like `"The"`).
+fn has_camel_boundary(identifier: &str) -> bool {
+    if identifier.is_ascii() {
+        let bytes = identifier.as_bytes();
+        if bytes.len() < 2 {
+            return false;
+        }
+        for index in 1..bytes.len() {
+            let cur = bytes[index];
+            if cur.is_ascii_uppercase() {
+                let prev = bytes[index - 1];
+                if prev.is_ascii_lowercase()
+                    || prev.is_ascii_digit()
+                    || (prev.is_ascii_uppercase()
+                        && bytes.get(index + 1).is_some_and(u8::is_ascii_lowercase))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    let mut chars = identifier.chars();
+    let Some(mut prev) = chars.next() else {
+        return false;
+    };
+    let Some(mut cur) = chars.next() else {
+        return false;
+    };
+    loop {
+        let next = chars.next();
+        let boundary = cur.is_uppercase()
+            && (prev.is_lowercase()
+                || prev.is_ascii_digit()
+                || (prev.is_uppercase() && next.is_some_and(char::is_lowercase)));
+        if boundary {
+            return true;
+        }
+        match next {
+            Some(n) => {
+                prev = cur;
+                cur = n;
+            }
+            None => return false,
+        }
+    }
+}
+
 /// Extra searchable words that `unicode61` cannot derive on its own:
 /// camelCase sub-words of identifiers and the words of the file path.
 fn identifier_terms(path: &str, body: &str) -> String {
     let mut words = std::collections::BTreeSet::new();
-    for token in body.split(|c: char| !c.is_alphanumeric()).filter(|token| {
-        token.chars().any(char::is_uppercase) && token.chars().any(char::is_lowercase)
-    }) {
+    for token in body
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|token| has_camel_boundary(token) && token.chars().any(char::is_lowercase))
+    {
         let parts = camel_parts(token);
         // A single-part identifier is already a body token.
         if parts.len() > 1 {
@@ -462,7 +522,9 @@ fn identifier_terms(path: &str, body: &str) -> String {
         .filter(|t| !t.is_empty())
     {
         words.insert(token.to_lowercase());
-        words.extend(camel_parts(token));
+        if has_camel_boundary(token) {
+            words.extend(camel_parts(token));
+        }
     }
     words.into_iter().collect::<Vec<_>>().join(" ")
 }
@@ -512,22 +574,79 @@ fn camel_parts(identifier: &str) -> Vec<String> {
     parts
 }
 
+/// Stat-cache timestamps stored alongside `files` metadata to skip re-reading
+/// unmodified files older than the 2-second racy-git window.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FileStamp {
+    pub(crate) mtime_sec: i64,
+    pub(crate) mtime_nsec: i64,
+    pub(crate) ctime_sec: i64,
+    pub(crate) ctime_nsec: i64,
+}
+
+#[cfg(not(unix))]
+fn system_time_parts(time: SystemTime) -> (i64, i64) {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(dur) => (
+            i64::try_from(dur.as_secs()).unwrap_or(0),
+            i64::from(dur.subsec_nanos()),
+        ),
+        Err(err) => {
+            let dur = err.duration();
+            (
+                -i64::try_from(dur.as_secs()).unwrap_or(0),
+                -i64::from(dur.subsec_nanos()),
+            )
+        }
+    }
+}
+
+pub(crate) fn file_stamp(meta: &fs::Metadata) -> FileStamp {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        FileStamp {
+            mtime_sec: meta.mtime(),
+            mtime_nsec: meta.mtime_nsec(),
+            ctime_sec: meta.ctime(),
+            ctime_nsec: meta.ctime_nsec(),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let (mtime_sec, mtime_nsec) = meta.modified().ok().map_or((0, 0), system_time_parts);
+        FileStamp {
+            mtime_sec,
+            mtime_nsec,
+            ctime_sec: 0,
+            ctime_nsec: 0,
+        }
+    }
+}
+
 /// Atomic reconciliation against project files. Paths outside `project` are never indexed.
 /// If the file limit is reached, the transaction is rolled back rather than deleting unseen files.
 pub fn synchronize_into(project: &Path, database: &Path) -> Result<SyncStats> {
     let project = project.canonicalize()?;
-    let mut conn = connect(database)?;
+    synchronize_into_canonical(&project, database)
+}
+
+fn synchronize_into_canonical(project: &Path, database: &Path) -> Result<SyncStats> {
+    let cached = cached_connect(database)?;
+    let mut conn = cached
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         // A deferred transaction keeps an unchanged reconcile read-only, so
         // concurrent servers do not queue behind each other. When it must write
         // after another writer committed, SQLite returns SQLITE_BUSY at once
         // (stale snapshot); the whole pass is then retried on a fresh snapshot.
-        match synchronize_once(&project, &mut conn) {
+        match synchronize_once(project, &mut conn) {
             Err(err) if is_busy(err.as_ref()) && std::time::Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(25));
             }
-            Ok((stats, wrote)) => {
+            Ok((stats, wrote, _replaced_or_removed)) => {
                 if wrote {
                     bump_write_epoch();
                 }
@@ -564,6 +683,174 @@ pub(crate) fn flush_wal(conn: &Connection) -> Result<()> {
 const SYNC_BATCH_FILES: usize = 512;
 const SYNC_BATCH_BYTES: u64 = 16 << 20;
 
+struct ExistingFile {
+    id: i64,
+    hash: String,
+    size_bytes: i64,
+    stamp: FileStamp,
+}
+
+struct WalkCandidate {
+    rel_string: String,
+    abs_path: PathBuf,
+    len: u64,
+    stamp: FileStamp,
+}
+
+#[derive(Default)]
+struct WalkAccum {
+    candidates: Vec<WalkCandidate>,
+    kept_existing: Vec<String>,
+    examined: usize,
+    skipped: usize,
+    cloud_only: usize,
+    fatal_error: bool,
+    budget_exceeded: bool,
+}
+
+fn ignore_error_path(err: &ignore::Error) -> Option<&Path> {
+    match err {
+        ignore::Error::WithPath { path, .. } => Some(path.as_path()),
+        ignore::Error::WithDepth { err, .. } | ignore::Error::WithLineNumber { err, .. } => {
+            ignore_error_path(err)
+        }
+        ignore::Error::Partial(errs) => errs.iter().find_map(ignore_error_path),
+        _ => None,
+    }
+}
+
+struct SyncWalkBuilder<'a> {
+    project: &'a Path,
+    existing: &'a HashMap<String, ExistingFile>,
+    examined: &'a AtomicUsize,
+    stop: &'a AtomicBool,
+    accum: &'a Mutex<WalkAccum>,
+}
+
+struct SyncWalkVisitor<'a> {
+    project: &'a Path,
+    existing: &'a HashMap<String, ExistingFile>,
+    examined: &'a AtomicUsize,
+    stop: &'a AtomicBool,
+    accum: &'a Mutex<WalkAccum>,
+    local: WalkAccum,
+}
+
+impl<'s> ParallelVisitorBuilder<'s> for SyncWalkBuilder<'s> {
+    fn build(&mut self) -> Box<dyn ParallelVisitor + 's> {
+        Box::new(SyncWalkVisitor {
+            project: self.project,
+            existing: self.existing,
+            examined: self.examined,
+            stop: self.stop,
+            accum: self.accum,
+            local: WalkAccum::default(),
+        })
+    }
+}
+
+impl Drop for SyncWalkVisitor<'_> {
+    fn drop(&mut self) {
+        let mut shared = self
+            .accum
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        shared.candidates.append(&mut self.local.candidates);
+        shared.kept_existing.append(&mut self.local.kept_existing);
+        shared.examined += self.local.examined;
+        shared.skipped += self.local.skipped;
+        shared.cloud_only += self.local.cloud_only;
+        shared.fatal_error |= self.local.fatal_error;
+        shared.budget_exceeded |= self.local.budget_exceeded;
+    }
+}
+
+impl ParallelVisitor for SyncWalkVisitor<'_> {
+    fn visit(&mut self, item: std::result::Result<ignore::DirEntry, ignore::Error>) -> WalkState {
+        if self.stop.load(Ordering::Relaxed) {
+            return WalkState::Quit;
+        }
+        let entry = match item {
+            Ok(entry) => entry,
+            // A folder that is gone or closed to this user, like a file: the rest of the
+            // project stays searchable, and its own text leaves the index.
+            Err(err)
+                if ignore_error_path(&err).is_some_and(|path| path != self.project)
+                    && err.io_error().is_some_and(|io| !keeps_entry(io)) =>
+            {
+                self.local.skipped += 1;
+                return WalkState::Continue;
+            }
+            // Any other failed directory walk may have hidden an entire subtree.
+            // Treat the snapshot as incomplete and roll back: removing all the
+            // unseen paths would otherwise silently destroy still-valid index rows.
+            Err(_) => {
+                self.local.fatal_error = true;
+                self.stop.store(true, Ordering::Relaxed);
+                return WalkState::Quit;
+            }
+        };
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            return WalkState::Continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(self.project) else {
+            self.local.fatal_error = true;
+            self.stop.store(true, Ordering::Relaxed);
+            return WalkState::Quit;
+        };
+        if is_disallowed_project_path(rel) {
+            self.local.skipped += 1;
+            return WalkState::Continue;
+        }
+        let Ok(rel_string) = normalized_relative_key(rel) else {
+            self.local.skipped += 1;
+            return WalkState::Continue;
+        };
+        if self.examined.fetch_add(1, Ordering::Relaxed) >= MAX_FILES_PER_SYNC {
+            self.local.budget_exceeded = true;
+            self.stop.store(true, Ordering::Relaxed);
+            return WalkState::Quit;
+        }
+        self.local.examined += 1;
+        let metadata = match entry.metadata() {
+            Ok(m) => m,
+            Err(err) if err.io_error().is_some_and(|io| !keeps_entry(io)) => {
+                self.local.skipped += 1;
+                return WalkState::Continue;
+            }
+            Err(_) if self.existing.contains_key(&rel_string) => {
+                // NTFS/cloud-sync sharing violations are transient. Preserve
+                // the cached row, while all consumers still validate its hash.
+                self.local.kept_existing.push(rel_string);
+                self.local.skipped += 1;
+                return WalkState::Continue;
+            }
+            Err(_) => {
+                self.local.skipped += 1;
+                return WalkState::Continue;
+            }
+        };
+        let len = metadata.len();
+        if len > MAX_SOURCE_BYTES {
+            self.local.skipped += 1;
+            return WalkState::Continue;
+        }
+        if codaris_core::is_cloud_only(&metadata) {
+            self.local.skipped += 1;
+            self.local.cloud_only += 1;
+            return WalkState::Continue;
+        }
+        let stamp = file_stamp(&metadata);
+        self.local.candidates.push(WalkCandidate {
+            rel_string,
+            abs_path: entry.into_path(),
+            len,
+            stamp,
+        });
+        WalkState::Continue
+    }
+}
+
 enum PreparedOutcome {
     Skipped {
         keep_existing: bool,
@@ -571,6 +858,7 @@ enum PreparedOutcome {
     Unchanged {
         rel_string: String,
         digest: String,
+        stamp: FileStamp,
         analysis: Option<codaris_syntax::Analysis>,
         symbols_reused: bool,
         summary: Option<summary::Summary>,
@@ -580,9 +868,10 @@ enum PreparedOutcome {
         digest: String,
         contents: String,
         size_bytes: i64,
+        stamp: FileStamp,
         terms: String,
         analysis: Option<codaris_syntax::Analysis>,
-        summary: summary::Summary,
+        summary: Option<summary::Summary>,
     },
 }
 
@@ -612,11 +901,37 @@ fn names_for_summary(
     }
 }
 
-fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats, bool)> {
+fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats, bool, bool)> {
+    let sync_started_sec = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| i64::try_from(d.as_secs()).ok())
+        .unwrap_or(0);
+    // 2-second racy-git guard: files modified at or near sync start are always
+    // re-read and hashed so same-second writes and ACL revocations are never missed.
+    let racy_cutoff = sync_started_sec.saturating_sub(2);
+
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
-    let existing: HashMap<String, (i64, String)> = {
-        let mut statement = tx.prepare_cached("SELECT path, id, hash FROM files")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+    let existing: HashMap<String, ExistingFile> = {
+        let mut statement = tx.prepare_cached(
+            "SELECT path, id, hash, size_bytes, mtime_sec, mtime_nsec, ctime_sec, ctime_nsec FROM files",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                ExistingFile {
+                    id: row.get(1)?,
+                    hash: row.get(2)?,
+                    size_bytes: row.get(3)?,
+                    stamp: FileStamp {
+                        mtime_sec: row.get(4)?,
+                        mtime_nsec: row.get(5)?,
+                        ctime_sec: row.get(6)?,
+                        ctime_nsec: row.get(7)?,
+                    },
+                },
+            ))
+        })?;
         rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
     };
     let existing_symbols: HashMap<String, (String, i64)> = {
@@ -632,16 +947,19 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         let rows = statement.query_map([summary_rev], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
     };
-    let mut seen = HashSet::new();
-    // Paths that passed every admission check in this walk. Anything else that
-    // was indexed before is removed, without re-reading files a second time.
-    let mut admitted = HashSet::new();
-    let mut stats = SyncStats::default();
-    let mut wrote = false;
+
     let threads = std::thread::available_parallelism().map_or(1, |count| count.get().min(12));
-    let mut pending: Vec<(String, PathBuf, u64)> = Vec::with_capacity(SYNC_BATCH_FILES);
-    let mut pending_bytes: u64 = 0;
-    let walker = WalkBuilder::new(project)
+    let examined_atomic = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let accum = Mutex::new(WalkAccum::default());
+    let mut walk_builder = SyncWalkBuilder {
+        project,
+        existing: &existing,
+        examined: &examined_atomic,
+        stop: &stop,
+        accum: &accum,
+    };
+    WalkBuilder::new(project)
         .hidden(true)
         .git_ignore(true)
         // Apply .gitignore rules also in non-Git workspaces (e.g. ZIP projects).
@@ -651,104 +969,217 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         .git_exclude(true)
         .parents(true)
         .follow_links(false)
+        .threads(threads.min(8))
         .filter_entry(|entry| !codaris_core::is_excluded_scan_entry(entry.file_name()))
-        .build();
+        .build_parallel()
+        .visit(&mut walk_builder);
 
-    for item in walker {
-        let entry = match item {
-            Ok(entry) => entry,
-            // A folder that is gone or closed to this user, like a file: the rest of the
-            // project stays searchable, and its own text leaves the index.
-            Err(err)
-                if matches!(&err, ignore::Error::WithPath { path, .. } if path != project)
-                    && err.io_error().is_some_and(|io| !keeps_entry(io)) =>
-            {
-                stats.skipped += 1;
-                continue;
-            }
-            // Any other failed directory walk may have hidden an entire subtree.
-            // Treat the snapshot as incomplete and roll back: removing all the
-            // unseen paths would otherwise silently destroy still-valid index rows.
-            Err(_) => return Err("incomplete workspace traversal; previous index preserved".into()),
-        };
-        if !entry.file_type().is_some_and(|t| t.is_file()) {
-            continue;
+    let mut walked = accum
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if walked.fatal_error {
+        return Err("incomplete workspace traversal; previous index preserved".into());
+    }
+    if walked.budget_exceeded || walked.examined > MAX_FILES_PER_SYNC {
+        return Err(format!(
+            "project exceeds the {}-file safety budget; index transaction cancelled",
+            MAX_FILES_PER_SYNC
+        )
+        .into());
+    }
+
+    // Sort by normalized relative key for 100% deterministic DB writes.
+    walked
+        .candidates
+        .sort_by(|a, b| a.rel_string.cmp(&b.rel_string));
+    let mut seen = HashSet::with_capacity(walked.candidates.len() + walked.kept_existing.len());
+    let mut duplicates = 0_usize;
+    walked.candidates.retain(|cand| {
+        if seen.insert(cand.rel_string.clone()) {
+            true
+        } else {
+            duplicates += 1;
+            false
         }
-        let rel = entry.path().strip_prefix(project)?;
-        if is_disallowed_project_path(rel) {
-            stats.skipped += 1;
-            continue;
-        }
-        let Ok(rel_string) = normalized_relative_key(rel) else {
-            stats.skipped += 1;
-            continue;
-        };
-        if !seen.insert(rel_string.clone()) {
-            continue;
-        }
-        stats.examined += 1;
-        if stats.examined > MAX_FILES_PER_SYNC {
-            return Err(format!(
-                "project exceeds the {}-file safety budget; index transaction cancelled",
-                MAX_FILES_PER_SYNC
-            )
-            .into());
-        }
-        let metadata = match entry.metadata() {
-            Ok(m) => m,
-            Err(err) if err.io_error().is_some_and(|io| !keeps_entry(io)) => {
-                stats.skipped += 1;
-                continue;
-            }
-            Err(_) if existing.contains_key(&rel_string) => {
-                // NTFS/cloud-sync sharing violations are transient. Preserve
-                // the cached row, while all consumers still validate its hash.
-                admitted.insert(rel_string);
-                stats.skipped += 1;
-                continue;
-            }
-            Err(_) => {
-                stats.skipped += 1;
-                continue;
-            }
-        };
-        let len = metadata.len();
-        if len > MAX_SOURCE_BYTES {
-            stats.skipped += 1;
-            continue;
-        }
-        if codaris_core::is_cloud_only(&metadata) {
-            stats.skipped += 1;
-            stats.cloud_only += 1;
-            continue;
-        }
-        pending_bytes += len;
-        pending.push((rel_string, entry.path().to_path_buf(), len));
-        if pending.len() >= SYNC_BATCH_FILES || pending_bytes >= SYNC_BATCH_BYTES {
-            wrote |= store_source_batch(
-                &tx,
-                &mut pending,
-                threads,
-                &existing,
-                &existing_symbols,
-                &existing_summaries,
-                &mut admitted,
-                &mut stats,
-            )?;
-            pending_bytes = 0;
+    });
+
+    // Paths that passed every admission check in this walk. Anything else that
+    // was indexed before is removed, without re-reading files a second time.
+    let mut admitted = HashSet::with_capacity(walked.candidates.len() + walked.kept_existing.len());
+    for kept in walked.kept_existing {
+        if seen.insert(kept.clone()) {
+            admitted.insert(kept);
+        } else {
+            duplicates += 1;
         }
     }
-    if !pending.is_empty() {
-        wrote |= store_source_batch(
-            &tx,
-            &mut pending,
-            threads,
-            &existing,
-            &existing_symbols,
-            &existing_summaries,
-            &mut admitted,
-            &mut stats,
-        )?;
+
+    let mut stats = SyncStats {
+        examined: walked.examined.saturating_sub(duplicates),
+        skipped: walked.skipped,
+        cloud_only: walked.cloud_only,
+        ..SyncStats::default()
+    };
+    let mut wrote = false;
+    let mut replaced_or_removed = false;
+
+    // Stat-cache fast path: skip read_one(), UTF-8 check, and BLAKE3 hashing
+    // for files whose size and timestamps match and predate the racy-git window.
+    let mut to_process: Vec<WalkCandidate> = Vec::new();
+    for cand in walked.candidates {
+        let rel_path = Path::new(&cand.rel_string);
+        let supports_syntax = codaris_syntax::supports_path(rel_path);
+        if let Some(old) = existing.get(&cand.rel_string) {
+            if old.size_bytes == cand.len as i64
+                && old.stamp == cand.stamp
+                && cand.stamp.mtime_sec != 0
+                && cand.stamp.mtime_sec < racy_cutoff
+            {
+                let sym_current = !supports_syntax
+                    || existing_symbols
+                        .get(&cand.rel_string)
+                        .is_some_and(|(h, rev)| {
+                            h == &old.hash && *rev == symbols::EXTRACTOR_REVISION
+                        });
+                let summary_current = existing_summaries
+                    .get(&old.id)
+                    .is_some_and(|h| h == &old.hash);
+                if sym_current && summary_current {
+                    admitted.insert(cand.rel_string);
+                    stats.unchanged += 1;
+                    if supports_syntax {
+                        stats.symbols_reused += 1;
+                    }
+                    continue;
+                }
+            }
+        }
+        to_process.push(cand);
+    }
+
+    if !to_process.is_empty() {
+        let worker_count = threads.min(to_process.len());
+        if worker_count <= 1 {
+            let mut analyzer = codaris_syntax::Analyzer::new();
+            let mut known = HashMap::new();
+            let mut batch_start = 0_usize;
+            while batch_start < to_process.len() {
+                let batch_end = next_batch_end(&to_process, batch_start);
+                let mut prepared = Vec::with_capacity(batch_end - batch_start);
+                for (offset, cand) in to_process[batch_start..batch_end].iter().enumerate() {
+                    let slot = batch_start + offset;
+                    let outcome = prepare_one(
+                        cand,
+                        &existing,
+                        &existing_symbols,
+                        &existing_summaries,
+                        &mut analyzer,
+                        &mut known,
+                    );
+                    prepared.push((slot, outcome));
+                }
+                apply_prepared_batch(
+                    &tx,
+                    &to_process,
+                    prepared,
+                    &existing,
+                    &existing_symbols,
+                    &mut admitted,
+                    &mut stats,
+                    &mut wrote,
+                    &mut replaced_or_removed,
+                )?;
+                batch_start = batch_end;
+            }
+        } else {
+            let to_process_ref = &to_process;
+            let existing_ref = &existing;
+            let existing_symbols_ref = &existing_symbols;
+            let existing_summaries_ref = &existing_summaries;
+            // Reuse a single worker pool (keeping tree-sitter Analyzers and
+            // token-stemming caches warm) across all bounded batches of the sync.
+            std::thread::scope(|scope| -> Result<()> {
+                let mut senders = Vec::with_capacity(worker_count);
+                let (done_tx, done_rx) =
+                    std::sync::mpsc::channel::<Vec<(usize, Result<PreparedOutcome>)>>();
+                for _ in 0..worker_count {
+                    let (job_tx, job_rx) = std::sync::mpsc::channel::<Vec<usize>>();
+                    let done_tx = done_tx.clone();
+                    senders.push(job_tx);
+                    scope.spawn(move || {
+                        let mut analyzer = codaris_syntax::Analyzer::new();
+                        let mut known = HashMap::new();
+                        while let Ok(slots) = job_rx.recv() {
+                            let mut out = Vec::with_capacity(slots.len());
+                            for slot in slots {
+                                let outcome = prepare_one(
+                                    &to_process_ref[slot],
+                                    existing_ref,
+                                    existing_symbols_ref,
+                                    existing_summaries_ref,
+                                    &mut analyzer,
+                                    &mut known,
+                                );
+                                out.push((slot, outcome));
+                            }
+                            if done_tx.send(out).is_err() {
+                                break;
+                            }
+                        }
+                    });
+                }
+                drop(done_tx);
+
+                let run_result = (|| -> Result<()> {
+                    let mut batch_start = 0_usize;
+                    while batch_start < to_process_ref.len() {
+                        let batch_end = next_batch_end(to_process_ref, batch_start);
+                        let batch_len = batch_end - batch_start;
+                        let mut order: Vec<usize> = (batch_start..batch_end).collect();
+                        order.sort_by(|&a, &b| {
+                            to_process_ref[b]
+                                .len
+                                .cmp(&to_process_ref[a].len)
+                                .then_with(|| a.cmp(&b))
+                        });
+                        let active = worker_count.min(batch_len);
+                        let mut per_worker: Vec<Vec<usize>> = (0..active)
+                            .map(|_| Vec::with_capacity(batch_len / active + 1))
+                            .collect();
+                        for (idx, slot) in order.into_iter().enumerate() {
+                            per_worker[idx % active].push(slot);
+                        }
+                        for (worker, slots) in per_worker.into_iter().enumerate() {
+                            senders[worker]
+                                .send(slots)
+                                .map_err(|_| "sync worker unexpectedly exited")?;
+                        }
+                        let mut prepared = Vec::with_capacity(batch_len);
+                        for _ in 0..active {
+                            let chunk = done_rx
+                                .recv()
+                                .map_err(|_| "sync worker disconnected before completing batch")?;
+                            prepared.extend(chunk);
+                        }
+                        apply_prepared_batch(
+                            &tx,
+                            to_process_ref,
+                            prepared,
+                            existing_ref,
+                            existing_symbols_ref,
+                            &mut admitted,
+                            &mut stats,
+                            &mut wrote,
+                            &mut replaced_or_removed,
+                        )?;
+                        batch_start = batch_end;
+                    }
+                    Ok(())
+                })();
+                drop(senders);
+                run_result
+            })?;
+        }
     }
 
     // Skipped but previously indexed files must be removed to prevent leaking obsolete results.
@@ -758,94 +1189,42 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
             symbols::clear(&tx, old_path)?;
             stats.removed += 1;
             wrote = true;
+            replaced_or_removed = true;
         }
     }
     tx.commit()?;
-    Ok((stats, wrote))
+    Ok((stats, wrote, replaced_or_removed))
+}
+
+fn next_batch_end(to_process: &[WalkCandidate], start: usize) -> usize {
+    let max_end = (start + SYNC_BATCH_FILES).min(to_process.len());
+    let mut bytes = 0_u64;
+    let mut end = start;
+    while end < max_end {
+        bytes += to_process[end].len;
+        end += 1;
+        if bytes >= SYNC_BATCH_BYTES {
+            break;
+        }
+    }
+    end
 }
 
 #[allow(clippy::too_many_arguments)]
-fn store_source_batch(
+fn apply_prepared_batch(
     tx: &rusqlite::Transaction<'_>,
-    pending: &mut Vec<(String, PathBuf, u64)>,
-    threads: usize,
-    existing: &HashMap<String, (i64, String)>,
+    to_process: &[WalkCandidate],
+    mut prepared: Vec<(usize, Result<PreparedOutcome>)>,
+    existing: &HashMap<String, ExistingFile>,
     existing_symbols: &HashMap<String, (String, i64)>,
-    existing_summaries: &HashMap<i64, String>,
     admitted: &mut HashSet<String>,
     stats: &mut SyncStats,
-) -> Result<bool> {
-    if pending.is_empty() {
-        return Ok(false);
-    }
-    let batch: Vec<(String, PathBuf, u64)> = std::mem::take(pending);
-    // Schedule largest files first interleaved across workers while preserving
-    // original walker order via `slot` so DB writes remain 100% deterministic.
-    let mut order: Vec<usize> = (0..batch.len()).collect();
-    order.sort_by(|&a, &b| batch[b].2.cmp(&batch[a].2).then_with(|| a.cmp(&b)));
-    let worker_count = threads.min(batch.len()).max(1);
-
-    let mut prepared: Vec<(usize, Result<PreparedOutcome>)> = if worker_count == 1 {
-        let mut analyzer = codaris_syntax::Analyzer::new();
-        let mut known = HashMap::new();
-        order
-            .iter()
-            .map(|&slot| {
-                let (ref rel, ref abs, _) = batch[slot];
-                let outcome = prepare_one(
-                    rel,
-                    abs,
-                    existing,
-                    existing_symbols,
-                    existing_summaries,
-                    &mut analyzer,
-                    &mut known,
-                );
-                (slot, outcome)
-            })
-            .collect()
-    } else {
-        let batch_ref = &batch;
-        let order_ref = &order;
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..worker_count)
-                .map(|worker| {
-                    scope.spawn(move || {
-                        let mut analyzer = codaris_syntax::Analyzer::new();
-                        let mut known = HashMap::new();
-                        let mut out = Vec::with_capacity(batch_ref.len() / worker_count + 1);
-                        for &slot in order_ref.iter().skip(worker).step_by(worker_count) {
-                            let (ref rel, ref abs, _) = batch_ref[slot];
-                            let outcome = prepare_one(
-                                rel,
-                                abs,
-                                existing,
-                                existing_symbols,
-                                existing_summaries,
-                                &mut analyzer,
-                                &mut known,
-                            );
-                            out.push((slot, outcome));
-                        }
-                        out
-                    })
-                })
-                .collect();
-            let mut combined = Vec::with_capacity(batch_ref.len());
-            for handle in handles {
-                let chunk = handle
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-                combined.extend(chunk);
-            }
-            combined
-        })
-    };
+    wrote: &mut bool,
+    replaced_or_removed: &mut bool,
+) -> Result<()> {
     prepared.sort_unstable_by_key(|(slot, _)| *slot);
-
-    let mut wrote = false;
     for (slot, outcome) in prepared {
-        let rel_orig = &batch[slot].0;
+        let rel_orig = &to_process[slot].rel_string;
         match outcome? {
             PreparedOutcome::Skipped { keep_existing } => {
                 if keep_existing {
@@ -856,24 +1235,38 @@ fn store_source_batch(
             PreparedOutcome::Unchanged {
                 rel_string,
                 digest,
+                stamp,
                 analysis,
                 symbols_reused,
                 summary,
             } => {
                 admitted.insert(rel_string.clone());
+                if let Some(old) = existing.get(&rel_string) {
+                    if old.stamp != stamp {
+                        tx.prepare_cached(
+                            "UPDATE files SET mtime_sec = ?1, mtime_nsec = ?2, ctime_sec = ?3, ctime_nsec = ?4 WHERE id = ?5",
+                        )?
+                        .execute(params![
+                            stamp.mtime_sec,
+                            stamp.mtime_nsec,
+                            stamp.ctime_sec,
+                            stamp.ctime_nsec,
+                            old.id
+                        ])?;
+                        *wrote = true;
+                    }
+                    if let Some(summary) = summary {
+                        summary::write_in_tx(tx, old.id, &digest, &summary)?;
+                        *wrote = true;
+                    }
+                }
                 if let Some(analysis) = analysis {
                     let had_sym = existing_symbols.contains_key(&rel_string);
                     symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
                     stats.symbols_parsed += 1;
-                    wrote = true;
+                    *wrote = true;
                 } else if symbols_reused {
                     stats.symbols_reused += 1;
-                }
-                if let Some(summary) = summary {
-                    if let Some((file_id, _)) = existing.get(&rel_string) {
-                        summary::write_in_tx(tx, *file_id, &digest, &summary)?;
-                        wrote = true;
-                    }
                 }
                 stats.unchanged += 1;
             }
@@ -882,12 +1275,16 @@ fn store_source_batch(
                 digest,
                 contents,
                 size_bytes,
+                stamp,
                 terms,
                 analysis,
                 summary,
             } => {
                 admitted.insert(rel_string.clone());
                 let was_existing = existing.contains_key(&rel_string);
+                if was_existing {
+                    *replaced_or_removed = true;
+                }
                 if let Some(analysis) = analysis {
                     let had_sym = existing_symbols.contains_key(&rel_string);
                     symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
@@ -899,29 +1296,31 @@ fn store_source_batch(
                     &contents,
                     &digest,
                     size_bytes,
+                    stamp,
                     &terms,
                     was_existing,
                 )?;
-                summary::write_in_tx(tx, file_id, &digest, &summary)?;
+                if let Some(summary) = summary {
+                    summary::write_in_tx(tx, file_id, &digest, &summary)?;
+                }
                 stats.indexed += 1;
-                wrote = true;
+                *wrote = true;
             }
         }
     }
-
-    Ok(wrote)
+    Ok(())
 }
 
 fn prepare_one(
-    rel_string: &str,
-    abs_path: &Path,
-    existing: &HashMap<String, (i64, String)>,
+    cand: &WalkCandidate,
+    existing: &HashMap<String, ExistingFile>,
     existing_symbols: &HashMap<String, (String, i64)>,
     existing_summaries: &HashMap<i64, String>,
     analyzer: &mut codaris_syntax::Analyzer,
     known: &mut HashMap<String, Vec<u32>>,
 ) -> Result<PreparedOutcome> {
-    let bytes = match source_reads::read_one(abs_path) {
+    let rel_string = cand.rel_string.as_str();
+    let bytes = match source_reads::read_one(&cand.abs_path) {
         Ok(b) => b,
         Err(err) => {
             return Ok(PreparedOutcome::Skipped {
@@ -944,8 +1343,8 @@ fn prepare_one(
     let rel_path = Path::new(rel_string);
     let supports_syntax = codaris_syntax::supports_path(rel_path);
 
-    if let Some((file_id, old_hash)) = existing.get(rel_string) {
-        if old_hash.as_str() == digest.as_str() {
+    if let Some(old) = existing.get(rel_string) {
+        if old.hash.as_str() == digest.as_str() {
             let sym_current = existing_symbols
                 .get(rel_string)
                 .is_some_and(|(h, rev)| h == &digest && *rev == symbols::EXTRACTOR_REVISION);
@@ -959,7 +1358,7 @@ fn prepare_one(
                 None
             };
             let summary_current = existing_summaries
-                .get(file_id)
+                .get(&old.id)
                 .is_some_and(|h| h == &digest);
             let summary = if !summary_current {
                 let parsed_for_summary = if analysis.is_none() && supports_syntax {
@@ -979,6 +1378,7 @@ fn prepare_one(
             return Ok(PreparedOutcome::Unchanged {
                 rel_string: rel_string.to_owned(),
                 digest,
+                stamp: cand.stamp,
                 analysis,
                 symbols_reused: supports_syntax && sym_current,
                 summary,
@@ -997,34 +1397,55 @@ fn prepare_one(
     };
     let terms = identifier_terms(rel_string, &contents);
     let names = names_for_summary(rel_string, &contents, analysis.as_ref());
-    let summary = summary::summarize_owned(&contents, &names, known);
+    let summary = Some(summary::summarize_owned(&contents, &names, known));
     Ok(PreparedOutcome::Changed {
         rel_string: rel_string.to_owned(),
         digest,
         contents,
         size_bytes,
+        stamp: cand.stamp,
         terms,
         analysis,
         summary,
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn store_document_prepared(
     tx: &rusqlite::Transaction<'_>,
     path: &str,
     contents: &str,
     hash: &str,
     size_bytes: i64,
+    stamp: FileStamp,
     terms: &str,
     was_existing: bool,
 ) -> Result<i64> {
     let id: i64 = tx
         .prepare_cached(
-            "INSERT INTO files(path, hash, size_bytes) VALUES(?1, ?2, ?3)
-             ON CONFLICT(path) DO UPDATE SET hash=excluded.hash, size_bytes=excluded.size_bytes
+            "INSERT INTO files(path, hash, size_bytes, mtime_sec, mtime_nsec, ctime_sec, ctime_nsec)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(path) DO UPDATE SET
+                 hash=excluded.hash,
+                 size_bytes=excluded.size_bytes,
+                 mtime_sec=excluded.mtime_sec,
+                 mtime_nsec=excluded.mtime_nsec,
+                 ctime_sec=excluded.ctime_sec,
+                 ctime_nsec=excluded.ctime_nsec
              RETURNING id",
         )?
-        .query_row(params![path, hash, size_bytes], |row| row.get(0))?;
+        .query_row(
+            params![
+                path,
+                hash,
+                size_bytes,
+                stamp.mtime_sec,
+                stamp.mtime_nsec,
+                stamp.ctime_sec,
+                stamp.ctime_nsec,
+            ],
+            |row| row.get(0),
+        )?;
     if was_existing {
         tx.prepare_cached("DELETE FROM docs WHERE rowid = ?1")?
             .execute(params![id])?;
@@ -1039,8 +1460,21 @@ fn store_document_prepared(
 }
 
 /// Upsert one file's metadata and lexical row, including derived identifier
-/// words. The FTS row is addressed by `files.id`: FTS5 cannot look up its
-/// UNINDEXED `path` column without reading every stored document.
+/// words and stat-cache timestamps. The FTS row is addressed by `files.id`:
+/// FTS5 cannot look up its UNINDEXED `path` column without reading every stored document.
+pub(crate) fn store_document_with_stamp(
+    tx: &rusqlite::Transaction<'_>,
+    path: &str,
+    contents: &str,
+    hash: &str,
+    size_bytes: i64,
+    stamp: FileStamp,
+) -> Result<i64> {
+    let terms = identifier_terms(path, contents);
+    store_document_prepared(tx, path, contents, hash, size_bytes, stamp, &terms, true)
+}
+
+#[cfg(test)]
 pub(crate) fn store_document(
     tx: &rusqlite::Transaction<'_>,
     path: &str,
@@ -1048,8 +1482,7 @@ pub(crate) fn store_document(
     hash: &str,
     size_bytes: i64,
 ) -> Result<i64> {
-    let terms = identifier_terms(path, contents);
-    store_document_prepared(tx, path, contents, hash, size_bytes, &terms, true)
+    store_document_with_stamp(tx, path, contents, hash, size_bytes, FileStamp::default())
 }
 
 /// Remove one file's metadata and lexical row.
@@ -1166,8 +1599,73 @@ pub(crate) fn split_query_terms(query: &str) -> Vec<String> {
     terms.into_iter().take(12).collect()
 }
 
+struct SearchTerm<'a> {
+    raw: &'a str,
+    /// Pre-split non-empty alphanumeric phrase tokens when `raw` has separators
+    /// (e.g. `to_regex` -> `["to", "regex"]`); empty for pure alnum or 1-token terms.
+    phrase: Vec<&'a str>,
+}
+
+impl<'a> SearchTerm<'a> {
+    fn new(raw: &'a str) -> Self {
+        let phrase = if raw.chars().all(char::is_alphanumeric) {
+            Vec::new()
+        } else {
+            let parts: Vec<&str> = raw
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|t| !t.is_empty())
+                .collect();
+            if parts.len() > 1 {
+                parts
+            } else {
+                Vec::new()
+            }
+        };
+        Self { raw, phrase }
+    }
+}
+
+struct SearchCandidate {
+    coverage: usize,
+    best_matches: usize,
+    bm25_score: f64,
+    path: String,
+    line: usize,
+    indexed_hash: String,
+}
+
+fn fold_lowercase_into(src: &str, dst: &mut String) {
+    dst.clear();
+    if src.is_ascii() {
+        dst.push_str(src);
+        dst.make_ascii_lowercase();
+    } else {
+        dst.reserve(src.len());
+        for ch in src.chars() {
+            if ch.is_ascii() {
+                dst.push(ch.to_ascii_lowercase());
+            } else {
+                for lower in ch.to_lowercase() {
+                    dst.push(lower);
+                }
+            }
+        }
+    }
+}
+
 pub fn search_in_db(
     project: &Path,
+    database: &Path,
+    query: &str,
+    limit: usize,
+    sync: SyncStats,
+) -> Result<SearchReport> {
+    let canonical_root = project.canonicalize()?;
+    search_in_db_canonical(&canonical_root, database, query, limit, sync)
+}
+
+fn search_in_db_canonical(
+    canonical_root: &Path,
     database: &Path,
     query: &str,
     limit: usize,
@@ -1185,7 +1683,6 @@ pub fn search_in_db(
     };
     let conn = cached_connect(database)?;
     let conn = conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let canonical_root = project.canonicalize()?;
     let count = limit.clamp(1, 32);
     let mut seen_paths = HashSet::new();
     // Cache live_source results within a single search call so a file that
@@ -1241,7 +1738,7 @@ pub fn search_in_db(
                 continue;
             }
             let Some(text) =
-                cached_live_source(&canonical_root, &row.path, &row.hash, &mut source_cache)
+                cached_live_source(canonical_root, &row.path, &row.hash, &mut source_cache)
             else {
                 // Marked seen so the lexical stage does not count it twice.
                 seen_paths.insert(row.path);
@@ -1269,6 +1766,8 @@ pub fn search_in_db(
     }
 
     // Stage 2: BM25 candidates over source text and identifier/path words.
+    let search_terms: Vec<SearchTerm<'_>> = terms.iter().map(|t| SearchTerm::new(t)).collect();
+    let all_alnum = search_terms.iter().all(|t| t.phrase.is_empty());
     let mut stmt = conn.prepare_cached(FTS_CANDIDATES_SQL)?;
     let mut bodies = conn.prepare_cached("SELECT body FROM docs WHERE rowid = ?1")?;
     // Collect a bounded but generous window before reranking. An extra
@@ -1284,98 +1783,132 @@ pub fn search_in_db(
                 row.get::<_, i64>(3)?,
             ))
         })?;
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<SearchCandidate> = Vec::new();
+    let mut folded_body = String::new();
     for (candidate_index, row) in result_rows.enumerate() {
         if candidate_index >= candidate_budget {
             report.truncated = true;
             break;
         }
         let (path, score, indexed_hash, id) = row?;
-        // The metadata statement remains active, so this shares its read snapshot.
-        let body: String = bodies.query_row(params![id], |row| row.get(0))?;
         if seen_paths.contains(&path) {
             continue;
         }
-        let folded_body = body.to_lowercase();
-        let coverage = terms
+        // The metadata statement remains active, so this shares its read snapshot.
+        let body: String = bodies.query_row(params![id], |row| row.get(0))?;
+        fold_lowercase_into(&body, &mut folded_body);
+        let coverage = search_terms
             .iter()
-            .filter(|term| folded_body.contains(term.as_str()))
+            .filter(|term| folded_body.contains(term.raw))
             .count();
+        let max_possible = if all_alnum {
+            coverage
+        } else {
+            search_terms
+                .iter()
+                .filter(|term| {
+                    folded_body.contains(term.raw)
+                        || term
+                            .phrase
+                            .first()
+                            .is_some_and(|first| folded_body.contains(first))
+                })
+                .count()
+        };
         // A snippet from the first matching line often shows the wrong
         // function. Prefer the line covering the most query terms.
         // Without any matching line, cite line 1 with its real text.
-        let mut best = (
-            0_usize,
-            1_usize,
-            excerpt_of(body.lines().next().unwrap_or("")),
-        );
-        for (line_index, line) in body.lines().enumerate() {
-            let folded_line = line.to_lowercase();
-            let matches = terms
-                .iter()
-                .filter(|term| line_has_term(&folded_line, term))
-                .count();
-            if matches > best.0 {
-                best = (matches, line_index + 1, excerpt_of(line));
+        let mut best = (0_usize, 1_usize);
+        if max_possible > 0 {
+            for (line_index, folded_line) in folded_body.lines().enumerate() {
+                let matches = search_terms
+                    .iter()
+                    .filter(|term| line_has_term(folded_line, term))
+                    .count();
+                if matches > best.0 {
+                    best = (matches, line_index + 1);
+                    if best.0 == max_possible {
+                        break;
+                    }
+                }
             }
         }
-        candidates.push((
-            (coverage, best.0),
-            SearchHit {
-                path,
-                line: best.1,
-                excerpt: best.2,
-                bm25_score: score,
-                match_kind: "lexical",
-            },
+        candidates.push(SearchCandidate {
+            coverage,
+            best_matches: best.0,
+            bm25_score: score,
+            path,
+            line: best.1,
             indexed_hash,
-        ));
+        });
     }
     // File coverage first, then same-line co-occurrence (proximity), then BM25.
     candidates.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.bm25_score.total_cmp(&right.1.bm25_score))
-            .then_with(|| left.1.path.cmp(&right.1.path))
+        (right.coverage, right.best_matches)
+            .cmp(&(left.coverage, left.best_matches))
+            .then_with(|| left.bm25_score.total_cmp(&right.bm25_score))
+            .then_with(|| left.path.cmp(&right.path))
     });
     // Verify only what is returned: hashing every ranked candidate costs one
     // file read per candidate. A stale candidate is skipped, never returned.
-    for (_, hit, indexed_hash) in candidates {
+    // Excerpt redaction runs only on verified winning hits.
+    for cand in candidates {
         if report.hits.len() == count {
             report.truncated = true;
             break;
         }
-        if cached_live_source(&canonical_root, &hit.path, &indexed_hash, &mut source_cache)
-            .is_none()
-        {
+        let Some(live_text) = cached_live_source(
+            canonical_root,
+            &cand.path,
+            &cand.indexed_hash,
+            &mut source_cache,
+        ) else {
             report.stale_results_discarded += 1;
             continue;
-        }
-        report.hits.push(hit);
+        };
+        let excerpt = live_text
+            .lines()
+            .nth(cand.line.saturating_sub(1))
+            .map(excerpt_of)
+            .unwrap_or_default();
+        report.hits.push(SearchHit {
+            path: cand.path,
+            line: cand.line,
+            excerpt,
+            bm25_score: cand.bm25_score,
+            match_kind: "lexical",
+        });
     }
     Ok(report)
 }
 
 /// Literal match, or the phrase FTS matched: `to_regex` is the tokens `to regex`.
-fn line_has_term(folded_line: &str, term: &str) -> bool {
-    if folded_line.contains(term) {
+/// Uses a zero-allocation token iterator with fast substring rejection.
+fn line_has_term(folded_line: &str, term: &SearchTerm<'_>) -> bool {
+    if folded_line.contains(term.raw) {
         return true;
     }
-    if term.chars().all(char::is_alphanumeric) {
+    let Some((&first, rest)) = term.phrase.split_first() else {
         return false; // a single token: the literal check was exact
-    }
-    let tokenize = |text: &str| -> Vec<String> {
-        text.split(|c: char| !c.is_alphanumeric())
-            .filter(|t| !t.is_empty())
-            .map(str::to_owned)
-            .collect()
     };
-    let phrase = tokenize(term);
-    phrase.len() > 1
-        && tokenize(folded_line)
-            .windows(phrase.len())
-            .any(|window| window == phrase.as_slice())
+    if !folded_line.contains(first) {
+        return false;
+    }
+    let mut tokens = folded_line
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty());
+    while let Some(tok) = tokens.next() {
+        if tok == first {
+            let mut lookahead = tokens.clone();
+            if rest
+                .iter()
+                .all(|&expected| lookahead.next() == Some(expected))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Types and free functions first; trait/impl members and impl blocks after.
@@ -2083,6 +2616,73 @@ mod tests {
             (hit.line, hit.excerpt.as_str()),
             (5, "// convert glob to regex here")
         );
+    }
+
+    #[test]
+    fn zero_alloc_phrase_match_handles_overlapping_prefixes() {
+        let term = SearchTerm::new("a_a_b");
+        assert!(line_has_term("x a a a b y", &term));
+        assert!(line_has_term("a_a_b", &term));
+        assert!(!line_has_term("a b a b", &term));
+        assert!(!line_has_term("a a c b", &term));
+    }
+
+    #[test]
+    fn has_camel_boundary_agrees_with_camel_parts() {
+        for token in [
+            "",
+            "a",
+            "A",
+            "The",
+            "Using",
+            "HTTP",
+            "lowercase",
+            "parseConfig",
+            "HTTPServer",
+            "v2Alpha",
+            "FastAPI",
+            "A2B",
+            "Über",
+            "überName",
+            "ÜberName",
+        ] {
+            assert_eq!(
+                has_camel_boundary(token),
+                camel_parts(token).len() > 1,
+                "token={token}"
+            );
+        }
+    }
+
+    #[test]
+    fn new_index_populates_stat_cache_and_summaries() {
+        let (project, _state, db) = indexed(&[
+            ("src/lib.rs", "pub fn alpha_code() {}\n"),
+            ("docs/README.md", "# Using FastAPI\nThe quick brown fox.\n"),
+        ]);
+        let conn = Connection::open(&db).expect("open");
+        let mtimes: Vec<(String, i64)> = conn
+            .prepare("SELECT path, mtime_sec FROM files ORDER BY path")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("rows");
+        assert_eq!(mtimes.len(), 2);
+        assert!(mtimes.iter().all(|(_, sec)| *sec > 0), "{mtimes:?}");
+        let summarized: Vec<String> = conn
+            .prepare(
+                "SELECT f.path FROM summaries s JOIN files f ON f.id = s.file_id ORDER BY f.path",
+            )
+            .expect("prepare")
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("rows");
+        assert_eq!(summarized, ["docs/README.md", "src/lib.rs"]);
+        // Re-indexing unchanged project preserves all entries and reports both unchanged.
+        let again = synchronize_into(project.path(), &db).expect("resync");
+        assert_eq!((again.unchanged, again.indexed, again.removed), (2, 0, 0));
     }
 
     #[test]

@@ -21,7 +21,7 @@ pub(crate) const OPENING: usize = 3;
 /// Source lines a cut may add at the end of the budget; fewer are not worth reading.
 const SMALLEST_CUT: usize = 3;
 /// Below this chance to be needed a further line is noise, whatever the budget.
-const FLOOR: f32 = 0.2;
+const FLOOR: f32 = 0.10;
 /// Files whose scores a file is weighed against.
 const RIVALS: usize = 12;
 
