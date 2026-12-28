@@ -105,8 +105,13 @@ class NoLiveSpawn(unittest.TestCase):
         shim.mkdir()
         (site / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
         self.spawn_log, self.shim_log = self.tmp / "spawns.jsonl", self.tmp / "shim.log"
-        for ext in ("cmd", "bat"):
-            (shim / f"claude.{ext}").write_text(f"@echo shim>>\"{self.shim_log}\"\r\n@exit /b 97\r\n", encoding="ascii")
+        if os.name == "nt":
+            for ext in ("cmd", "bat"):
+                (shim / f"claude.{ext}").write_text(f"@echo shim>>\"{self.shim_log}\"\r\n@exit /b 97\r\n", encoding="ascii")
+        else:
+            unix_shim = shim / "claude"
+            unix_shim.write_text(f"#!/bin/sh\necho shim >> \"{self.shim_log}\"\nexit 97\n", encoding="ascii")
+            unix_shim.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if k != APPROVAL_ENV}
         self.env.update(PYTHONPATH=str(site), FINDEX_SPAWN_LOG=str(self.spawn_log),
                         PATH=f"{shim}{os.pathsep}{os.environ['PATH']}")
@@ -144,6 +149,7 @@ class NoLiveSpawn(unittest.TestCase):
         self.assertEqual(json.loads((out / "tokens.json").read_text(encoding="utf-8"))["status"], "BLOCKED")
         self.assert_no_live_client()
 
+    @unittest.skipUnless(os.name == "nt", "Windows PowerShell validation runner")
     def test_default_validation_runner_starts_no_live_client(self):
         out = self.tmp / "all"
         proc = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",

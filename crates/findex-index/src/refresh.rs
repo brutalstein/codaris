@@ -25,7 +25,7 @@ pub struct RefreshReport {
 
 pub fn refresh_known_paths(project: &Path, paths: &[PathBuf]) -> Result<RefreshReport> {
     let directory = storage_dir(project)?;
-    fs::create_dir_all(&directory)?;
+    findex_core::ensure_private_dir(&directory)?;
     refresh_known_paths_into(project, &directory.join("index.sqlite3"), paths)
 }
 

@@ -2868,7 +2868,7 @@ mod tests {
     /// Pinned so a rule change cannot silently regress.
     #[test]
     fn router_accuracy_on_labeled_tasks() {
-        let (right, total) = router_score("dev", include_str!("router_cases.tsv"));
+        let (right, total) = router_score("dev", include_str!("../testdata/router_cases.tsv"));
         assert!(total >= 272, "{total} cases");
         assert!(right >= 272, "{right}/{total}");
     }
@@ -2879,7 +2879,8 @@ mod tests {
     /// longer held out; v2 below is.
     #[test]
     fn router_accuracy_on_held_out_tasks() {
-        let (right, total) = router_score("held-out", include_str!("router_heldout.tsv"));
+        let (right, total) =
+            router_score("held-out", include_str!("../testdata/router_heldout.tsv"));
         assert_eq!(total, 60);
         assert!(right >= 60, "{right}/{total}");
     }
@@ -2889,7 +2890,10 @@ mod tests {
     /// 57/60 after. Its misses must not be used to tune the rules.
     #[test]
     fn router_accuracy_on_held_out_v2_tasks() {
-        let (right, total) = router_score("held-out-v2", include_str!("router_heldout_v2.tsv"));
+        let (right, total) = router_score(
+            "held-out-v2",
+            include_str!("../testdata/router_heldout_v2.tsv"),
+        );
         assert_eq!(total, 60);
         assert!(right >= 57, "{right}/{total}");
     }

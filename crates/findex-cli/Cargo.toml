@@ -5,22 +5,22 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [dependencies]
-findex-core = { path = "../findex-core" }
-findex-index = { path = "../findex-index" }
-findex-relations = { path = "../findex-relations" }
-findex-mcp = { path = "../findex-mcp" }
-findex-syntax = { path = "../findex-syntax" }
-serde_json = "1"
-fs4 = "1"
+findex-core.workspace = true
+findex-index.workspace = true
+findex-mcp.workspace = true
+findex-relations.workspace = true
+fs4.workspace = true
+serde_json.workspace = true
 
 [[bin]]
 name = "findex"
 path = "src/main.rs"
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true
-
-[dev-dependencies]
-tempfile = "3"

@@ -34,7 +34,10 @@ pub use symbols::{
     SymbolHit, SymbolSearchReport,
 };
 
-use findex_core::{is_disallowed_project_path, storage_dir, MAX_FILES_PER_SYNC, MAX_SOURCE_BYTES};
+use findex_core::{
+    ensure_private_dir, ensure_private_file, is_disallowed_project_path, normalized_relative_key,
+    storage_dir, MAX_FILES_PER_SYNC, MAX_SOURCE_BYTES,
+};
 use ignore::WalkBuilder;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -47,31 +50,119 @@ use std::time::Duration;
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
-/// Process-wide cache of SQLite connections keyed by database path.
-/// Reusing connections across searches avoids re-running schema version
-/// checks, WAL setup and `CREATE TABLE IF NOT EXISTS` on every request.
-static CONNECTION_CACHE: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<Connection>>>>> =
-    OnceLock::new();
+/// Bounded process-wide cache of SQLite connections keyed by database path.
+/// Reusing connections across searches avoids re-running schema version checks,
+/// WAL setup and `CREATE TABLE IF NOT EXISTS` on every request while validating
+/// on-disk identity so deleted/recreated databases are never read via stale
+/// unlinked inodes on Unix.
+const MAX_CACHED_CONNECTIONS: usize = 16;
 
-fn connection_cache() -> &'static Mutex<HashMap<PathBuf, Arc<Mutex<Connection>>>> {
-    CONNECTION_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DbIdentity {
+    #[cfg(unix)]
+    dev: u64,
+    #[cfg(unix)]
+    ino: u64,
+    #[cfg(not(unix))]
+    present: bool,
+}
+
+fn db_identity(db: &Path) -> Option<DbIdentity> {
+    let meta = fs::metadata(db).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(DbIdentity {
+            dev: meta.dev(),
+            ino: meta.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        Some(DbIdentity { present: true })
+    }
+}
+
+struct CachedConnection {
+    identity: Option<DbIdentity>,
+    last_used: u64,
+    conn: Arc<Mutex<Connection>>,
+}
+
+struct ConnectionPool {
+    tick: u64,
+    entries: HashMap<PathBuf, CachedConnection>,
+}
+
+static CONNECTION_CACHE: OnceLock<Mutex<ConnectionPool>> = OnceLock::new();
+
+fn connection_cache() -> &'static Mutex<ConnectionPool> {
+    CONNECTION_CACHE.get_or_init(|| {
+        Mutex::new(ConnectionPool {
+            tick: 0,
+            entries: HashMap::new(),
+        })
+    })
+}
+
+/// Drop any cached SQLite handle for `db` (for example before removing the index).
+pub fn invalidate_cached_connection(db: &Path) {
+    let mut pool = connection_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    pool.entries.remove(db);
 }
 
 /// Open (or reuse) a cached connection to the lexical index database.
 /// Schema initialization happens once on first use per database path.
 fn cached_connect(db: &Path) -> Result<Arc<Mutex<Connection>>> {
-    let cache = connection_cache();
-    let mut cache = cache
+    let current_id = db_identity(db);
+    let mut pool = connection_cache()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(conn) = cache.get(db) {
-        return Ok(conn.clone());
+    pool.tick = pool.tick.wrapping_add(1);
+    let now = pool.tick;
+    if let Some(entry) = pool.entries.get_mut(db) {
+        if current_id.is_some() && entry.identity == current_id {
+            entry.last_used = now;
+            return Ok(entry.conn.clone());
+        }
+        pool.entries.remove(db);
     }
+    // Release the pool lock while opening and initializing SQLite.
+    drop(pool);
+
     let conn = connect(db)?;
     // Questions read vectors and summaries of many files: map them instead of copying.
-    conn.execute_batch("PRAGMA mmap_size=1073741824;")?;
+    // On 32-bit platforms or restricted address spaces SQLite safely caps or ignores mmap_size.
+    let _ = conn.execute_batch("PRAGMA mmap_size=268435456;");
+    let identity = db_identity(db);
     let cached = Arc::new(Mutex::new(conn));
-    cache.insert(db.to_path_buf(), cached.clone());
+
+    let mut pool = connection_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    pool.tick = pool.tick.wrapping_add(1);
+    let now = pool.tick;
+    if pool.entries.len() >= MAX_CACHED_CONNECTIONS && !pool.entries.contains_key(db) {
+        if let Some(oldest_key) = pool
+            .entries
+            .iter()
+            .min_by_key(|(_, entry)| entry.last_used)
+            .map(|(k, _)| k.clone())
+        {
+            pool.entries.remove(&oldest_key);
+        }
+    }
+    pool.entries.insert(
+        db.to_path_buf(),
+        CachedConnection {
+            identity,
+            last_used: now,
+            conn: cached.clone(),
+        },
+    );
     Ok(cached)
 }
 
@@ -133,7 +224,7 @@ pub fn embed(project: &Path) -> Result<()> {
 
 pub fn synchronize(project: &Path) -> Result<SyncStats> {
     let directory = storage_dir(project)?;
-    fs::create_dir_all(&directory)?;
+    ensure_private_dir(&directory)?;
     synchronize_into(project, &directory.join("index.sqlite3"))
 }
 
@@ -161,13 +252,17 @@ const LEXICAL_SCHEMA: i64 = 4;
 /// when and how to back up and recover this derived database.
 fn connect(db: &Path) -> Result<Connection> {
     if let Some(parent) = db.parent() {
-        fs::create_dir_all(parent)?;
+        ensure_private_dir(parent)?;
     }
     match open_schema(db) {
         Err(err) if is_corrupt(err.as_ref()) => Err(
             "Findex index cache is corrupt; original database preserved. Use `findex index-check`, back up the cache if needed, then `findex forget` and `findex index` to rebuild."
                 .into(),
         ),
+        Ok(conn) => {
+            let _ = ensure_private_file(db);
+            Ok(conn)
+        }
         other => other,
     }
 }
@@ -468,7 +563,10 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
             stats.skipped += 1;
             continue;
         }
-        let rel_string = rel.to_string_lossy().replace('\\', "/");
+        let Ok(rel_string) = normalized_relative_key(rel) else {
+            stats.skipped += 1;
+            continue;
+        };
         if !seen.insert(rel_string.clone()) {
             continue;
         }

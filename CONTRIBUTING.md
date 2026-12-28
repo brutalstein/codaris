@@ -1,14 +1,24 @@
-# Contributing
+# Contributing to Findex
 
-The initial project is Windows-first and Rust-only. Contributions must preserve the official Claude Code authentication and permission model. Do not intercept credentials, impersonate the official client, or silently upload source code.
+Findex is a cross-platform Rust workspace targeting **Windows**, **macOS**, and **Linux** (MSRV Rust **1.89**).
 
-Before opening a pull request, run these on Windows with stable Rust:
+## Non-Negotiable Invariants
 
-```powershell
+1. **Client isolation**: Keep official Claude Code and Codex executables and their authentication completely separate. Never intercept credentials, impersonate official clients, or upload source code.
+2. **Evidence before claims**: Every change to retrieval ranking, localization, or architecture heuristics must include reproducible measurements on held-out sets, confidence intervals, and an explicit account of false negatives and regressions.
+3. **Zero `unsafe` and fail-closed safety**: Maintain `#![forbid(unsafe_code)]`, `#![deny(clippy::unwrap_used)]`, `#![deny(clippy::expect_used)]`, and strict JSON-RPC stdout purity for MCP.
+4. **Cross-platform compatibility**: Never introduce OS-specific assumptions without proper `#[cfg(...)]` gating inside `findex-core::platform` (or `findex-watch`) and cross-platform tests.
+
+## Local Verification Gate
+
+Before opening a pull request, run:
+
+```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
-cargo build --release -p findex
+cargo build --locked --release -p findex
+python3 -m unittest discover -s validation/harness -p 'test_*.py'
 ```
 
-Report resource usage, retrieval relevance and correctness separately. All product claims require reproducible baselines. Prefer focused, well-tested modules over broad unverified changes. File an issue first for protocol or schema changes.
+Report resource usage, retrieval relevance, and correctness separately. Prefer focused, well-tested modules over broad unverified changes, and file an issue or ADR first for protocol or schema changes.

@@ -50,8 +50,9 @@ def main() -> int:
         pkg = workspace / "pkg"
         pkg.mkdir(parents=True)
         env = os.environ.copy()
-        env["LOCALAPPDATA"] = str(root / "localappdata")
-        (root / "localappdata").mkdir()
+        state_dir = root / "state"
+        state_dir.mkdir()
+        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         for i in range(args.files):
             (pkg / f"{i:05}.rs").write_text(
                 f"pub fn marker_original_{i:05}() -> u32 {{ {i} }}\n",

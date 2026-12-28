@@ -107,7 +107,7 @@ These local repairs are verified on the candidate binary recorded in
 - First observed: 2026-10-30
 - Affected commit: e025889 (release and debug binaries)
 - Affected module: index creation (`findex-index` `connect`/`synchronize`), run by the Claude desktop app's Bash and PowerShell tools
-- Symptom: `findex find-symbol` / `findex index` print `Erişim engellendi. (os error 5)` or `unable to open database file` when `LOCALAPPDATA` points at a new directory outside the repository (for example `C:\Users\cenke\findex-validation-home\...`). Python `sqlite3` (WAL) and the shell can create files in that same directory.
+- Symptom: `findex find-symbol` / `findex index` print `Erişim engellendi. (os error 5)` or `unable to open database file` when `LOCALAPPDATA` points at a new directory outside the repository (for example `C:\Users\<user>\findex-validation-home\...`). Python `sqlite3` (WAL) and the shell can create files in that same directory.
 - Reproduction steps: from the agent sandbox, `LOCALAPPDATA=<new dir outside the repo> findex.exe find-symbol <name>` in any project.
 - Expected behavior: a fresh index is created under any writable `LOCALAPPDATA`.
 - Actual behavior: fails deterministically outside the repository tree; succeeds with state under the repository's `target/` (also tested: debug and release binaries, TEMP inside and outside the tree). Not caused by the `Everyone:(DENY)(DC)` ACE on the repository tree (SQLite opens and writes the database inside that tree; the ACE was left unchanged).

@@ -509,9 +509,15 @@ impl Investigation {
                 .map(|e| e.path.clone()),
         );
         out.extend(self.evidence.iter().map(|e| e.entity.path.clone()));
-        out.extend(self.unresolved.iter().map(|u| u.path.clone()));
-        let hops = self.paths.iter().flat_map(|p| &p.hops);
-        out.extend(hops.map(|h| h.path.clone()));
+        for u in &self.unresolved {
+            out.insert(u.path.clone());
+            out.insert(u.from.path.clone());
+        }
+        for h in self.paths.iter().flat_map(|p| &p.hops) {
+            out.insert(h.path.clone());
+            out.insert(h.from.path.clone());
+            out.insert(h.to.path.clone());
+        }
         out
     }
 

@@ -1,8 +1,9 @@
-"""Offline Claude Code plugin contract, marketplace and Windows MCP launcher checks.
+"""Offline cross-platform Claude Code & Codex plugin contract and MCP launcher checks.
 
-Validates the repository plugin and starts *real* findex.exe via the packaged
-PowerShell launcher from a directory with spaces. No Claude sessions, APIs,
-network, installer scripts, credentials or changes to user settings.
+Validates the repository plugin and starts the *real* native findex binary via
+the OS-native launcher script (`start-mcp.ps1` on Windows, `start-mcp.sh` on
+macOS/Linux) from a directory containing spaces. Zero Claude sessions, APIs,
+network calls, credentials, or user settings modifications.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -19,7 +21,8 @@ import tempfile
 EXPECTED_TOOLS = {
     "findex_context", "findex_search", "findex_find_symbol",
     "findex_symbols", "findex_impact", "findex_graph_symbol", "findex_capabilities", "findex_overview",
-    "findex_rank", "findex_blast_radius", "findex_refresh_semantic", "findex_benchmark", "findex_trace", "findex_investigate", "findex_architecture",
+    "findex_rank", "findex_blast_radius", "findex_refresh_semantic", "findex_benchmark",
+    "findex_trace", "findex_investigate", "findex_architecture",
 }
 SKILLS = {"navigate", "map-project", "trace-impact", "maintenance"}
 
@@ -36,15 +39,14 @@ def validate_files(plugin: Path, marketplace: Path) -> dict:
     assert catalog["name"] == "findex-marketplace"
     assert any(x["name"] == "findex" and x["source"] == "./plugin" for x in catalog["plugins"])
     server = config["mcpServers"]["findex"]
-    assert server["command"].lower() == "powershell.exe"
-    argv = server["args"]
-    assert "-NoProfile" in argv and "-NonInteractive" in argv
-    assert "-File" in argv
-    assert argv[-1] == "${CLAUDE_PLUGIN_ROOT}/scripts/start-mcp.ps1"
+    assert server["command"] == "findex" and server["args"] == ["mcp"]
+    assert (plugin / "scripts" / "start-mcp.ps1").is_file()
+    assert (plugin / "scripts" / "start-mcp.sh").is_file()
+    assert (plugin / "scripts" / "install-codex.ps1").is_file()
+    assert (plugin / "scripts" / "install-codex.sh").is_file()
     codex_server = codex_config["mcpServers"]["findex"]
     assert codex_server["type"] == "stdio"
-    assert codex_server["command"] == "${PLUGIN_ROOT}\\bin\\findex.exe"
-    assert codex_server["args"] == ["mcp"]
+    assert codex_server["command"] == "findex" and codex_server["args"] == ["mcp"]
     assert "cwd" not in codex_server, "MCP must inherit the task's project directory"
     assert all(key not in server for key in ("url", "headers", "env"))
     assert not (plugin / "hooks").exists(), "Hooks intentionally forbidden in non-invasive release"
@@ -67,18 +69,30 @@ def validate_files(plugin: Path, marketplace: Path) -> dict:
         assert "Claude" in body
         assert "Codex" in body, "Shared skills must describe both supported clients"
     assert found == SKILLS, found
-    return {"manifest": "PASS", "codex_manifest": "PASS", "codex_mcp_config": "PASS", "marketplace": "PASS",
-            "mcp_config": "PASS", "skills": sorted(found)}
+    return {
+        "manifest": "PASS",
+        "codex_manifest": "PASS",
+        "codex_mcp_config": "PASS",
+        "marketplace": "PASS",
+        "mcp_config": "PASS",
+        "launcher_scripts": ["start-mcp.ps1", "start-mcp.sh"],
+        "skills": sorted(found),
+    }
 
 
 def call_launcher(script: Path, cwd: Path, env: dict[str, str],
                   messages: list[dict], expected_rc: int = 0) -> tuple[list[dict], str]:
     payload = "\n".join(json.dumps(x, separators=(",", ":")) for x in messages) + "\n"
+    if os.name == "nt":
+        argv = [
+            "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+            "-ExecutionPolicy", "Bypass", "-File", str(script),
+        ]
+    else:
+        argv = ["/bin/sh", str(script)]
     completed = subprocess.run(
-        ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
-         "-ExecutionPolicy", "Bypass", "-File", str(script)],
-        input=payload, capture_output=True, text=True, cwd=cwd, env=env, timeout=75,
-        encoding="utf-8", errors="replace",
+        argv, input=payload, capture_output=True, text=True, cwd=cwd, env=env,
+        timeout=75, encoding="utf-8", errors="replace",
     )
     assert completed.returncode == expected_rc, {
         "exit": completed.returncode, "expected": expected_rc,
@@ -98,6 +112,10 @@ def main() -> None:
     plugin = args.plugin.resolve(strict=True)
     runtime = args.binary.resolve(strict=True)
     report = validate_files(plugin, args.marketplace.resolve(strict=True))
+    is_win = os.name == "nt"
+    bin_name = "findex.exe" if is_win else "findex"
+    script_name = "start-mcp.ps1" if is_win else "start-mcp.sh"
+
     with tempfile.TemporaryDirectory(prefix="findex-plugin-test-") as tmp:
         workspace = Path(tmp) / "Project with spaces"
         workspace.mkdir()
@@ -105,18 +123,26 @@ def main() -> None:
             "pub fn plugin_fixture() -> usize { 42 }\n", encoding="utf-8"
         )
         env = os.environ.copy()
-        windows = Path(os.environ["SystemRoot"])
-        env["PATH"] = os.pathsep.join(str(p) for p in (
-            windows / "System32", windows, windows / "System32/WindowsPowerShell/v1.0"))
-        env["LOCALAPPDATA"] = str(Path(tmp) / "Local App Data")
-        Path(env["LOCALAPPDATA"]).mkdir()
+        if is_win:
+            windows = Path(os.environ["SystemRoot"])
+            env["PATH"] = os.pathsep.join(str(p) for p in (
+                windows / "System32", windows, windows / "System32/WindowsPowerShell/v1.0"))
+        else:
+            env["PATH"] = "/usr/bin:/bin"
+        state_dir = Path(tmp) / "Local App Data"
+        state_dir.mkdir()
+        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+
         installed = Path(tmp) / "Installed Plugin With Spaces"
         (installed / "scripts").mkdir(parents=True)
         (installed / "bin").mkdir()
-        shutil.copy2(plugin / "scripts" / "start-mcp.ps1",
-                     installed / "scripts" / "start-mcp.ps1")
-        shutil.copy2(runtime, installed / "bin" / "findex.exe")
-        launcher = installed / "scripts" / "start-mcp.ps1"
+        launcher = installed / "scripts" / script_name
+        shutil.copy2(plugin / "scripts" / script_name, launcher)
+        bundled_bin = installed / "bin" / bin_name
+        shutil.copy2(runtime, bundled_bin)
+        if not is_win:
+            launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR)
+            bundled_bin.chmod(bundled_bin.stat().st_mode | stat.S_IXUSR)
 
         request = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -128,7 +154,7 @@ def main() -> None:
                                       "budget_tokens": 1100}}},
         ]
         env.pop("FINDEX_BIN", None)
-        frames, errors = call_launcher(launcher, workspace, env, request)
+        frames, _ = call_launcher(launcher, workspace, env, request)
         assert len(frames) == 3, frames
         assert frames[0]["result"]["serverInfo"]["name"] == "findex"
         actual_tools = {t["name"] for t in frames[1]["result"]["tools"]}
@@ -140,8 +166,8 @@ def main() -> None:
         excerpt = frames[2]["result"]["content"][0]["text"]
         assert "main.rs" in excerpt and "plugin_fixture" in excerpt, excerpt
         report["self_contained_mcp"] = "PASS"
-        report["windows_system_path_only"] = "PASS"
-        report["all_eight_tools"] = "PASS"
+        report["system_path_only"] = "PASS"
+        report["all_fifteen_tools"] = "PASS"
         report["on_demand_model_context"] = "PASS"
         report["fixture_source_evidence"] = "PASS"
 
@@ -150,7 +176,7 @@ def main() -> None:
         assert len(frames) == 2 and frames[0]["result"]["serverInfo"]["name"] == "findex"
         report["explicit_runtime_override"] = "PASS"
 
-        env["FINDEX_BIN"] = str(workspace / "missing" / "findex.exe")
+        env["FINDEX_BIN"] = str(workspace / "missing" / bin_name)
         frames, errors = call_launcher(launcher, workspace, env, [], expected_rc=127)
         assert frames == [] and "FINDEX_BIN" in errors, errors
         report["missing_runtime_fails_closed"] = "PASS"
@@ -159,7 +185,7 @@ def main() -> None:
     output = json.dumps(report, indent=2, ensure_ascii=False)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(output + "\n", encoding="utf-8")
+        args.out.write_text(output + "\n", encoding="utf-8", newline="\n")
     print(output)
 
 

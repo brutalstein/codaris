@@ -178,7 +178,7 @@ fn database(project: &Path) -> Result<PathBuf> {
 fn open(project: &Path) -> Result<Connection> {
     let db = database(project)?;
     if let Some(parent) = db.parent() {
-        fs::create_dir_all(parent)?;
+        findex_core::ensure_private_dir(parent)?;
     }
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     loop {
@@ -191,7 +191,11 @@ fn open(project: &Path) -> Result<Connection> {
             {
                 std::thread::sleep(Duration::from_millis(25));
             }
-            other => return Ok(other?),
+            Ok(conn) => {
+                let _ = findex_core::ensure_private_file(&db);
+                return Ok(conn);
+            }
+            Err(err) => return Err(err.into()),
         }
     }
 }

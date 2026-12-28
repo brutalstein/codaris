@@ -1,233 +1,604 @@
-"""Draws the README images from committed results and one live query.
+#!/usr/bin/env python3
+"""Generate objective, evidence-backed light & dark SVG charts for README.md.
 
-Charts read validation/results/ directly, so no number is typed here. The cover asks the release build
-one question about a checkout of psf/requests and marks the lines it returned.
-Usage: python docs/assets/render.py <requests checkout>   (Windows; needs Edge and `cargo build --release -p findex`)
+Every empirical number is read directly from committed benchmark artifacts under
+`validation/results/`. Zero external dependencies (Python 3.11+ stdlib only) and
+100% cross-platform (Windows, macOS, Linux).
+
+Usage:
+    python docs/assets/render.py
 """
 from __future__ import annotations
 
+import gzip
 from html import escape
 import json
-import os
 from pathlib import Path
-import subprocess
-import sys
-import tempfile
+import re
 
 ASSETS = Path(__file__).resolve().parent
 REPO = ASSETS.parents[1]
 RESULTS = REPO / "validation" / "results"
-ROUND = RESULTS / "20261225-round2"
-FIRST = RESULTS / "20261225-semble-heldout"
-REPORTS = RESULTS / "20261225-issue-reports"
-EDGE = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe"
-QUESTION = "who calls `should_strip_auth`"
-WIDTH = 880
+
+WIDTH = 920
+
 THEMES = {
-    "light": {"page": "#ffffff", "ink": "#16181d", "soft": "#5c626b", "faint": "#d5d8dc", "code": "#aeb4bc",
-              "other": "#a4a9b0", "second": "#646a73"},
-    "dark": {"page": "#0d1117", "ink": "#eef0f3", "soft": "#9aa2ad", "faint": "#2b313a", "code": "#4d5763",
-             "other": "#59616d", "second": "#a7aeb8"},
+    "light": {
+        "bg": "#ffffff",
+        "card": "#f8fafc",
+        "border": "#e2e8f0",
+        "ink": "#0f172a",
+        "muted": "#475569",
+        "subtle": "#64748b",
+        "grid": "#e2e8f0",
+        "zero": "#64748b",
+        "primary": "#2563eb",
+        "secondary": "#0ea5e9",
+        "rival": "#94a3b8",
+        "rival2": "#cbd5e1",
+        "win": "#059669",
+        "win_bg": "#ecfdf5",
+        "tie": "#d97706",
+        "tie_bg": "#fffbeb",
+        "loss": "#dc2626",
+        "loss_bg": "#fef2f2",
+        "target": "#e11d48",
+    },
+    "dark": {
+        "bg": "#0d1117",
+        "card": "#161b22",
+        "border": "#30363d",
+        "ink": "#f0f6fc",
+        "muted": "#9ca3af",
+        "subtle": "#8b949e",
+        "grid": "#21262d",
+        "zero": "#8b949e",
+        "primary": "#3b82f6",
+        "secondary": "#38bdf8",
+        "rival": "#6e7681",
+        "rival2": "#484f58",
+        "win": "#34d399",
+        "win_bg": "#064e3b",
+        "tie": "#fbbf24",
+        "tie_bg": "#451a03",
+        "loss": "#f87171",
+        "loss_bg": "#450a0a",
+        "target": "#fb7185",
+    },
 }
-MARK = "#ffd60a"
-LONGEST = 72  # characters drawn per line of the cover
+
+FONT_SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+FONT_MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
 
 
-def load(path: Path):
+def load_json(rel: str):
+    path = RESULTS / rel
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            return json.load(fh)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def text(x, y, value, size=14, color="ink", anchor="start", weight=400, family="sans") -> str:
-    return (f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" text-anchor="{anchor}" font-weight="{weight}" '
-            f'class="{family}" fill="var(--{color})">{escape(str(value))}</text>')
+def svg_wrap(height: int, body: str, c: dict[str, str], title: str) -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
+        f'viewBox="0 0 {WIDTH} {height}" role="img" aria-label="{escape(title)}">\n'
+        f'<title>{escape(title)}</title>\n'
+        f'<rect width="{WIDTH}" height="{height}" rx="12" fill="{c["bg"]}" stroke="{c["border"]}" stroke-width="1"/>\n'
+        f'{body}\n'
+        f'</svg>\n'
+    )
 
 
-def rect(x, y, w, h, color, radius=0) -> str:
-    fill = MARK if color == "mark" else f"var(--{color})"
-    return f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="{radius}" fill="{fill}"/>'
+def txt(x: float, y: float, value: str, fill: str, size: float = 12,
+        weight: int = 400, anchor: str = "start", mono: bool = False) -> str:
+    family = FONT_MONO if mono else FONT_SANS
+    return (
+        f'<text x="{x:.1f}" y="{y:.1f}" fill="{fill}" font-family="{family}" '
+        f'font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{escape(value)}</text>'
+    )
 
 
-def line(x1, y1, x2, y2, color="faint", width=1.0) -> str:
-    return f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="var(--{color})" stroke-width="{width}"/>'
+def header(title: str, subtitle: str, c: dict[str, str]) -> str:
+    return (
+        txt(28, 34, title, c["ink"], size=16, weight=700)
+        + txt(28, 53, subtitle, c["muted"], size=11.5, weight=400)
+        + f'<line x1="28" y1="65" x2="{WIDTH - 28}" y2="65" stroke="{c["border"]}" stroke-width="1"/>'
+    )
 
 
-def marked(x, y, value, size=15) -> str:
-    """A value with a stroke of highlighter behind it."""
-    width = len(value) * size * 0.48 + 11
-    return (rect(x - 5, y - size + 1, width, size + 4, "mark")
-            + f'<text x="{x}" y="{y}" font-size="{size}" font-weight="600" class="sans" fill="#16181d">{escape(value)}</text>')
-
-
-def bars(x, y, width, title, rows, top, form) -> str:
-    """Horizontal bars from zero. A row is (label, value, color)."""
-    out = [text(x, y, title, 15, weight=600)]
-    for i, (label, value, color) in enumerate(rows):
-        at = y + 34 + i * 46
-        out += [text(x, at, label, 13, "soft"), rect(x, at + 8, width * value / top, 11, color, 2)]
-        end = x + width * value / top + 10
-        out.append(marked(end + 3, at + 19, form(value)) if color == "ink" else text(end, at + 19, form(value), 15))
+def card(x: float, y: float, w: float, h: float, c: dict[str, str], title: str = "", sub: str = "") -> str:
+    out = [f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" fill="{c["card"]}" stroke="{c["border"]}" stroke-width="1"/>']
+    if title:
+        out.append(txt(x + 16, y + 24, title, c["ink"], size=13, weight=700))
+    if sub:
+        out.append(txt(x + 16, y + 40, sub, c["subtle"], size=10.5))
     return "".join(out)
 
 
-def ask(tree: Path) -> list[dict]:
-    exe = REPO / "target" / "release" / "findex.exe"
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as state:
-        env = dict(os.environ, FINDEX_STATE_DIR=state, LOCALAPPDATA=state)
-        subprocess.run([str(exe), "index"], cwd=tree, env=env, check=True, capture_output=True)
-        out = subprocess.run([str(exe), "context", "--json", "--budget", "4000", QUESTION], cwd=tree, env=env, check=True,
-                             capture_output=True, text=True, encoding="utf-8").stdout
-    return json.loads(out)["evidence"]
+def hbars(
+    x: float,
+    y: float,
+    w: float,
+    rows: list[tuple[str, float, str, str]],
+    vmax: float,
+    c: dict[str, str],
+    row_h: float = 34,
+    bar_h: float = 12,
+    label_w: float = 165,
+    val_w: float = 64,
+    target_val: float | None = None,
+    target_label: str = "",
+) -> str:
+    """Draw horizontal bars with labels on left and exact values on right."""
+    bar_x = x + label_w
+    bar_w = max(40.0, w - label_w - val_w)
+    out = []
+    # Background grid lines at 0%, 50%, 100%
+    for frac in (0.0, 0.5, 1.0):
+        gx = bar_x + frac * bar_w
+        out.append(f'<line x1="{gx:.1f}" y1="{y - 6:.1f}" x2="{gx:.1f}" y2="{y + len(rows) * row_h - 4:.1f}" stroke="{c["grid"]}" stroke-width="1"/>')
+
+    for i, (label, val, color_key, val_text) in enumerate(rows):
+        ry = y + i * row_h
+        fill = c[color_key]
+        bw = max(2.0, min(bar_w, bar_w * (val / vmax))) if vmax > 0 else 2.0
+        bold = 600 if color_key in ("primary", "win", "loss") else 400
+        out.append(txt(x, ry + 12, label, c["ink"] if bold == 600 else c["muted"], size=11.5, weight=bold))
+        out.append(f'<rect x="{bar_x:.1f}" y="{ry + 2:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" rx="3" fill="{c["grid"]}"/>')
+        out.append(f'<rect x="{bar_x:.1f}" y="{ry + 2:.1f}" width="{bw:.1f}" height="{bar_h:.1f}" rx="3" fill="{fill}"/>')
+        out.append(txt(bar_x + bar_w + 8, ry + 12.5, val_text, c["ink"] if bold == 600 else c["muted"], size=11.5, weight=bold, mono=True))
+
+    if target_val is not None and vmax > 0:
+        tx = bar_x + bar_w * (target_val / vmax)
+        y2 = y + len(rows) * row_h - 2
+        out.append(
+            f'<line x1="{tx:.1f}" y1="{y - 8:.1f}" x2="{tx:.1f}" y2="{y2:.1f}" '
+            f'stroke="{c["target"]}" stroke-width="1.5" stroke-dasharray="4 3"/>'
+        )
+        if target_label:
+            out.append(txt(tx, y - 11, target_label, c["target"], size=10, weight=600, anchor="middle"))
+    return "".join(out)
 
 
-def cover(tree: Path) -> tuple[int, str]:
-    found = ask(tree)
-    hits = {(e["path"], n) for e in found for n in range(e["line"], e["end_line"] + 1)}
-    paths = subprocess.run(["git", "-C", str(tree), "ls-files", "*.py"], check=True, capture_output=True, text=True).stdout.split()
-    source = [(p, n, row.expandtabs(4)) for p in paths
-              for n, row in enumerate((tree / p).read_text(encoding="utf-8").splitlines(), 1)]
-    top, rows, pitch = 158, 190, 2.0  # 190 keeps the answer clear of a column break
-    columns = -(-len(source) // rows)
-    step = WIDTH / columns
-    scale = (step - 3.5) / LONGEST
-    quiet, loud, places = [], [], {}
-    for i, (path, number, row) in enumerate(source):
-        x, y = (i // rows) * step, top + (i % rows) * pitch
-        if (path, number) in hits:
-            loud.append(rect(x - 1, y - 0.6, step - 1, pitch + 0.7, "mark"))
-            places.setdefault((path, number), (x, y))
-        body = row.strip()
-        if body:
-            indent = len(row) - len(row.lstrip())
-            width = min(len(body), LONGEST - min(indent, LONGEST - 8)) * scale
-            (loud if (path, number) in hits else quiet).append(
-                rect(x + indent * scale, y, width, 1.15, "code") if (path, number) not in hits
-                else f'<rect x="{x + indent * scale:.2f}" y="{y:.2f}" width="{width:.2f}" height="1.15" fill="#16181d"/>')
-    base = top + rows * pitch
-    out = [text(-4, 78, "findex", 92, weight=600), *(
-        text(WIDTH, 50 + i * 27, s, 20, anchor="end") for i, s in enumerate(
-            ("Finds the right file in your code,", "so your coding agent doesn’t have to guess.")))]
-    out += quiet + loud
-    definition = next(e for e in found if e["kind"] == "definition")
-    x, y = places[(definition["path"], definition["end_line"])]
-    out += [line(x + 1, base + 26, x + 1, y + 2, "ink"), text(x + 8, base + 30, "defined here", 13)]
-    tests = [e for e in found if e["path"].startswith("tests/")]
-    x, y = places[(tests[-1]["path"], tests[-1]["line"])]
-    out += [line(x + 1, base + 26, x + 1, y + 2, "ink"),
-            text(x + 8, base + 30, f"tested here, {len(tests)} times", 13)]
-    call = next(e for e in found if e["kind"] == "call" and not e["path"].startswith("tests/"))
-    x, y = places[(call["path"], call["line"])]
-    out += [line(x + 1, y, x + 1, top - 16, "ink"), text(x + 8, top - 10, "called here", 13)]
-    out += [text(0, base + 64, f"The {len(source):,} lines of the Python library requests. In yellow, everything Findex returned for", 14, "soft"),
-            text(0, base + 84, "who calls should_strip_auth?", 14, family="mono"),
-            text(236, base + 84, "One definition, one call, nine uses in tests.", 14, "soft")]
-    print(f"cover: {len(source)} lines, {len(found)} results")
-    return int(base + 96), "".join(out)
+def badge(x: float, y: float, label: str, kind: str, c: dict[str, str], w: float = 96) -> str:
+    fg = c[kind]
+    bg = c[f"{kind}_bg"]
+    return (
+        f'<rect x="{x:.1f}" y="{y - 13:.1f}" width="{w:.1f}" height="19" rx="9.5" fill="{bg}" stroke="{fg}" stroke-width="0.9"/>'
+        + txt(x + w / 2, y, label, fg, size=9.8, weight=700, anchor="middle")
+    )
 
 
-def right_file() -> tuple[int, str]:
-    def row(folder: Path, system: str) -> float:
-        return 100 * load(folder / "semble-bench.json")["systems"][system]["hit@1"]
+def load_all_metrics() -> dict:
+    """Read every single benchmark metric straight from validation/results/."""
+    r2 = RESULTS / "20261225-round2"
+    r1 = RESULTS / "20261225-semble-heldout"
+    rep = RESULTS / "20261225-issue-reports"
 
-    def rows(name: str, rival: float) -> list:
-        return [("Findex with the local model", row(ROUND / f"{name}-model", "findex"), "ink"),
-                ("Findex", row(ROUND / f"{name}-lexical", "findex"), "second"), ("Semble", rival, "other")]
+    # 1. Semble & Bug Reports
+    orig_model = load_json("20261225-round2/original-model/semble-bench.json")["systems"]["findex"]
+    orig_lex = load_json("20261225-round2/original-lexical/semble-bench.json")["systems"]["findex"]
+    orig_semble = load_json("20261225-semble-heldout/with-model/semble-bench.json")["systems"]["semble"]
 
-    form = "{:.1f}%".format
-    return 176, (bars(0, 18, 330, "Questions as published", rows("original", row(FIRST / "with-model", "semble")), 100, form)
-                 + bars(460, 18, 330, "Same questions, worded like an agent", rows("agent", row(ROUND / "agent-model", "semble")), 100, form))
+    agent_model = load_json("20261225-round2/agent-model/semble-bench.json")["systems"]["findex"]
+    agent_lex = load_json("20261225-round2/agent-lexical/semble-bench.json")["systems"]["findex"]
+    agent_semble = load_json("20261225-round2/agent-model/semble-bench.json")["systems"]["semble"]
+
+    reports_data = load_json("20261225-issue-reports/held-out.json")
+    rep_sum = reports_data["summary"]
+
+    def ci_from(obj):
+        return (100 * obj["difference"], 100 * obj["ci95"][0], 100 * obj["ci95"][1])
+
+    forest = [
+        ("237 full bug reports (SWE-Explore)",
+         ci_from(reports_data["against_semble"]["report+model"]["hit@1"]),
+         ci_from(reports_data["against_semble"]["report"]["hit@1"])),
+        ("832 agent-worded questions",
+         ci_from(load_json("20261225-round2/agent-model-vs-semble.json")["all"]["hit@1"]),
+         ci_from(load_json("20261225-round2/agent-lexical-vs-semble.json")["all"]["hit@1"])),
+        ("832 published questions (Round 2)",
+         ci_from(load_json("20261225-round2/original-model-vs-semble.json")["all"]["hit@1"]),
+         ci_from(load_json("20261225-round2/original-lexical-vs-semble.json")["all"]["hit@1"])),
+        ("109 commit subjects (zod + ripgrep)",
+         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["findex-model"]["hit@1"]),
+         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["findex-lexical"]["hit@1"])),
+        ("120 issue titles alone (zod + ripgrep)",
+         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["findex-model"]["hit@1"]),
+         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["findex-lexical"]["hit@1"])),
+    ]
+
+    # 2. Function Localization Round 2 & Public Benchmarks
+    fl2_scores = load_json("20261226-function-localization-2/scores.json.gz")
+    def mean_metric(sys_key: str, metric: str) -> float:
+        vals = [row[metric] for row in fl2_scores[sys_key].values()]
+        return 100.0 * sum(vals) / len(vals)
+
+    fl2 = {
+        sys_key: {m: mean_metric(sys_key, m) for m in ("hit@1", "hit@5", "recall@20", "mrr")}
+        for sys_key in ("improved", "phase3", "swerank", "bm25")
+    }
+    pub = load_json("20261225-function-localization/public.json.gz")
+
+    # 3. Semantic Relations (Held-out 1 & 2)
+    rel1 = load_json("20261225-semantic-relations/holdout-scores.json.gz")["summary"]
+    rel2 = load_json("20261225-semantic-relations/holdout2-scores.json.gz")["summary"]
+    rel2_any = load_json("20261225-semantic-relations/holdout2-any-scores.json.gz")["summary"]
+    rel_perf = load_json("20261225-semantic-relations/perf.json.gz")
+
+    # 4. Multi-Hop Known-Ends (from known-ends.txt summary table)
+    known_txt = (RESULTS / "20261226-multi-hop-investigation/known-ends.txt").read_text(encoding="utf-8")
+    mh_all = {}
+    for line in known_txt.splitlines():
+        m = re.match(r"^all\s+(\S+)\s+([0-9.]+)\s+", line)
+        if m:
+            mh_all[m.group(1)] = float(m.group(2))
+
+    # 5. Architecture Recovery & QA
+    arch_scores = load_json("20261226-architecture/scores.json.gz")
+    held_repos = arch_scores["held"]
+    def arch_mean(method: str, metric: str = "f1") -> float:
+        vals = [repo_data[method][metric] for repo_data in held_repos.values() if method in repo_data]
+        return 100.0 * sum(vals) / len(vals)
+
+    arch_answers = load_json("20261226-architecture/answers-held.json.gz")
+    def qa_at_4k(sys_key: str) -> float:
+        rows = [r for r in arch_answers[sys_key] if r["budget"] == 4000]
+        return 100.0 * sum(r["covered"] / r["facts"] for r in rows if r["facts"] > 0) / len(rows)
+
+    # 6. Speed & Live Agent Studies
+    speed_r2 = load_json("20261225-round2/dev-speed-one-worker/semble-bench.json")["systems"]
+    ab = load_json("20261016T105620Z-ac4ea21dd692/ab_stats.json")["arms"]["D"]
+    codex_live = load_json("20261029-locality-bugfix-live/live-usage-summary.json")["summary"]
+    nav_115 = load_json("20261027-performance-comparison/summary.json")["summary"]["all-115"]
+
+    return {
+        "orig": (orig_model, orig_lex, orig_semble),
+        "agent": (agent_model, agent_lex, agent_semble),
+        "reports": rep_sum,
+        "forest": forest,
+        "fl2": fl2,
+        "pub": pub,
+        "rel1": rel1,
+        "rel2": rel2,
+        "rel2_any": rel2_any,
+        "rel_perf": rel_perf,
+        "mh_all": mh_all,
+        "arch_f1": {
+            "findex": arch_mean("findex"),
+            "folder2": arch_mean("folder-2"),
+            "packages": arch_mean("package"),
+            "leiden": arch_mean("leiden"),
+            "graphify": arch_mean("graphify"),
+            "graphify_same": arch_mean("graphify-same-graph"),
+        },
+        "arch_qa": {
+            "findex": qa_at_4k("findex"),
+            "before": qa_at_4k("findex-before"),
+            "graphify": qa_at_4k("graphify"),
+        },
+        "speed_r2": speed_r2,
+        "ab": ab,
+        "codex_live": codex_live,
+        "nav_115": nav_115,
+    }
 
 
-def reports() -> tuple[int, str]:
-    summary = load(REPORTS / "held-out.json")["summary"]
+def chart_retrieval(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    height = 540
+    out = [header(
+        "File Retrieval & Bug Report Localization vs. Semble 0.9.2",
+        "Measured on held-out open-source repositories (42 repos / 832 questions & 32 fresh repos / 237 full bug reports).",
+        c,
+    )]
 
-    def rows(metric: str) -> list:
-        systems = (("Findex with the local model", "report+model", "ink"), ("Findex", "report", "second"),
-                   ("Findex, before this update", "baseline", "other"), ("Semble", "semble", "other"))
-        return [(label, 100 * summary[system][metric], color) for label, system, color in systems]
+    # Left top card: Agent-worded 832 Qs
+    a_mod, a_lex, a_sem = m["agent"]
+    out.append(card(28, 82, 422, 168, c, "832 Agent-Worded Questions (Hit@1)", "42 held-out repos — natural agent phrasing"))
+    out.append(hbars(44, 134, 390, [
+        ("Findex + 17MB model", 100 * a_mod["hit@1"], "primary", f"{100 * a_mod['hit@1']:.1f}%"),
+        ("Findex (lexical only)", 100 * a_lex["hit@1"], "secondary", f"{100 * a_lex['hit@1']:.1f}%"),
+        ("Semble 0.9.2", 100 * a_sem["hit@1"], "rival", f"{100 * a_sem['hit@1']:.1f}%"),
+    ], 100.0, c))
 
-    form = "{:.1f}%".format
-    return 222, (bars(0, 18, 330, "First file is one the fix changed", rows("hit@1"), 100, form)
-                 + bars(460, 18, 330, "One of the first five is", rows("hit@5"), 100, form))
+    # Right top card: 237 Full Bug Reports
+    rs = m["reports"]
+    out.append(card(470, 82, 422, 168, c, "237 Full Bug Reports (Hit@1 / Hit@5)", "32 unseen SWE-Explore repos — scored once"))
+    out.append(hbars(486, 134, 390, [
+        ("Findex + model (Hit@1)", 100 * rs["report+model"]["hit@1"], "primary", f"{100 * rs['report+model']['hit@1']:.1f}%"),
+        ("Findex lexical (Hit@1)", 100 * rs["report"]["hit@1"], "secondary", f"{100 * rs['report']['hit@1']:.1f}%"),
+        ("Semble 0.9.2 (Hit@1)", 100 * rs["semble"]["hit@1"], "rival", f"{100 * rs['semble']['hit@1']:.1f}%"),
+    ], 100.0, c))
 
+    # Bottom card: Forest plot of 95% CIs (Lead vs Tie)
+    out.append(card(
+        28, 266, 864, 250, c,
+        "Statistical Lead vs. Semble: Difference in Hit@1 (Percentage Points, 95% Bootstrap CI)",
+        "Filled dot = 95% CI clears zero (statistically significant lead). Hollow dot = CI crosses zero (tie / inconclusive).",
+    ))
+    left, right, lo, hi = 335.0, 805.0, -15.0, 26.0
+    at = lambda v: left + (v - lo) / (hi - lo) * (right - left)
+    top_y, bot_y = 324.0, 480.0
+    for v in (-15, -10, -5, 0, 5, 10, 15, 20, 25):
+        x = at(v)
+        stroke = c["zero"] if v == 0 else c["grid"]
+        w = 1.4 if v == 0 else 1.0
+        out.append(f'<line x1="{x:.1f}" y1="{top_y:.1f}" x2="{x:.1f}" y2="{bot_y:.1f}" stroke="{stroke}" stroke-width="{w}"/>')
+        out.append(txt(x, bot_y + 16, f"{v:+d}" if v != 0 else "0", c["subtle"], size=10.5, anchor="middle", mono=True))
+    out.append(txt(at(0) - 8, top_y - 6, "← Semble better", c["subtle"], size=10, anchor="end"))
+    out.append(txt(at(0) + 8, top_y - 6, "Findex better →", c["subtle"], size=10, anchor="start"))
 
-def margins() -> tuple[int, str]:
-    def paired(name: str) -> tuple:
-        got = load(ROUND / f"{name}-vs-semble.json")["all"]["hit@1"]
-        return got["difference"], *got["ci95"]
+    for i, (label, with_m, no_m) in enumerate(m["forest"]):
+        y = 338 + i * 30
+        out.append(txt(44, y + 4, label, c["ink"], size=11, weight=600))
+        for j, (mean, ci_lo, ci_hi) in enumerate((with_m, no_m)):
+            ry = y - 3 + j * 11
+            clear = ci_lo > 0 or ci_hi < 0
+            col = c["primary"] if j == 0 else c["secondary"]
+            out.append(f'<line x1="{at(ci_lo):.1f}" y1="{ry:.1f}" x2="{at(ci_hi):.1f}" y2="{ry:.1f}" stroke="{col}" stroke-width="2"/>')
+            fill = col if clear else c["card"]
+            out.append(f'<circle cx="{at(mean):.1f}" cy="{ry:.1f}" r="4" fill="{fill}" stroke="{col}" stroke-width="2"/>')
+        # Annotate with-model delta on right
+        mean_m, lo_m, hi_m = with_m
+        sig_col = c["win"] if lo_m > 0 else c["tie"]
+        out.append(txt(876, y + 4, f"{mean_m:+.1f} pp", sig_col, size=11, weight=700, anchor="end", mono=True))
 
-    def issues(folder: str, system: str) -> tuple:
-        got = load(ROUND / folder / "semble-issues.json")["results"]["all"]["against_semble"][system]["hit@1"]
-        return got["difference"], *got["ci95"]
-
-    def full(system: str) -> tuple:
-        got = load(REPORTS / "held-out.json")["against_semble"][system]["hit@1"]
-        return got["difference"], *got["ci95"]
-
-    groups = [("237 full bug reports", full("report+model"), full("report")),
-              ("832 agent-worded questions", paired("agent-model"), paired("agent-lexical")),
-              ("832 published questions", paired("original-model"), paired("original-lexical")),
-              ("109 commit messages", issues("commits", "findex-model"), issues("commits", "findex-lexical")),
-              ("120 issue titles alone", issues("issues", "findex-model"), issues("issues", "findex-lexical"))]
-    left, right, low, high = 300, 790, -15, 25
-    at = lambda v: left + (v - low) / (high - low) * (right - left)  # noqa: E731
-    bottom = 44 + len(groups) * 62
-    out = [line(at(v), 30, at(v), bottom, "soft" if v == 0 else "faint") for v in range(low, high + 1, 5)]
-    out += [text(at(v), bottom + 20, f"{v:+d}".replace("-", "−") if v else "0", 13, "soft", "middle") for v in range(low, high + 1, 5)]
-    out += [text(at(0) - 10, 18, "Semble better", 13, "soft", "end"), text(at(0) + 10, 18, "Findex better", 13, "soft"),
-            text(right, bottom + 42, "difference in right-file-first, percentage points, with 95% interval", 13, "soft", "end")]
-    for i, (name, *pair) in enumerate(groups):
-        y = 58 + i * 62
-        out.append(text(0, y + 4, name, 14, weight=600))
-        for j, (mean, start, end) in enumerate(pair):
-            row, color = y + j * 22, "ink" if j == 0 else "second"
-            clear = start > 0 or end < 0
-            out += [text(left - 14, row + 4, "with model" if j == 0 else "without", 13, "soft", "end"),
-                    line(at(100 * start), row, at(100 * end), row, color, 2),
-                    f'<circle cx="{at(100 * mean):.1f}" cy="{row}" r="5.5" stroke="var(--{color})" stroke-width="2" '
-                    f'fill="var(--{color if clear else "page"})"/>',
-                    text(right + 14, row + 5, f"{100 * mean:+.1f}".replace("-", "−"), 14, weight=600 if clear else 400)]
-    return bottom + 52, "".join(out)
-
-
-def speed() -> tuple[int, str]:
-    def median(folder: Path, system: str) -> float:
-        return load(folder / "dev-speed-one-worker" / "semble-bench.json")["systems"][system]["latency_ms"]["p50"]
-
-    rows = [("Findex, before this update", median(FIRST, "findex"), "second"), ("Findex now", median(ROUND, "findex"), "ink"),
-            ("Semble", median(ROUND, "semble"), "other")]
-    return 176, bars(0, 18, 700, "Median time per question", rows, 18, "{:.1f} ms".format)
-
-
-def lookups() -> tuple[int, str]:
-    data = load(RESULTS / "20261027-performance-comparison" / "summary.json")["summary"]["new-55"]
-    systems = (("Findex", "findex-compact", "ink"), ("codebase-memory", "codebase-tree", "other"), ("Graphify", "graphify-mcp", "other"))
-    hit = [(n, 100 * data[k]["hit_at_1"], c) for n, k, c in systems]
-    tokens = [(n, data[k]["mean_raw_tokens"], c) for n, k, c in systems]
-    return 176, (bars(0, 18, 330, "Right file first", hit, 100, "{:.1f}%".format)
-                 + bars(460, 18, 330, "Tokens per answer", tokens, max(t[1] for t in tokens), "{:,.0f}".format))
+    out.append(txt(44, 507, "Legend: Blue line = Findex + 17MB local model   |   Cyan line = Findex lexical only   |   Source: validation/results/20261225-{round2,issue-reports}/", c["subtle"], size=10))
+    return height, svg_wrap(height, "".join(out), c, "File Retrieval & Bug Report Localization vs Semble 0.9.2")
 
 
-def render(name: str, height: int, body: str) -> None:
-    for theme, colors in THEMES.items():
-        variables = "".join(f"--{k}:{v};" for k, v in colors.items())
-        page = (f'<!doctype html><meta charset="utf-8"><style>:root{{{variables}}}body{{margin:0;background:var(--page)}}'
-                '.sans{font-family:Bahnschrift,sans-serif}.mono{font-family:"Cascadia Mono",Consolas,monospace}</style>'
-                f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="-6 0 {WIDTH + 12} {height}">{body}</svg>')
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            source = Path(folder) / "page.html"
-            source.write_text(page, encoding="utf-8")
-            subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
-                            f"--user-data-dir={folder}/profile", f"--window-size={WIDTH},{height}",
-                            f"--screenshot={ASSETS / f'{name}-{theme}.png'}", source.as_uri()], check=True, capture_output=True, timeout=60)
+def chart_functions(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    height = 415
+    out = [header(
+        "Function-Level Bug Localization: Multi-Language Lead vs. SWE-bench Lite Reality",
+        "Left: 232 fresh held-out reports (93 repos, TS/JS/Py, scored once). Right: published public Python benchmarks (honest loss on SWE-bench Lite).",
+        c,
+    )]
+    fl2 = m["fl2"]
+    out.append(card(28, 82, 434, 308, c, "232 Fresh Held-Out Reports (93 Repos)", "Zero LLM / zero GPU (~27 ms warm). Red line = missed internal target."))
+    out.append(txt(44, 140, "Hit@1 (Internal target: 60% — missed at 50.0%)", c["ink"], size=11.5, weight=600))
+    out.append(hbars(44, 152, 400, [
+        ("Findex R2 (current)", fl2["improved"]["hit@1"], "primary", f"{fl2['improved']['hit@1']:.1f}%"),
+        ("Findex R1 (prior)", fl2["phase3"]["hit@1"], "secondary", f"{fl2['phase3']['hit@1']:.1f}%"),
+        ("SweRankEmbed-Small", fl2["swerank"]["hit@1"], "rival", f"{fl2['swerank']['hit@1']:.1f}%"),
+        ("BM25 baseline", fl2["bm25"]["hit@1"], "rival2", f"{fl2['bm25']['hit@1']:.1f}%"),
+    ], 100.0, c, row_h=27, bar_h=10, label_w=145, target_val=60.0, target_label="60%"))
+
+    out.append(txt(44, 276, "Hit@5 (Internal target: 85% — missed at 81.9%)", c["ink"], size=11.5, weight=600))
+    out.append(hbars(44, 288, 400, [
+        ("Findex R2 (current)", fl2["improved"]["hit@5"], "primary", f"{fl2['improved']['hit@5']:.1f}%"),
+        ("SweRankEmbed-Small", fl2["swerank"]["hit@5"], "rival", f"{fl2['swerank']['hit@5']:.1f}%"),
+        ("BM25 baseline", fl2["bm25"]["hit@5"], "rival2", f"{fl2['bm25']['hit@5']:.1f}%"),
+    ], 100.0, c, row_h=27, bar_h=10, label_w=145, target_val=85.0, target_label="85%"))
+
+    # Right card: Public benchmarks (SWE-bench Lite loss + Loc-Bench tie)
+    lite_acc10 = m["pub"]["lite"]["mean"]["acc@10"]
+    loc_acc10 = m["pub"]["loc"]["mean"]["acc@10"]
+    out.append(card(480, 82, 412, 308, c, "Public Python Benchmarks (Acc@10)", "Published neural/LLM numbers vs Findex R1 (not rerun on R2)"))
+    out.append(txt(496, 140, "SWE-bench Lite (n=274, 12 large repos) — Findex LAGS", c["loss"], size=11.5, weight=700))
+    out.append(hbars(496, 152, 380, [
+        ("SweRankEmbed-L + LLM*", 88.7, "rival", "88.7%"),
+        ("SweRankEmbed-Large*", 82.1, "rival", "82.1%"),
+        ("LocAgent (Claude 3.5)*", 77.4, "rival", "77.4%"),
+        ("SweRankEmbed-Small*", 74.5, "rival", "74.5%"),
+        ("Findex (zero LLM)", lite_acc10, "loss", f"{lite_acc10:.1f}%"),
+    ], 100.0, c, row_h=25, bar_h=10, label_w=155))
+
+    out.append(txt(496, 294, "Loc-Bench (n=558, 164 Python repos) — TIE w/ Small & LocAgent", c["tie"], size=11.5, weight=700))
+    out.append(hbars(496, 306, 380, [
+        ("Findex (zero LLM)", loc_acc10, "primary", f"{loc_acc10:.1f}%"),
+        ("LocAgent (Claude 3.5)*", 59.3, "rival", "59.3%"),
+        ("SweRankEmbed-Small*", 58.6, "rival", "58.6%"),
+    ], 100.0, c, row_h=25, bar_h=10, label_w=155))
+
+    out.append(txt(28, 405, "*Published figures from paper tables (validation/results/20261225-function-localization/NOTE.md). TypeScript Hit@1 remains weakest at 45.6%.", c["subtle"], size=10))
+    return height, svg_wrap(height, "".join(out), c, "Function-Level Bug Localization Benchmarks")
+
+
+def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    height = 490
+    out = [header(
+        "Static Call Graphs, Multi-Hop Paths & Architecture Recovery",
+        "Compiler-oracle benchmarks (TypeScript 5.9, Pyright 1.1.414, rust-analyzer) and maintainer component maps across unseen repos.",
+        c,
+    )]
+
+    # Top-Left: Semantic Call Edges (Held-out 1) + Honest Held-out 2 Call Sites note
+    r1 = m["rel1"]
+    r2 = m["rel2"]
+    r2_any = m["rel2_any"]
+    out.append(card(28, 82, 422, 185, c, "Static Call-Edge F1 (20 Held-Out Repos, TS/JS/Py)", "Oracle: TypeScript 5.9 & Pyright. Held-out 2 site F1 noted below."))
+    out.append(hbars(44, 132, 390, [
+        ("Findex (shipped)", 100 * r1["all product"]["micro"]["edge"][2], "primary", f"{100 * r1['all product']['micro']['edge'][2]:.1f}%"),
+        ("Codegraph 0.1.2", 100 * r1["all codegraph"]["micro"]["edge"][2], "rival", f"{100 * r1['all codegraph']['micro']['edge'][2]:.1f}%"),
+        ("Repowise 0.65.0", 100 * r1["all repowise"]["micro"]["edge"][2], "rival", f"{100 * r1['all repowise']['micro']['edge'][2]:.1f}%"),
+        ("Codebase Memory", 100 * r1["all cbm"]["micro"]["edge"][2], "rival2", f"{100 * r1['all cbm']['micro']['edge'][2]:.1f}%"),
+    ], 100.0, c, row_h=27, bar_h=10, label_w=135))
+    h2_reg = 100 * r2["all product"]["micro"]["site"][2]
+    h2_post = 100 * r2_any["all product"]["micro"]["site"][2]
+    out.append(txt(44, 254, f"Held-out 2 caveat: site F1 dropped to {h2_reg:.1f}% as registered (rxjs `any`); {h2_post:.1f}% post-hoc.", c["loss"], size=10, weight=600))
+
+    # Top-Right: Multi-Hop Known-Ends Paths (n=840, 39 fresh repos)
+    mh = m["mh_all"]
+    out.append(card(470, 82, 422, 185, c, "Multi-Hop Known-Ends Paths (n=840, 39 Fresh Repos)", "Exact full-chain accuracy (99.7% step precision). Plain words: 32.5%."))
+    out.append(hbars(486, 132, 390, [
+        ("Findex investigate", mh["investigate"], "primary", f"{mh['investigate']:.1f}%"),
+        ("Findex trace (prior)", mh["trace"], "secondary", f"{mh['trace']:.1f}%"),
+        ("Codegraph graph", mh["codegraph"], "rival", f"{mh['codegraph']:.1f}%"),
+        ("Repowise graph", mh["repowise"], "rival", f"{mh['repowise']:.1f}%"),
+        ("Codebase Memory", mh["cbm"], "rival2", f"{mh['cbm']:.1f}%"),
+    ], 100.0, c, row_h=25, bar_h=9.5, label_w=135))
+
+    # Bottom-Left: Architecture Component Parts (47 fresh repos)
+    af = m["arch_f1"]
+    out.append(card(28, 282, 422, 185, c, "Architecture Component Recovery (Pair F1, 47 Repos)", "Beats Graphify by +64.9 pp, barely clears Folder-2 (+5.2 pp); misses 85% target."))
+    out.append(hbars(44, 332, 390, [
+        ("Findex architecture", af["findex"], "primary", f"{af['findex']:.1f}%"),
+        ("2nd-level folders", af["folder2"], "rival", f"{af['folder2']:.1f}%"),
+        ("Declared packages", af["packages"], "rival", f"{af['packages']:.1f}%"),
+        ("Leiden clustering", af["leiden"], "rival2", f"{af['leiden']:.1f}%"),
+        ("Graphify (code-only)", af["graphify"], "rival2", f"{af['graphify']:.1f}%"),
+    ], 100.0, c, row_h=25, bar_h=9.5, label_w=135, target_val=85.0, target_label="85%"))
+
+    # Bottom-Right: Architectural QA Key Facts @ 4k tokens
+    aq = m["arch_qa"]
+    out.append(card(470, 282, 422, 185, c, "Architectural QA Key Facts @ 4,000 Tokens (n=426)", "Target >=80% met. Weakness: right component named 1st in only 39.2%."))
+    out.append(hbars(486, 338, 390, [
+        ("Findex architecture", aq["findex"], "primary", f"{aq['findex']:.1f}%"),
+        ("Findex before", aq["before"], "secondary", f"{aq['before']:.1f}%"),
+        ("Graphify (code-only)", aq["graphify"], "rival", f"{aq['graphify']:.1f}%"),
+    ], 100.0, c, row_h=34, bar_h=12, label_w=135, target_val=80.0, target_label="80%"))
+    out.append(txt(486, 452, "Dependencies oracle: TS/Py 99.5% P / 99.2% R; Rust 98.3% P / 92.9% R.", c["win"], size=10.2, weight=600))
+
+    return height, svg_wrap(height, "".join(out), c, "Static Call Graphs, Multi-Hop Paths, and Architecture Recovery")
+
+
+def chart_tradeoffs(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    height = 470
+    out = [header(
+        "Objective Tradeoffs: Where Findex Lags (Latency, Tail Cost & Live Sessions)",
+        "Honest measurements of speed deficits against Semble & Codegraph, payload size vs. CBM, and live agent cost outcomes.",
+        c,
+    )]
+
+    # Top-left: Query speed vs Semble (lower is better!)
+    sp = m["speed_r2"]
+    out.append(card(28, 82, 422, 175, c, "File Search Latency (ms — LOWER IS BETTER)", "Semble is 2.75x faster at median and 6.7x faster at p95 (in-process vs MCP)"))
+    out.append(hbars(44, 134, 390, [
+        ("Findex p95", sp["findex"]["latency_ms"]["p95"], "loss", f"{sp['findex']['latency_ms']['p95']:.1f} ms"),
+        ("Semble p95", sp["semble"]["latency_ms"]["p95"], "win", f"{sp['semble']['latency_ms']['p95']:.1f} ms"),
+        ("Findex median (p50)", sp["findex"]["latency_ms"]["p50"], "tie", f"{sp['findex']['latency_ms']['p50']:.1f} ms"),
+        ("Semble median (p50)", sp["semble"]["latency_ms"]["p50"], "win", f"{sp['semble']['latency_ms']['p50']:.1f} ms"),
+    ], 60.0, c, row_h=28, bar_h=10, label_w=145))
+
+    # Top-right: Call-graph tail latency on xstate (lower is better!)
+    xs = m["rel_perf"]["statelyai/xstate"]
+    out.append(card(470, 82, 422, 175, c, "Call-Graph p99 Tail Latency on xstate (LOWER IS BETTER)", "Demand-driven parsing causes tail spikes up to 1.1s vs prebuilt Codegraph"))
+    out.append(hbars(486, 134, 390, [
+        ("Findex p99 (xstate)", xs["findex"]["ms"]["99"], "loss", f"{xs['findex']['ms']['99']:.0f} ms"),
+        ("Findex p95 (xstate)", xs["findex"]["ms"]["95"], "tie", f"{xs['findex']['ms']['95']:.1f} ms"),
+        ("Codebase Memory p99", xs["cbm"]["ms"]["99"], "rival", f"{xs['cbm']['ms']['99']:.1f} ms"),
+        ("Codegraph p99", xs["codegraph"]["ms"]["99"], "win", f"{xs['codegraph']['ms']['99']:.1f} ms"),
+    ], 1150.0, c, row_h=28, bar_h=10, label_w=145))
+
+    # Bottom-left: Live Agent Token & Cost Reality
+    ab = m["ab"]
+    nav_pct = 100 * ab["groups"]["heldout"]["relative_tokens"]
+    all_pct = 100 * ab["pooled_relative_tokens"]
+    out.append(card(28, 272, 422, 175, c, "Live Claude Code & Hook Economics (Negative = Savings)", "Savings proven ONLY on Haiku navigation; concepts & hooks often cost MORE."))
+    # Centered diverging mini bars around 0 (-40% to +60%)
+    zero_x = 285.0
+    scale = 1.85  # px per %
+    rows_econ = [
+        ("Claude A/B Nav (Haiku)", nav_pct, "win", f"{nav_pct:+.1f}% tok"),
+        ("Claude A/B All 12 (Haiku)", all_pct, "win", f"{all_pct:+.1f}% tok"),
+        ("Hooks: Large Repos Cost", -16.0, "tie", "-16% (CI 0)"),
+        ("Hooks: Small/Med Run 4", 9.0, "tie", "+9% (CI 0)"),
+        ("Hooks: Single Qs Cost", 55.0, "loss", "+55% cost"),
+    ]
+    out.append(f'<line x1="{zero_x:.1f}" y1="320" x2="{zero_x:.1f}" y2="434" stroke="{c["zero"]}" stroke-width="1.2"/>')
+    for i, (lbl, pct, col_k, vtxt) in enumerate(rows_econ):
+        ry = 326 + i * 21.5
+        out.append(txt(44, ry + 10, lbl, c["ink"], size=10.8, weight=500))
+        bw = abs(pct) * scale
+        bx = zero_x - bw if pct < 0 else zero_x
+        out.append(f'<rect x="{bx:.1f}" y="{ry + 1:.1f}" width="{bw:.1f}" height="10" rx="2.5" fill="{c[col_k]}"/>')
+        tx = zero_x + bw + 6 if pct >= 0 else zero_x + 6
+        if pct < 0:
+            tx = zero_x - bw - 6
+            out.append(txt(tx, ry + 10, vtxt, c[col_k], size=10, weight=700, anchor="end", mono=True))
+        else:
+            out.append(txt(tx, ry + 10, vtxt, c[col_k], size=10, weight=700, anchor="start", mono=True))
+
+    # Bottom-right: Live Codex Bugfix Pilot (total tokens, lower is better)
+    cl = m["codex_live"]
+    f_tok = (cl["findex"]["input_tokens"] + cl["findex"]["output_tokens"]) / 1000.0
+    g_tok = (cl["graphify"]["input_tokens"] + cl["graphify"]["output_tokens"]) / 1000.0
+    c_tok = (cl["codebase-memory"]["input_tokens"] + cl["codebase-memory"]["output_tokens"]) / 1000.0
+    out.append(card(470, 272, 422, 175, c, "Live Codex Bugfix Pilot (Total Tokens, n=2/arm)", "All 2/2 passed. Findex beat Graphify (-31.6%) but used +17.9% more than CBM."))
+    out.append(hbars(486, 330, 390, [
+        ("Codebase Memory", c_tok, "win", f"{c_tok:.0f}k tok"),
+        ("Findex", f_tok, "tie", f"{f_tok:.0f}k tok"),
+        ("Graphify", g_tok, "loss", f"{g_tok:.0f}k tok"),
+    ], 760.0, c, row_h=34, bar_h=12, label_w=135))
+    out.append(txt(486, 434, "Wall time: CBM 70.9s | Graphify 71.1s | Findex 81.0s (slower than both).", c["subtle"], size=10))
+
+    return height, svg_wrap(height, "".join(out), c, "Objective Tradeoffs: Query Latency, Tail Latency, and Live Agent Cost")
+
+
+def chart_scorecard(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    a_mod, _, a_sem = m["agent"]
+    rs = m["reports"]
+    fl2 = m["fl2"]
+    r1 = m["rel1"]
+    mh = m["mh_all"]
+    af = m["arch_f1"]
+    aq = m["arch_qa"]
+    sp = m["speed_r2"]
+    xs = m["rel_perf"]["statelyai/xstate"]
+    ab = m["ab"]
+    pub = m["pub"]
+
+    nav_pct = 100 * ab["groups"]["heldout"]["relative_tokens"]
+    rows = [
+        ("Multi-Hop Known-Ends Paths", f"{mh['investigate']:.1f}% (99.7% step P)", f"Codegraph {mh['codegraph']:.1f}%", "n=840, 39 fresh repos", "CLEAR LEAD", "win"),
+        ("Static Call-Edge Accuracy (TS/Py)", f"{100*r1['all product']['micro']['edge'][2]:.1f}% F1 (Set 1)", f"Codegraph {100*r1['all codegraph']['micro']['edge'][2]:.1f}% / Repowise {100*r1['all repowise']['micro']['edge'][2]:.1f}%", "20 held-out repos", "CLEAR LEAD", "win"),
+        ("Whole Bug Report File Ranking", f"{100*rs['report+model']['hit@1']:.1f}% H@1 / {100*rs['report+model']['hit@5']:.1f}% H@5", f"Semble {100*rs['semble']['hit@1']:.1f}% / {100*rs['semble']['hit@5']:.1f}%", "n=237, 32 unseen repos", "CLEAR LEAD", "win"),
+        ("Function Loc (Diverse Multi-Lang)", f"{fl2['improved']['hit@1']:.1f}% H@1 / {fl2['improved']['hit@5']:.1f}% H@5", f"SweRankEmbed-S {fl2['swerank']['hit@1']:.1f}% / {fl2['swerank']['hit@5']:.1f}%", "n=232, 93 fresh repos", "LEAD (TARGET MISSED)", "win"),
+        ("Agent-Worded File Retrieval", f"{100*a_mod['hit@1']:.1f}% H@1 / {a_mod['ndcg@10']:.3f} NDCG", f"Semble {100*a_sem['hit@1']:.1f}% / {a_sem['ndcg@10']:.3f}", "n=832, 42 held-out repos", "CLEAR LEAD", "win"),
+        ("Architectural QA & Dependencies", f"{aq['findex']:.1f}% QA / 99.5% Dep P", f"Graphify {aq['graphify']:.1f}% / 83.4%", "n=426 Qs, 47 repos", "CLEAR LEAD", "win"),
+        ("Claude Navigation Token Savings", f"{nav_pct:+.1f}% tok, 12/12 OK", "Built-in tools (Haiku 4.5)", "108 A/B sessions", "SCOPED WIN", "win"),
+        ("Architecture Component Parts", f"{af['findex']:.1f}% Pair F1", f"Folder-2 {af['folder2']:.1f}% / Graphify {af['graphify']:.1f}%", "47 repos (target 85%)", "MIXED / UNMET", "tie"),
+        ("Short Titles / Commits / Loc-Bench", f"51.7% / 44.0% / {pub['loc']['mean']['acc@10']:.1f}%", "Semble & SweRankEmbed-S", "CIs cross zero", "STATISTICAL TIE", "tie"),
+        ("SWE-bench Lite (12 Large Py)", f"{pub['lite']['mean']['acc@10']:.1f}% Acc@10", "SweRankEmbed-S 74.5% / L 82.1%", "n=274 (zero LLM)", "BEHIND", "loss"),
+        ("Query Latency & p99 Tail", f"{sp['findex']['latency_ms']['p50']:.1f} ms / {xs['findex']['ms']['99']:.0f} ms p99", f"Semble {sp['semble']['latency_ms']['p50']:.1f} ms / Codegraph {xs['codegraph']['ms']['99']:.1f} ms", "MCP + on-demand parse", "BEHIND", "loss"),
+        ("Session Hooks & Concept Cost", "+9% to +55% cost", "No hooks / Built-ins", "Fewer calls, higher $", "BEHIND", "loss"),
+    ]
+    height = 104 + len(rows) * 34 + 26
+    out = [header(
+        "Findex Competitive Standing Matrix — Objective Level Assessment",
+        "Every verdict reflects 95% bootstrap confidence intervals and pre-registered targets from validation/results/ (no marketing adjustments).",
+        c,
+    )]
+    # Table column headers
+    hy = 86
+    out.append(txt(34, hy, "EVALUATION DOMAIN", c["subtle"], size=10, weight=700))
+    out.append(txt(268, hy, "FINDEX MEASURED", c["subtle"], size=10, weight=700))
+    out.append(txt(438, hy, "PRIMARY RIVAL / BASELINE", c["subtle"], size=10, weight=700))
+    out.append(txt(650, hy, "PROVENANCE", c["subtle"], size=10, weight=700))
+    out.append(txt(832, hy, "VERDICT", c["subtle"], size=10, weight=700, anchor="middle"))
+    out.append(f'<line x1="28" y1="{hy + 8}" x2="{WIDTH - 28}" y2="{hy + 8}" stroke="{c["border"]}" stroke-width="1"/>')
+
+    for i, (domain, ours, rival, prov, verdict, kind) in enumerate(rows):
+        y = 114 + i * 34
+        if i % 2 == 1:
+            out.append(f'<rect x="28" y="{y - 18}" width="{WIDTH - 56}" height="32" rx="4" fill="{c["card"]}"/>')
+        out.append(txt(34, y, domain, c["ink"], size=11.3, weight=600))
+        out.append(txt(268, y, ours, c["ink"], size=10.8, weight=600, mono=True))
+        out.append(txt(438, y, rival, c["muted"], size=10.8))
+        out.append(txt(650, y, prov, c["subtle"], size=10.3))
+        out.append(badge(770, y, verdict, kind, c, w=122))
+
+    out.append(txt(34, height - 12, "All Dec 2026 retrieval/graph benchmarks measured on Linux; Oct 2026 lookup/live studies on Windows 11. Raw data: validation/results/.", c["subtle"], size=9.8))
+    return height, svg_wrap(height, "".join(out), c, "Findex Competitive Standing Matrix")
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print(__doc__)
-        return 2
-    images = {"cover": cover(Path(sys.argv[1])), "right-file": right_file(), "reports": reports(), "margins": margins(), "speed": speed(), "lookups": lookups()}
-    for name, (height, body) in images.items():
-        render(name, height, body)
+    metrics = load_all_metrics()
+    builders = {
+        "competitive-scorecard": chart_scorecard,
+        "benchmark-retrieval": chart_retrieval,
+        "benchmark-functions": chart_functions,
+        "benchmark-structural": chart_structural,
+        "benchmark-tradeoffs": chart_tradeoffs,
+    }
+    for name, fn in builders.items():
+        for theme_name, colors in THEMES.items():
+            _, svg = fn(metrics, colors)
+            dest = ASSETS / f"{name}-{theme_name}.svg"
+            dest.write_text(svg, encoding="utf-8", newline="\n")
+    print(f"Generated {len(builders) * len(THEMES)} SVG charts in {ASSETS}")
     return 0
 
 

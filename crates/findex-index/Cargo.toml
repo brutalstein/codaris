@@ -5,20 +5,21 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [dependencies]
-findex-core = { path = "../findex-core" }
-findex-syntax = { path = "../findex-syntax" }
-findex-semantics = { path = "../findex-semantics" }
-blake3 = "1.8"
-ignore = "=0.4.25"
-rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+blake3.workspace = true
+findex-core.workspace = true
+findex-semantics.workspace = true
+findex-syntax.workspace = true
+ignore.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
-tempfile = "3"
-proptest = "1.4"
+proptest.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

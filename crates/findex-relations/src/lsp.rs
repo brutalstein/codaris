@@ -59,6 +59,7 @@ pub fn import_lsp_snapshot(project: &Path, json: &str) -> Result<ImportReport> {
     let source_index = prepare(project)?;
     let mut docs = HashMap::<String, Evidence>::new();
     let mut line_lengths = HashMap::<String, Vec<usize>>::new();
+    let mut normalized_paths = HashMap::<String, String>::new();
     let mut occurrences = Vec::with_capacity(occurrences_count);
     let mut sites = Vec::with_capacity(occurrences_count);
     let mut identities = HashSet::<String>::new();
@@ -70,24 +71,31 @@ pub fn import_lsp_snapshot(project: &Path, json: &str) -> Result<ImportReport> {
             if loc.character > 1_000_000 {
                 return Err("LSP character offset exceeds safety budget".into());
             }
-            if !docs.contains_key(&loc.path) {
+            let key = if let Some(existing) = normalized_paths.get(&loc.path) {
+                existing.clone()
+            } else {
                 let checked = admitted(project, &source_index, &loc.path)?;
-                let bytes = fs::read(project.join(&checked.path))?;
-                if blake3::hash(&bytes).to_hex().as_str() != checked.digest {
-                    return Err("LSP source changed during position validation".into());
+                let normalized = checked.path.clone();
+                if !docs.contains_key(&normalized) {
+                    let bytes = fs::read(project.join(&checked.path))?;
+                    if blake3::hash(&bytes).to_hex().as_str() != checked.digest {
+                        return Err("LSP source changed during position validation".into());
+                    }
+                    let source = std::str::from_utf8(&bytes)?;
+                    let lengths = super::source_lines(source)
+                        .map(|line| line.encode_utf16().count())
+                        .collect::<Vec<_>>();
+                    line_lengths.insert(normalized.clone(), lengths);
+                    docs.insert(normalized.clone(), checked);
+                    if docs.len() > MAX_DOCUMENTS {
+                        return Err("too many LSP files".into());
+                    }
                 }
-                let source = std::str::from_utf8(&bytes)?;
-                let lengths = super::source_lines(source)
-                    .map(|line| line.encode_utf16().count())
-                    .collect::<Vec<_>>();
-                line_lengths.insert(loc.path.clone(), lengths);
-                docs.insert(loc.path.clone(), checked);
-                if docs.len() > MAX_DOCUMENTS {
-                    return Err("too many LSP files".into());
-                }
-            }
+                normalized_paths.insert(loc.path.clone(), normalized.clone());
+                normalized
+            };
             let lengths = line_lengths
-                .get(&loc.path)
+                .get(&key)
                 .ok_or("LSP source line metadata missing")?;
             if lengths
                 .get(loc.line)
@@ -99,9 +107,10 @@ pub fn import_lsp_snapshot(project: &Path, json: &str) -> Result<ImportReport> {
     }
 
     for capture in &captures {
-        let definition_file = docs
+        let def_key = normalized_paths
             .get(&capture.definition.path)
             .ok_or("LSP definition source missing")?;
+        let definition_file = docs.get(def_key).ok_or("LSP definition source missing")?;
         let identity = format!(
             "lsp:{}:{}:{}",
             definition_file.path, capture.definition.line, capture.definition.character
@@ -127,7 +136,10 @@ pub fn import_lsp_snapshot(project: &Path, json: &str) -> Result<ImportReport> {
             kind: "definition",
         });
         for reference in &capture.references {
-            let file = docs.get(&reference.path).ok_or("missing LSP file")?;
+            let ref_key = normalized_paths
+                .get(&reference.path)
+                .ok_or("missing LSP file")?;
+            let file = docs.get(ref_key).ok_or("missing LSP file")?;
             let line = reference.line.checked_add(1).ok_or("LSP line overflow")?;
             occurrences.push(valid_occurrence(file, &identity, line, false)?);
             sites.push(SemanticSite {

@@ -85,12 +85,9 @@ fn root(repository: &Repository) -> Result<PathBuf> {
     Ok(findex_core::project_root(&repository.directory()?)?)
 }
 
-/// A path as people write it, without the `\\?\` of a canonical Windows path.
+/// A path as people write it, without Windows verbatim prefixes.
 fn shown(path: &Path) -> String {
-    let path = path.display().to_string();
-    path.strip_prefix(r"\\?\")
-        .map(str::to_owned)
-        .unwrap_or(path)
+    findex_core::display_path(path)
 }
 
 /// Git, limited to HTTPS and to what is asked: no prompt, no hook, no other program.
@@ -204,7 +201,7 @@ fn fetch(repository: &Repository, wanted: Option<&str>) -> Result<()> {
     let library = library_dir()?;
     let target = repository.directory()?;
     let owner = target.parent().ok_or("no library directory")?;
-    std::fs::create_dir_all(owner)?;
+    findex_core::ensure_private_dir(owner)?;
     let free = fs4::available_space(&library)?;
     if free < ROOM {
         return Err(format!(
@@ -227,23 +224,48 @@ fn fetch(repository: &Repository, wanted: Option<&str>) -> Result<()> {
     done
 }
 
-/// Git keeps its objects read-only, which stops a plain removal on some Windows file systems.
+/// Git keeps its objects read-only, which stops a plain removal on Windows and
+/// can block unlinking inside read-only directories on Unix. Only grant owner
+/// write permission (never world-writable on Unix).
 fn discard(directory: &Path) -> Result<()> {
     if !directory.exists() || std::fs::remove_dir_all(directory).is_ok() {
         return Ok(());
     }
     let mut open = vec![directory.to_path_buf()];
     while let Some(folder) = open.pop() {
-        for entry in std::fs::read_dir(folder)? {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Ok(meta) = std::fs::symlink_metadata(&folder) {
+                let mode = meta.permissions().mode();
+                let _ = std::fs::set_permissions(
+                    &folder,
+                    std::fs::Permissions::from_mode(mode | 0o700),
+                );
+            }
+        }
+        for entry in std::fs::read_dir(&folder)? {
             let entry = entry?;
             let kind = entry.file_type()?;
             if kind.is_dir() {
                 open.push(entry.path());
             } else if kind.is_file() {
-                let mut permissions = entry.metadata()?.permissions();
-                #[allow(clippy::permissions_set_readonly_false)]
-                permissions.set_readonly(false);
-                std::fs::set_permissions(entry.path(), permissions)?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let mode = entry.metadata()?.permissions().mode();
+                    std::fs::set_permissions(
+                        entry.path(),
+                        std::fs::Permissions::from_mode(mode | 0o200),
+                    )?;
+                }
+                #[cfg(not(unix))]
+                {
+                    let mut permissions = entry.metadata()?.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    permissions.set_readonly(false);
+                    std::fs::set_permissions(entry.path(), permissions)?;
+                }
             }
         }
     }
@@ -377,7 +399,28 @@ fn remove(repository: &Repository) -> Result<()> {
     }
     refuse_if_edited(repository)?;
     let index = storage_dir(&root(repository)?)?;
-    // A running Findex holds the index open: then the move fails before anything is lost.
+    let db_path = index.join("index.sqlite3");
+    findex_index::invalidate_cached_connection(&db_path);
+    // On Unix, rename() succeeds even when another process holds the SQLite DB open.
+    // Probe an exclusive advisory lock on the DB file first so we do not unlink an
+    // actively used index out from under a live MCP session.
+    #[cfg(unix)]
+    let _lock_guard = if db_path.is_file() {
+        use fs4::fs_std::FileExt;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&db_path)?;
+        if file.try_lock_exclusive().is_err() {
+            return Err(
+                format!("{repository} is in use; close the sessions that asked about it").into(),
+            );
+        }
+        Some(file)
+    } else {
+        None
+    };
+    // A running Findex on Windows holds the index open: then the move fails before anything is lost.
     let doomed = index.with_extension("removed");
     discard(&doomed)?;
     if index.exists() {
@@ -385,6 +428,8 @@ fn remove(repository: &Repository) -> Result<()> {
             format!("{repository} is in use ({err}); close the sessions that asked about it")
         })?;
     }
+    #[cfg(unix)]
+    drop(_lock_guard);
     discard(&doomed)?;
     discard(&directory)?;
     let map = repository.map_file()?;

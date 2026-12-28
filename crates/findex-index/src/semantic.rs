@@ -85,17 +85,35 @@ pub type Snapshot = Box<dyn FnOnce() -> Result<Rc<Compiled>> + Send>;
 
 type Job = Box<dyn FnOnce(&mut Option<Engine>) + Send>;
 
-/// Types and syntax are walked recursively, deeper than a main thread's stack allows. Only address space is reserved.
-const STACK: usize = 256 * 1024 * 1024;
+/// Types and syntax are walked recursively, deeper than a default thread stack
+/// allows on some platforms. Try bounded stack sizes in descending order so
+/// constrained Linux/macOS environments (e.g. musl, RLIMIT_AS, containers)
+/// never fail thread creation.
+const STACK_CANDIDATES: &[usize] = &[32 * 1024 * 1024, 16 * 1024 * 1024, 8 * 1024 * 1024];
 
 /// The thread that owns the parsed files. It starts with the first question and is replaced if a question fails in it.
 static WORKER: Mutex<Option<Sender<Job>>> = Mutex::new(None);
 
 fn worker() -> std::io::Result<Sender<Job>> {
+    for &stack in STACK_CANDIDATES {
+        let (jobs, waiting) = channel::<Job>();
+        if std::thread::Builder::new()
+            .name("findex-semantics".to_owned())
+            .stack_size(stack)
+            .spawn(move || {
+                let mut engine = None;
+                for job in waiting {
+                    job(&mut engine);
+                }
+            })
+            .is_ok()
+        {
+            return Ok(jobs);
+        }
+    }
     let (jobs, waiting) = channel::<Job>();
     std::thread::Builder::new()
         .name("findex-semantics".to_owned())
-        .stack_size(STACK)
         .spawn(move || {
             let mut engine = None;
             for job in waiting {

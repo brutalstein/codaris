@@ -1,23 +1,12 @@
-# Incremental refresh safety contract
+# Incremental Refresh & Native Watcher Safety Contract
 
-The initial path-refresh primitive in `findex-index` is **not** a native
-filesystem watcher. It is designed to be called by a future Windows watcher.
+Findex separates **event-driven hints** (`findex-watch`) from **transactional index updates** (`findex-index`):
 
-- `synchronize`: full filesystem reconciliation. Required at startup, after
-  lost/overflowed events, for newly created files, and after branch/worktree
-  switches. This method applies the project's ignore policies.
-- `refresh_known_paths`: transactional, targeted content refresh for paths
-  already admitted to the index by a full scan. Unknown paths cannot be
-  indexed through this method, even if they exist. They are counted separately.
-- The targeted refresh rejects absolute paths, traversal, and non-normal path
-  components; it never follows symlinks or junctions outside the canonical
-  workspace. Invalid batches roll back atomically.
-- Changed, removed, binary, unreadable or oversized files invalidate their old
-  indexed body; unchanged files avoid unnecessary FTS writes.
-- Search still hashes candidate files before showing evidence, protecting
-  against stale code between a watcher event and a database update.
-- A future watcher MUST reconcile on event loss, new paths, root replacement,
-  branch switches and restart. It MUST NOT treat file metadata as proof of
-  unchanged content, or advertise complete freshness without reconciliation.
-
-No native watcher, real token accounting, or AST/LSP graph is claimed here.
+- **`synchronize`**: Full workspace reconciliation. Runs on startup, after watcher overflow or uncertain events (creations, renames, deletions, `.git`/`.gitignore` changes), and every 120 seconds as a safety net. Applies all ignore, size (512 KiB), count (100,000 files), cloud-placeholder, and secret-filename policies.
+- **`refresh_known_paths`**: Transactional, targeted content and symbol refresh strictly for paths *already admitted* by `synchronize`. Unknown paths are never admitted here (they are counted and trigger a full reconciliation) so arbitrary events cannot bypass ignore or secret filters.
+- **Cross-platform native watching (`findex-watch`)**:
+  - **Windows**: `ReadDirectoryChangesW` recursive watch.
+  - **macOS**: `FSEvents` recursive watch.
+  - **Linux**: `inotify` non-recursive directory watches skipping excluded trees (`target`, `node_modules`, `.venv`, etc.) and capped at 4,096 directory descriptors, automatically falling back to verified full scans if watch limits are exceeded.
+- **Read-time hash verification**: Every hit served by search, symbol lookup, context, trace, investigate, or architecture re-verifies the live file's BLAKE3 digest before returning source lines. Stale entries are counted and discarded, never returned.
+- **No silent corruption**: Invalid batches roll back atomically. Unreadable/locked files are handled conservatively (transient save locks retain index rows without serving unverified snippets; revoked permissions purge cached text).

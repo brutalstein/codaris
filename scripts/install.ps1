@@ -1,0 +1,92 @@
+# Findex installer for Windows (x64 and ARM64).
+# Downloads a verified GitHub Release ZIP, validates its SHA-256 checksum
+# before extraction, and installs findex.exe plus its bundled plugin locally.
+#
+# Usage:
+#   irm https://raw.githubusercontent.com/brutalstein/findex/main/scripts/install.ps1 | iex
+#   .\scripts\install.ps1 [-Version v0.2.0] [-InstallDir "$env:LOCALAPPDATA\Programs\Findex"] [-NoPathUpdate]
+param(
+    [string]$Version = 'latest',
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Findex'),
+    [switch]$NoPathUpdate
+)
+
+$ErrorActionPreference = 'Stop'
+$Repo = 'brutalstein/findex'
+
+$arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
+    'X64'   { 'x64' }
+    'Arm64' { 'arm64' }
+    default { throw "Unsupported Windows architecture: $_" }
+}
+
+$archiveName = "findex-windows-$arch.zip"
+$checksumName = "findex-windows-$arch.sha256"
+
+if ($Version -eq 'latest') {
+    $baseUrl = "https://github.com/$Repo/releases/latest/download"
+} else {
+    if (-not $Version.StartsWith('v')) { $Version = "v$Version" }
+    $baseUrl = "https://github.com/$Repo/releases/download/$Version"
+}
+
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("findex-install-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+
+try {
+    $archivePath = Join-Path $tmp $archiveName
+    $checksumPath = Join-Path $tmp $checksumName
+
+    Write-Host "Downloading $archiveName ($Version)..."
+    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$archiveName" -OutFile $archivePath
+    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$checksumName" -OutFile $checksumPath
+
+    $expected = ((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
+    if ([string]::IsNullOrWhiteSpace($expected) -or $expected -ne $actual) {
+        throw "SHA-256 verification FAILED! Expected $expected, got $actual"
+    }
+    Write-Host "SHA-256 verified: $actual"
+
+    $extractDir = Join-Path $tmp 'extracted'
+    Expand-Archive -LiteralPath $archivePath -DestinationPath $extractDir -Force
+
+    $sourceRoot = Join-Path $extractDir 'findex'
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'findex.exe'))) {
+        throw 'Release archive layout invalid: findex/findex.exe not found.'
+    }
+
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $sourceRoot 'findex.exe') -Destination (Join-Path $InstallDir 'findex.exe') -Force
+    if (Test-Path -LiteralPath (Join-Path $sourceRoot 'plugin')) {
+        $pluginDest = Join-Path $InstallDir 'plugin'
+        if (Test-Path -LiteralPath $pluginDest) { Remove-Item -Recurse -Force -LiteralPath $pluginDest }
+        Copy-Item -Recurse -Force -LiteralPath (Join-Path $sourceRoot 'plugin') -Destination $pluginDest
+    }
+
+    if (-not $NoPathUpdate) {
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $parts = @()
+        if (-not [string]::IsNullOrWhiteSpace($userPath)) {
+            $parts = $userPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+        }
+        $alreadyPresent = $parts | Where-Object { $_.TrimEnd('\') -ieq $InstallDir.TrimEnd('\') }
+        if (-not $alreadyPresent) {
+            $newPath = ($parts + $InstallDir) -join ';'
+            [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+            Write-Host "Added $InstallDir to user PATH. Open a new terminal to pick it up."
+        }
+    }
+
+    $installedExe = Join-Path $InstallDir 'findex.exe'
+    $ver = & $installedExe --version
+    Write-Host "`nInstalled $ver"
+    Write-Host "  Binary: $installedExe"
+    Write-Host "  Plugin: $(Join-Path $InstallDir 'plugin')"
+    Write-Host "`nNext steps:"
+    Write-Host "  findex doctor"
+    Write-Host "  claude plugin marketplace add $Repo"
+    Write-Host "  claude plugin install findex@findex-marketplace"
+} finally {
+    Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
+}

@@ -11,30 +11,34 @@
 ## Context and architecture boundaries
 
 ```text
-Windows Terminal / PowerShell
-  └─ findex.exe claude [official Claude flags]
-       └─ official claude.exe (original interactive stdin/stdout)
-            └─ bundled Claude Code plugin (optional)
-                 └─ findex.exe mcp  [JSON-RPC stdio]
-                      └─ findex-index  [SQLite FTS5 + hashes]
-                           └─ local project files
+Terminal (Windows / macOS / Linux)
+  └─ findex claude [official Claude flags]  (or official claude / codex directly)
+       └─ official claude / codex CLI (original interactive stdin/stdout & auth)
+            └─ cross-platform Findex plugin (skills + MCP config)
+                 └─ findex mcp  [JSON-RPC stdio, 15 tools]
+                      ├─ findex-watch     [ReadDirectoryChangesW / FSEvents / inotify]
+                      ├─ findex-index     [SQLite FTS5 + BLAKE3 hashes + ranker + architecture]
+                      ├─ findex-relations [static trace/investigate + imported SCIP/LSP]
+                      └─ findex-semantics [demand-driven TS/JS/Python binder]
+                           └─ local project files (read-only, hash-verified)
 ```
 
 Codex loads the shared skills and MCP engine through `plugin/.codex-plugin`;
-`plugin/scripts/install-codex.ps1` binds the installed native binary. Both
-official clients retain control of their own permissions and authentication.
+`plugin/scripts/install-codex.ps1` (Windows) and `plugin/scripts/install-codex.sh`
+(macOS/Linux) bind an immutable SHA-256-verified native binary. Both official
+clients retain full control of their own permissions and authentication.
 No source upload or HTTP listener is performed by Findex. Claude Code or Codex
 may transmit returned evidence to its provider; respect user consent and enterprise policy.
 
 ## Implemented paths
 
-- Project identity: nearest ancestor containing `.git` (folder or linked-worktree file), otherwise supplied directory.
-- Local state: `%LOCALAPPDATA%/Findex/indexes/<BLAKE3(canonical-root)>/index.sqlite3`.
+- Project identity: nearest ancestor containing `.git` (folder or linked-worktree file), otherwise supplied directory; canonicalized in `findex-core::platform` so symlinked paths (e.g. macOS `/var` vs `/private/var`) and Windows verbatim prefixes share one index key.
+- Local state: `%LOCALAPPDATA%/Findex/indexes/<BLAKE3(canonical-root)>/index.sqlite3` on Windows, `~/Library/Application Support/Findex/...` on macOS, `~/.local/share/Findex/...` (or `$XDG_CACHE_HOME`/`$XDG_DATA_HOME`) on Linux, overridable via `FINDEX_STATE_DIR`. Unix directories enforce `0700` permissions and SQLite files enforce `0600`.
 - Scan: `ignore` walker, no symlink following, 512 KiB per-file max, 100k files per reconciliation. Binary/invalid UTF-8 excluded.
 - Indexed state: SQLite `files` metadata, FTS5 `docs(path, body, terms)` where `terms` holds camelCase sub-words and path words, and a Tree-sitter `symbols` table with an expression index on the normalized identifier (`lower(replace(name,'_',''))`); WAL and `secure_delete` enabled, FTS5 `secure-delete` on, so removed text does not stay in free pages or index segments. `PRAGMA user_version` versions the lexical schema; older lexical rows are rebuilt on reconciliation. Corrupt databases are refused and preserved for explicit recovery; newer schemas are refused without mutation.
 - Update: hash every accepted file, replace changed content, remove absent/disallowed paths in a single `BEGIN IMMEDIATE` transaction (concurrent writers wait on the busy timeout instead of failing). Roll back if the safety cap is exceeded. A known file whose read fails for a reason other than absence (locked mid-save) keeps its entry until a later reconciliation can read it.
 - Query: (1) definitions whose normalized name equals the concatenated query (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`), types before functions before methods; (2) FTS5 candidates ranked by query-term coverage per file, then same-line co-occurrence, then BM25. Only returned hits are re-verified against the current file hash; stale hits are counted, never returned; `truncated` reports remaining candidates. Excerpts pass through `redact_secrets`.
-- MCP: stdio JSON-RPC. Legacy `initialize` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05) and the 2026-07-28 stateless era (`server/discover`, per-request `_meta` protocol version, `-32022` for unsupported versions) are both served. Oversized frames, invalid JSON and invalid requests get JSON-RPC errors and the server keeps reading. `findex_context` (marked `anthropic/alwaysLoad`), `findex_search`, `findex_symbols`, `findex_find_symbol`, `findex_trace` and `findex_impact` are exposed; server `instructions` mark returned source as untrusted data.
+- MCP (`crates/findex-mcp/src/{lib,transport,schema,tools}.rs`): stdio JSON-RPC. Legacy `initialize` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05) and the 2026-07-28 stateless era (`server/discover`, per-request `_meta` protocol version, `-32022` for unsupported versions) are uniformly enforced across all 15 tools (`findex_context` marked `anthropic/alwaysLoad`, `findex_search`, `findex_symbols`, `findex_find_symbol`, `findex_trace`, `findex_investigate`, `findex_architecture`, `findex_impact`, `findex_graph_symbol`, `findex_blast_radius`, `findex_refresh_semantic`, `findex_overview`, `findex_capabilities`, `findex_rank`, `findex_benchmark`). Oversized frames, invalid JSON, and invalid requests get JSON-RPC errors and the server keeps reading; server `instructions` mark returned source as untrusted data. Watched sessions are capped at 8 repositories per MCP process.
 - Context engine (`findex-index/src/context.rs`): a rule-based router maps the task text (English and Turkish intent words) to `definition`, `callers`, `tests`, `impact`, `file` or `concept`. Identifier tasks get Tree-sitter definitions plus every word-boundary occurrence in files the FTS index lists, classified as call/reference/import by the following token, with comment lines omitted by a per-language lexer (`//`/`/* */` with nesting for Rust/Swift/Kotlin/Scala, `#`, multi-line and raw strings) and counted. File tasks list the named file's definitions; concept tasks run the lexical query. Lines are chosen as described under region selection below, and evidence is packed under the token budget (an estimate from words, punctuation and characters, not a model tokenizer); an untruncated report states exhaustive coverage. In TypeScript, JavaScript and Python, call sites are bound to definitions as described under *Relationships*; elsewhere they are name matches, not type-resolved. Imported SCIP data is not used here.
 - Validation: the runner is offline by default; real Claude sessions need `--enable-live-model-tests`, an approval string and subscription checks (`validation/harness/claude_session.py`), and CI asserts that no Claude process is spawned.
 - CLI: no fabricated saving metrics. `findex claude` launches original native CLI; `doctor` warns when environment API key is present without reading its value.

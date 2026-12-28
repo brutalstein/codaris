@@ -1,7 +1,7 @@
 {
   "name": "findex",
   "version": "0.2.0",
-  "description": "Local Windows code navigation with source-verified context, symbols and optional SCIP/LSP evidence.",
+  "description": "Local-first cross-platform code navigation (Windows, macOS, Linux) with source-verified context, symbols, static TS/JS/Python relationships, and optional SCIP/LSP evidence.",
   "author": {"name": "Findex contributors"},
   "skills": "./skills/",
   "mcpServers": "./.mcp.codex.json",

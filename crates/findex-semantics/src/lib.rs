@@ -3,6 +3,10 @@
 //!
 //! Files are parsed when a question needs them; no answer is stored, so none can outlive the source it came from.
 
+#![deny(clippy::unwrap_used)]
+#![deny(clippy::expect_used)]
+#![warn(clippy::all)]
+
 mod ambient;
 mod annotations;
 mod calls;

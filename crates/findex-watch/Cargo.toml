@@ -5,15 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+repository.workspace = true
 
 [dependencies]
-findex-core = { path = "../findex-core" }
-findex-index = { path = "../findex-index" }
-findex-syntax = { path = "../findex-syntax" }
-notify = "=8.2.0"
+findex-core.workspace = true
+findex-index.workspace = true
+findex-syntax.workspace = true
+notify.workspace = true
 
 [dev-dependencies]
-tempfile = "3"
+tempfile.workspace = true
 
 [lints]
 workspace = true

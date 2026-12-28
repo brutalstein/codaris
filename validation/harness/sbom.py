@@ -1,26 +1,39 @@
-"""CycloneDX 1.5 SBOM for the Windows `findex` binary, from `cargo metadata`
+"""CycloneDX 1.5 SBOM for the `findex` binary, from `cargo metadata`
 and Cargo.lock checksums. Only crates reachable from the `findex` package on
-x86_64-pc-windows-msvc (normal + build dependencies) are listed.
-Usage: sbom.py <output.cdx.json>
+the requested Rust target triple (normal + build dependencies) are listed.
+Usage: sbom.py <output.cdx.json> [--target <triple>]
 """
 from __future__ import annotations
 
+import argparse
 import datetime
 import json
 import subprocess
-import sys
 import tomllib
 import uuid
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-TARGET = "x86_64-pc-windows-msvc"
+
+
+def host_target() -> str:
+    out = subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=True).stdout
+    for line in out.splitlines():
+        if line.startswith("host: "):
+            return line.split(": ", 1)[1].strip()
+    return "x86_64-pc-windows-msvc"
 
 
 def main() -> int:
-    out = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Generate CycloneDX 1.5 SBOM for Findex.")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--target", default=None, help="Rust target triple (defaults to rustc host)")
+    args = parser.parse_args()
+
+    target = args.target or host_target()
+    out = args.output
     meta = json.loads(subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", TARGET],
+        ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", target],
         cwd=REPO, capture_output=True, text=True, check=True).stdout)
     lock = tomllib.loads((REPO / "Cargo.lock").read_text(encoding="utf-8"))
     checksums = {(p["name"], p["version"]): p.get("checksum") for p in lock["package"]}
@@ -55,16 +68,16 @@ def main() -> int:
                      "tools": {"components": [{"type": "application", "name": "findex validation/harness/sbom.py"}]},
                      "component": {"type": "application", "bom-ref": ref(app), "name": "findex", "version": app["version"],
                                    "purl": ref(app), "licenses": [{"expression": app["license"]}] if app.get("license") else []},
-                     "properties": [{"name": "cargo:target", "value": TARGET}]},
+                     "properties": [{"name": "cargo:target", "value": target}]},
         "components": components,
         "dependencies": [{"ref": ref(packages[i]),
                           "dependsOn": sorted({ref(packages[d["pkg"]]) for d in nodes[i]["deps"] if d["pkg"] in seen})}
                          for i in sorted(seen, key=lambda i: packages[i]["name"])],
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8", newline="\n")
     unlicensed = [c["name"] for c in components if "licenses" not in c]
-    print(f"{len(components)} components; without license metadata: {unlicensed or 'none'}")
+    print(f"[{target}] {len(components)} components; without license metadata: {unlicensed or 'none'}")
     return 0
 
 

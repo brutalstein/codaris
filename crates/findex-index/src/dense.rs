@@ -60,11 +60,42 @@ fn model() -> Option<&'static Model> {
     MODEL.get_or_init(|| Model::load().ok()).as_ref()
 }
 
+fn model_candidate_dirs() -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        dirs.push(exe.with_file_name("findex-model"));
+        if let Some(share) = exe
+            .parent()
+            .and_then(Path::parent)
+            .map(|p| p.join("share").join("findex").join("findex-model"))
+        {
+            dirs.push(share);
+        }
+    }
+    if let Ok(state) = findex_core::state_dir() {
+        dirs.push(state.join("findex-model"));
+    }
+    dirs
+}
+
 impl Model {
     fn load() -> Result<Self> {
-        let dir = std::env::current_exe()?.with_file_name("findex-model");
-        let table = verified(&dir, TABLE)?;
-        let config: serde_json::Value = serde_json::from_slice(&verified(&dir, TOKENIZER)?)?;
+        let mut last_err: Option<Box<dyn std::error::Error + Send + Sync>> = None;
+        for dir in model_candidate_dirs() {
+            if !dir.is_dir() {
+                continue;
+            }
+            match Self::load_from(&dir) {
+                Ok(model) => return Ok(model),
+                Err(err) => last_err = Some(err),
+            }
+        }
+        Err(last_err.unwrap_or_else(|| "embedding model directory not found".into()))
+    }
+
+    fn load_from(dir: &Path) -> Result<Self> {
+        let table = verified(dir, TABLE)?;
+        let config: serde_json::Value = serde_json::from_slice(&verified(dir, TOKENIZER)?)?;
         let vocabulary = config["model"]["vocab"]
             .as_object()
             .ok_or("model vocabulary missing")?;

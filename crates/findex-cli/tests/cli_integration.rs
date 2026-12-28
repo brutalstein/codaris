@@ -11,12 +11,13 @@ fn findex_bin() -> std::path::PathBuf {
 }
 
 fn run_findex(args: &[&str], cwd: &std::path::Path) -> std::process::Output {
-    // Isolate the index store so tests never touch the real user profile.
+    // Isolate the index store on all operating systems so tests never touch the real user profile.
     let state = std::env::temp_dir().join(format!("findex-cli-tests-{}", std::process::id()));
     Command::new(findex_bin())
         .args(args)
         .current_dir(cwd)
-        .env("LOCALAPPDATA", state)
+        .env("FINDEX_STATE_DIR", &state)
+        .env("LOCALAPPDATA", &state)
         .output()
         .expect("failed to run findex")
 }
@@ -176,7 +177,8 @@ fn ask(args: &[&str], cwd: &std::path::Path, input: &str) -> std::process::Outpu
     let mut child = Command::new(findex_bin())
         .args(args)
         .current_dir(cwd)
-        .env("LOCALAPPDATA", state)
+        .env("FINDEX_STATE_DIR", &state)
+        .env("LOCALAPPDATA", &state)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -264,7 +266,8 @@ fn run_hook(event: &str, input: &serde_json::Value) -> String {
     let state = std::env::temp_dir().join(format!("findex-hook-tests-{}", std::process::id()));
     let mut child = Command::new(findex_bin())
         .args(["hook", event])
-        .env("LOCALAPPDATA", state)
+        .env("FINDEX_STATE_DIR", &state)
+        .env("LOCALAPPDATA", &state)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

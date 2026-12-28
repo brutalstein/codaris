@@ -42,15 +42,16 @@ def main() -> None:
         source = project / "app.rs"
         source.write_text("pub fn safe_marker() -> u32 { 17 }\n", encoding="utf-8")
         env = os.environ.copy()
-        env["LOCALAPPDATA"] = str(root / "isolated state")
-        Path(env["LOCALAPPDATA"]).mkdir()
+        state_dir = root / "isolated state"
+        state_dir.mkdir()
+        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         initial = execute(exe, project, env, "index")
         assert initial.returncode == 0, initial.stderr
         health = execute(exe, project, env, "index-check")
         assert health.returncode == 0 and "1 files, 1 documents" in health.stdout, health
         checks["baseline_integrity"] = "PASS"
 
-        dbs = list((Path(env["LOCALAPPDATA"]) / "Findex" / "indexes").glob("*/index.sqlite3"))
+        dbs = list((state_dir / "indexes").glob("*/index.sqlite3"))
         assert len(dbs) == 1, dbs
         db = dbs[0]
         # No Findex process holds a connection at this point. Tamper with

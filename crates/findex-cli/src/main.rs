@@ -21,11 +21,33 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut args = env::args_os().skip(1);
     let command = args.next().unwrap_or_else(|| OsString::from("help"));
+    let cmd_str = command.to_string_lossy();
+    // Commands that do not require an active project directory run first.
+    match cmd_str.as_ref() {
+        "help" | "--help" | "-h" => {
+            print_help();
+            return Ok(());
+        }
+        "--version" | "version" => {
+            println!("findex {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        "look" => {
+            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+            look::run(&args)?;
+            return Ok(());
+        }
+        "hook" => {
+            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+            hook::run(&args)?;
+            return Ok(());
+        }
+        _ => {}
+    }
+
     let cwd = env::current_dir()?;
     let project = findex_core::project_root(&cwd)?;
-    match command.to_string_lossy().as_ref() {
-        "help" | "--help" | "-h" => print_help(),
-        "--version" | "version" => println!("findex {}", env!("CARGO_PKG_VERSION")),
+    match cmd_str.as_ref() {
         "claude" => launch_claude(args.collect())?,
         "index" => {
             let stats = findex_index::synchronize(&project)?;
@@ -40,14 +62,6 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     stats.cloud_only
                 );
             }
-        }
-        "look" => {
-            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
-            look::run(&args)?;
-        }
-        "hook" => {
-            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
-            hook::run(&args)?;
         }
         "overview" => {
             if args.next().is_some() {
@@ -419,6 +433,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
             // The per-project cache only; source files and other projects' indexes are untouched.
             let dir = findex_core::storage_dir(&project)?;
+            findex_index::invalidate_cached_connection(&dir.join("index.sqlite3"));
             if dir.exists() {
                 std::fs::remove_dir_all(&dir)?;
                 println!("Removed the index of this project: {}", dir.display());
@@ -438,17 +453,23 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     Ok(())
 }
 
+#[cfg(windows)]
+const CLAUDE_BIN_NAME: &str = "claude.exe";
+#[cfg(not(windows))]
+const CLAUDE_BIN_NAME: &str = "claude";
+
 fn launch_claude(user_args: Vec<OsString>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if env::var_os("FINDEX_CLAUDE_CHILD").is_some() {
         return Err("nested Findex/Claude launch detected; refusing recursion".into());
     }
     // Invoke Claude itself, not an unofficial client, proxy or API-auth emulator.
-    // Native Claude Code installation with claude.exe on PATH is required in v0.1.
     let directory = env::current_dir()?;
     let project = findex_core::project_root(&directory)?;
-    let native_claude = find_native_claude(&project).ok_or(
-        "official native claude.exe not found on PATH outside the project; run findex doctor",
-    )?;
+    let native_claude = find_native_claude(&project).ok_or_else(|| {
+        format!(
+            "official native {CLAUDE_BIN_NAME} not found on PATH outside the project; run findex doctor"
+        )
+    })?;
     let mut command = Command::new(native_claude);
     if let Some(plugin_dir) = bundled_plugin_dir() {
         command.arg("--plugin-dir").arg(plugin_dir);
@@ -467,54 +488,69 @@ fn launch_claude(user_args: Vec<OsString>) -> Result<(), Box<dyn std::error::Err
         }
     }
     command.args(user_args).env("FINDEX_CLAUDE_CHILD", "1");
-    let status = command.status().map_err(|err| format!("cannot launch native claude.exe: {err}; install official Claude Code and ensure claude.exe is on PATH"))?;
+    let status = command.status().map_err(|err| {
+        format!(
+            "cannot launch native {CLAUDE_BIN_NAME}: {err}; install official Claude Code and ensure {CLAUDE_BIN_NAME} is on PATH"
+        )
+    })?;
     process::exit(status.code().unwrap_or(1));
 }
 
 fn bundled_plugin_dir() -> Option<std::path::PathBuf> {
-    let exe = env::current_exe().ok()?;
-    let directory = exe.parent()?.join("plugin");
-    if directory
-        .join(".claude-plugin")
-        .join("plugin.json")
-        .is_file()
-    {
-        Some(directory)
-    } else {
-        None
+    let mut candidates = Vec::new();
+    if let Ok(exe) = env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("plugin"));
+            if let Some(prefix) = parent.parent() {
+                candidates.push(prefix.join("share").join("findex").join("plugin"));
+            }
+        }
     }
+    if let Ok(state) = findex_core::state_dir() {
+        candidates.push(state.join("plugin"));
+    }
+    candidates.into_iter().find(|directory| {
+        directory
+            .join(".claude-plugin")
+            .join("plugin.json")
+            .is_file()
+    })
 }
 
 fn doctor(project: &Path) {
-    println!("Findex native Windows diagnostics");
-    println!("Project root: {}", project.display());
+    println!(
+        "Findex native diagnostics ({}/{})",
+        env::consts::OS,
+        env::consts::ARCH
+    );
+    println!("Project root: {}", findex_core::display_path(project));
     println!(
         "Local index storage: {}",
         findex_core::storage_dir(project)
-            .map(|v| v.display().to_string())
+            .map(|v| findex_core::display_path(&v))
             .unwrap_or_else(|_| "unavailable".into())
     );
     println!(
-        "Plugin beside executable: {}",
-        if bundled_plugin_dir().is_some() {
-            "present"
+        "Bundled plugin: {}",
+        if let Some(dir) = bundled_plugin_dir() {
+            format!("present ({})", findex_core::display_path(&dir))
         } else {
-            "missing (Claude runs without Findex tools)"
+            "missing (install via marketplace or release archive)".into()
         }
     );
     let available = find_native_claude(project).is_some();
     println!(
-        "Native Claude CLI (claude.exe): {}",
+        "Native Claude CLI ({CLAUDE_BIN_NAME}): {}",
         if available { "found" } else { "not found" }
     );
     if env::var_os("ANTHROPIC_API_KEY").is_some() {
         eprintln!("WARNING: ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
     }
     println!(
-        "Index engine: SQLite/FTS5, Tree-sitter symbols, optional imported SCIP/LSP references"
+        "Index engine: SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python static binder, optional imported SCIP/LSP references"
     );
     println!(
-        "Limitations: no live LSP service; context routing is rule-based, not semantic; no measured token savings"
+        "Limitations: no live LSP service; typed call graphs cover TS/JS/Python only; see docs/EVIDENCE.md for measured results"
     );
 }
 
@@ -690,7 +726,7 @@ fn print_help() {
 
 /// Search explicit, absolute PATH directories only. Windows' default executable search
 /// includes the current working directory, which may be an untrusted source repository.
-/// Never launch a project-local `claude.exe` just because it shadows an official binary.
+/// Never launch a project-local `claude` binary just because it shadows an official binary.
 fn find_native_claude(project: &Path) -> Option<PathBuf> {
     let path = env::var_os("PATH")?;
     let this_exe = env::current_exe().ok().and_then(|p| p.canonicalize().ok());
@@ -699,11 +735,11 @@ fn find_native_claude(project: &Path) -> Option<PathBuf> {
         if !directory.is_absolute() {
             continue;
         }
-        let candidate = directory.join("claude.exe");
+        let candidate = directory.join(CLAUDE_BIN_NAME);
         let Ok(resolved) = candidate.canonicalize() else {
             continue;
         };
-        if !resolved.is_file() || resolved.starts_with(&canonical_project) {
+        if !findex_core::is_executable_file(&resolved) || resolved.starts_with(&canonical_project) {
             continue;
         }
         if this_exe.as_ref() == Some(&resolved) {

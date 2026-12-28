@@ -5,7 +5,9 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
-use findex_core::{is_sensitive_filename, MAX_SOURCE_BYTES};
+use findex_core::{
+    is_cloud_only, is_disallowed_project_path, is_sensitive_filename, MAX_SOURCE_BYTES,
+};
 use serde::Serialize;
 use std::fs;
 use std::io;
@@ -52,13 +54,19 @@ pub fn inspect_file(project: &Path, relative: &Path) -> io::Result<Option<Analys
     }
     let root = project.canonicalize()?;
     let candidate = root.join(relative);
-    if is_sensitive_filename(&candidate) {
+    if is_sensitive_filename(&candidate) || is_disallowed_project_path(relative) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "credential and private-key files are excluded",
+            "excluded directory, credential, or private-key files are not eligible",
         ));
     }
     let meta = fs::symlink_metadata(&candidate)?;
+    if is_cloud_only(&meta) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "cloud-only placeholder is not stored locally",
+        ));
+    }
     if !meta.file_type().is_file() || meta.len() > MAX_SOURCE_BYTES {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

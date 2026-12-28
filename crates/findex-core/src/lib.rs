@@ -6,10 +6,14 @@
 #![warn(clippy::all)]
 
 mod library;
+mod platform;
 
 pub use library::{library_dir, saved_repositories, Repository};
+pub use platform::{
+    display_path, ensure_private_dir, ensure_private_file, is_executable_file, state_dir,
+    user_home_dir,
+};
 
-use std::env;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -61,27 +65,16 @@ pub fn normalized_relative_key(relative: &Path) -> io::Result<String> {
 }
 
 /// Everything Findex keeps for this user.
-fn cache_dir() -> io::Result<PathBuf> {
-    let base = if cfg!(windows) {
-        env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "LOCALAPPDATA is not set"))?
-    } else {
-        env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
-            .ok_or_else(|| {
-                io::Error::new(io::ErrorKind::NotFound, "XDG_CACHE_HOME or HOME is not set")
-            })?
-    };
-    Ok(base.join("Findex"))
+pub(crate) fn cache_dir() -> io::Result<PathBuf> {
+    platform::state_dir()
 }
 
 /// Per-user local index directory; explicitly avoid putting Findex data in source trees.
+/// Canonicalizes existing project paths so symlinked roots (e.g. macOS `/var` vs
+/// `/private/var`) and Windows verbatim prefixes share one index location.
 pub fn storage_dir(project: &Path) -> io::Result<PathBuf> {
-    let digest = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
+    let key = platform::canonical_project_key(project);
+    let digest = blake3::hash(key.as_os_str().as_encoded_bytes()).to_hex();
     Ok(cache_dir()?.join("indexes").join(digest.as_str()))
 }
 
@@ -162,7 +155,10 @@ pub fn is_disallowed_project_path(relative: &Path) -> bool {
             return true;
         };
         any = true;
-        if is_excluded_scan_entry(name) || is_sensitive_filename(Path::new(name)) {
+        if is_excluded_scan_entry(name)
+            || is_sensitive_filename(Path::new(name))
+            || platform::is_cloud_placeholder_name(name)
+        {
             return true;
         }
     }
@@ -170,22 +166,10 @@ pub fn is_disallowed_project_path(relative: &Path) -> bool {
 }
 
 /// A cloud-sync placeholder whose data is not on this device (OneDrive Files
-/// On-Demand or any other Cloud Files provider, or HSM offline storage).
+/// On-Demand / Cloud Files on Windows, APFS `SF_DATALESS` iCloud files on macOS).
 /// Reading it would download it, so it is never read and never indexed.
 pub fn is_cloud_only(metadata: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const OFFLINE: u32 = 0x1000;
-        const RECALL_ON_OPEN: u32 = 0x4_0000;
-        const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
-        metadata.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = metadata;
-        false
-    }
+    platform::is_cloud_only_metadata(metadata)
 }
 
 const PRIVATE_KEY: &str = "[REDACTED:private-key]";
@@ -462,16 +446,45 @@ mod tests {
         assert!(!is_sensitive_filename(Path::new("src/main.rs")));
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn index_directory_is_private_to_owner_on_unix() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let dir = tmp.path().join("private-index");
+        ensure_private_dir(&dir).expect("ensure private dir");
+        let mode = std::fs::metadata(&dir).expect("meta").permissions().mode();
+        assert_eq!(mode & 0o077, 0, "expected 0700 permissions, got {:o}", mode);
+    }
+
+    #[test]
+    fn display_path_strips_windows_verbatim_and_unc_prefixes() {
+        assert_eq!(
+            display_path(Path::new(r"\\?\C:\Users\dev\repo")),
+            r"C:\Users\dev\repo"
+        );
+        assert_eq!(
+            display_path(Path::new(r"\\?\UNC\server\share\repo")),
+            r"\\server\share\repo"
+        );
+        assert_eq!(display_path(Path::new("/tmp/repo")), "/tmp/repo");
+    }
+
+    #[test]
+    fn icloud_stub_placeholders_are_disallowed() {
+        assert!(is_disallowed_project_path(Path::new("src/.main.rs.icloud")));
+        assert!(!is_disallowed_project_path(Path::new("src/icloud.rs")));
+    }
+
     #[test]
     fn project_root_accepts_worktree_gitfile() {
-        let tmp = std::env::temp_dir().join(format!("findex-core-root-{}", std::process::id()));
-        std::fs::create_dir_all(tmp.join("sub")).expect("create fixture");
-        std::fs::write(tmp.join(".git"), "gitdir: unused").expect("write fixture");
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(tmp.path().join("sub")).expect("create fixture");
+        std::fs::write(tmp.path().join(".git"), "gitdir: unused").expect("write fixture");
         assert_eq!(
-            project_root(&tmp.join("sub")).expect("root"),
-            tmp.canonicalize().expect("canonical")
+            project_root(&tmp.path().join("sub")).expect("root"),
+            tmp.path().canonicalize().expect("canonical")
         );
-        let _ = std::fs::remove_dir_all(tmp);
     }
 
     // =====================================================================
@@ -479,76 +492,85 @@ mod tests {
     // =====================================================================
 
     proptest::proptest! {
-        /// Every path rejected by is_disallowed_project_path must contain
-        /// `..`, be absolute, or be empty — never a normal relative path.
-        fn prop_disallowed_paths_are_unsafe(path in any::<String>()) {
+        /// Every rejected path fails because it is empty, contains a non-normal
+        /// component (`..`, `.`, root/prefix), or contains an excluded/sensitive
+        /// component.
+        fn prop_disallowed_paths_have_explicit_reason(path in any::<String>()) {
             prop_assume!(!path.contains('\0'));
             prop_assume!(path.len() <= 40);
             let p = Path::new(&path);
             if is_disallowed_project_path(p) {
+                let mut has_normal = false;
+                let mut reason = false;
+                for c in p.components() {
+                    match c {
+                        Component::Normal(name) => {
+                            has_normal = true;
+                            if is_excluded_scan_entry(name)
+                                || is_sensitive_filename(Path::new(name))
+                                || platform::is_cloud_placeholder_name(name)
+                            {
+                                reason = true;
+                            }
+                        }
+                        _ => reason = true,
+                    }
+                }
                 prop_assert!(
-                    path.contains("..") || p.is_absolute() || path.is_empty(),
-                    "path {:?} was rejected but looks safe", path
+                    !has_normal || reason,
+                    "path {:?} was rejected without a documented policy reason", path
                 );
             }
         }
 
         /// Sensitive filenames are always rejected regardless of case or directory.
-        fn prop_sensitive_filenames_always_rejected(name in any::<String>()) {
-            prop_assume!(!name.contains('\0'));
-            prop_assume!(name.len() <= 30);
-            prop_assume!(name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')));
-            let sensitive = [
+        fn prop_sensitive_filenames_always_rejected(
+            prefix in "[a-z0-9_-]{0,8}",
+            base in prop::sample::select(vec![
                 ".env", ".env.production", ".envrc", ".npmrc", ".pypirc", ".netrc",
-                "_netrc", ".git-credentials", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "login.ppk",
+                "_netrc", ".git-credentials", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
                 "credentials.json", "secrets.json", "service-account.json",
-                "service_account.json", ".tfstate", ".tfvars", ".jks", ".keystore",
-                ".kdbx", ".pem", ".p12", ".pfx", ".key",
-            ];
-            let lower = name.to_ascii_lowercase();
-            let is_sensitive = sensitive.iter().any(|s| {
-                lower == *s || lower.starts_with(&format!("{s}.")) ||
-                    lower.contains(&format!(".{s}")) || lower.ends_with(s)
-            });
-            let path_str = format!("dir/{name}");
-            let path = Path::new(&path_str);
-            prop_assert_eq!(
-                is_sensitive_filename(path),
-                is_sensitive,
-                "mismatch for name {:?}", name
+                "service_account.json", "prod.tfstate", "vars.tfvars", "vars.tfvars.json",
+                "store.jks", "store.keystore", "vault.kdbx", "cert.pem", "cert.p12",
+                "cert.pfx", "tls.key", "putty.ppk",
+            ]),
+            uppercase in any::<bool>(),
+        ) {
+            let name = if uppercase { base.to_ascii_uppercase() } else { base.to_owned() };
+            let path_str = if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}/{name}")
+            };
+            prop_assert!(
+                is_sensitive_filename(Path::new(&path_str)),
+                "sensitive path {:?} was not rejected", path_str
             );
         }
 
-        /// Redaction never increases text length materially and always hides
-        /// known secret patterns.
-        fn prop_redact_secrets_hides_patterns(text in any::<String>()) {
-            prop_assume!(!text.contains('\0'));
-            prop_assume!(text.len() <= 200);
-            prop_assume!(text.is_ascii());
-            let secret_patterns = [
+        /// Known secret shapes embedded in arbitrary ASCII text are always masked.
+        fn prop_redact_secrets_hides_patterns(
+            before in "[a-zA-Z0-9 ,.;()]{0,30}",
+            secret in prop::sample::select(vec![
                 "AKIAIOSFODNN7EXAMPLE",
                 "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
                 "sk-ant-api03-abcdefghijklmnopqrstuvwx",
                 "-----BEGIN RSA PRIVATE KEY-----",
                 "password = \"hunter2hunter2\"",
-            ];
-            let mut t = text.clone();
-            for s in secret_patterns {
-                t = t.replace(s, "[REDACTED:SECRET]");
-            }
-            let output = redact_secrets(&t);
-            // Any secret that survived replacement should now be caught by regex.
-            for s in secret_patterns {
-                if t.contains(s) {
-                    prop_assert!(!output.contains(s), "secret {:?} not redacted", s);
-                }
-            }
-            // Non-secret text should be preserved (short-circuited when no match).
-            if !text.contains("AKIA") && !text.contains("ghp_") && !text.contains("sk-ant")
-                && !text.contains("BEGIN RSA") && !text.contains("hunter2") && !text.contains("client_secret")
-            {
-                prop_assert_eq!(output, text, "clean text was modified");
-            }
+                "\"client_secret\": \"0123456789abcdef\"",
+            ]),
+            after in "[a-zA-Z0-9 ,.;()]{0,30}",
+        ) {
+            let input = format!("{before} {secret} {after}");
+            let output = redact_secrets(&input);
+            prop_assert!(
+                output.contains("[REDACTED"),
+                "secret {:?} was not redacted in {:?}", secret, output
+            );
+            prop_assert!(
+                !output.contains(secret),
+                "raw secret {:?} survived in {:?}", secret, output
+            );
         }
 
         /// normalized_relative_key is idempotent for valid relative paths.

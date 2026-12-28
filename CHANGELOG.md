@@ -8,7 +8,17 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [0.2.0] — unreleased
 
-First release candidate. No earlier version was published.
+First cross-platform release candidate (Windows, macOS, Linux). No earlier version was published.
+
+### Cross-platform support, architecture hardening & release packaging (2026-12-28)
+- Full **macOS (arm64 & x64)** and **Linux (x64 & arm64)** compatibility alongside **Windows (x64)**:
+  - New `findex-core::platform` module for OS-native state directories (`%LOCALAPPDATA%\Findex`, `~/Library/Application Support/Findex`, `~/.local/share/Findex`, `FINDEX_STATE_DIR`), Unix `0700`/`0600` index storage permissions, macOS APFS `SF_DATALESS`/`.icloud` placeholder exclusion, and cross-platform executable discovery.
+  - Linux `findex-watch` uses non-recursive directory watches skipping excluded trees (`target`, `node_modules`, `.venv`, etc.) to prevent exhausting `inotify` limits.
+  - Safe bounded worker stack cascade in `findex-index::semantic` for constrained Linux/macOS environments; cross-platform asset/model/plugin lookup (`../share/findex/`).
+  - Cross-platform plugins (`plugin/scripts/start-mcp.sh`, `plugin/scripts/install-codex.sh`), one-line installers (`scripts/install.sh`, `scripts/install.ps1`), deterministic packager (`scripts/package-release.py`), multi-target `deny.toml`, and 3-OS GitHub Actions CI & Release pipeline.
+- Modularized `findex-mcp` (`transport`, `schema`, `tools`, `lib`), unified protocol-version enforcement across all 15 tools, bounded watched session pool, and fixed `saved_repository` notification/canonicalize edge cases and argument validation consistency.
+- Fixed bounded + inode-validated SQLite connection pooling in `findex-index`, canonicalized `storage_dir()` keys to prevent macOS `/var` vs `/private/var` split-brain databases, fixed duplicate path normalization in SCIP/LSP importers, added missing `is_disallowed_project_path`/`is_cloud_only` checks to `findex-syntax::inspect_file`, and verified all hop endpoint paths in `findex-relations::investigate`.
+- Centralized `[workspace.dependencies]` in root `Cargo.toml`, removed unused crate dependencies, moved router testdata out of `src/`, and removed leftover scratch files and personal machine paths.
 
 ### Robustness (2026-12-28)
 - Fixed: a C or C++ file with thousands of nested declarators (`((((f))))`, `****f`) ended the process with a stack overflow, so the project could not be indexed at all.

@@ -69,9 +69,7 @@ fn answer(event: &str) -> Result<Option<String>> {
 /// index files nobody asked about.
 fn repository(cwd: &Path) -> Result<Option<PathBuf>> {
     let root = findex_core::project_root(cwd)?;
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .and_then(|home| Path::new(&home).canonicalize().ok());
+    let home = findex_core::user_home_dir().and_then(|home| home.canonicalize().ok());
     let allowed = root.join(".git").exists() && home.as_ref() != Some(&root);
     Ok(allowed.then_some(root))
 }

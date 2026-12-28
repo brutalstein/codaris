@@ -47,8 +47,9 @@ def main() -> None:
             target.write_text(body, encoding="utf-8")
         (project / ".env").write_text("TOP_SECRET_SHOULD_NOT_INDEX", encoding="utf-8")
         env = os.environ.copy()
-        env["LOCALAPPDATA"] = str(tmp / "local state")
-        Path(env["LOCALAPPDATA"]).mkdir()
+        state_dir = tmp / "local state"
+        state_dir.mkdir()
+        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         report = run(executable, project, env, "overview")
         assert report.returncode == 0, report.stderr
         data = json.loads(report.stdout)

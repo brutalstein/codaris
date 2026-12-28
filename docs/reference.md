@@ -5,25 +5,25 @@ Measured claims and their verdicts: [EVIDENCE.md](EVIDENCE.md).
 
 ## Capabilities
 
-- Native Rust CLI for **Windows 10/11 x64** (`findex.exe`).
-- `findex claude [flags...]` launches the official `claude.exe` in the existing terminal and working directory, forwarding arguments.
-- Claude Code native plugin works with **official `claude` directly** (no `findex claude` required): on-demand navigation/project-map/impact skills and the MCP tools `findex_context` (discoverable upfront), `findex_search`, `findex_find_symbol`, `findex_symbols`, `findex_trace`, `findex_impact`, `findex_graph_symbol`, `findex_capabilities`, `findex_overview`. Self-contained SHA-256-checksummed ZIP artifacts and a source marketplace are available; the native binary is unsigned.
+- Native Rust CLI for **Windows (x64)**, **macOS (arm64 & x64)**, and **Linux (x64 & arm64)** (`findex` / `findex.exe`).
+- `findex claude [flags...]` launches the official native `claude` (`claude.exe` on Windows) in the existing terminal and working directory, forwarding arguments.
+- Claude Code & Codex native plugin works directly with **official `claude` / `codex`** (no `findex claude` required): on-demand navigation/project-map/impact/maintenance skills and **15 MCP tools** (`findex_context` discoverable upfront, `findex_search`, `findex_find_symbol`, `findex_symbols`, `findex_trace`, `findex_investigate`, `findex_architecture`, `findex_impact`, `findex_graph_symbol`, `findex_blast_radius`, `findex_refresh_semantic`, `findex_capabilities`, `findex_overview`, `findex_rank`, `findex_benchmark`). Self-contained SHA-256-checksummed release archives for all three OSes and a cross-platform source marketplace are available.
 - Task-oriented context (`findex context <task>`, MCP `findex_context`): for a named identifier, its definition, every call site with the enclosing function, or its tests; for a named file, its definitions; otherwise a text search over the task words. Intent words are recognised in English and Turkish. A report with a coverage line and no truncation lists every code occurrence of the name; this claim is checked against `git grep` by `validation/harness/coverage_check.py`.
 - Definition-first retrieval: queries matching a defined identifier (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`) return the definition first; other queries use SQLite FTS5 with camelCase-aware terms, ranked by query-term coverage, same-line co-occurrence and BM25. Every returned hit is source-hash verified; excerpts mask common credential shapes.
-- Persisted Tree-sitter definitions with language-aware extraction for Rust, Python, TypeScript/JavaScript and C++.
-- Native Windows file watcher and incremental refresh of indexed files, with conservative full-scan fallbacks.
+- Persisted Tree-sitter definitions with language-aware extraction for **9 languages**: Rust, Python, TypeScript/TSX, JavaScript/JSX, C, C++, Go, Java, and C#.
+- Native cross-platform filesystem watcher (`ReadDirectoryChangesW` on Windows, `FSEvents` on macOS, excluded-dir-aware `inotify` on Linux) and incremental refresh of indexed files, with conservative full-scan fallbacks.
 - Explicit SCIP protobuf imports and mergeable, captured LSP symbol-reference evidence. Neither launches an LSP server.
 - Reverse file-impact lookup using source-backed semantic references; indirect impacts are only *potential*.
 - Indexing does not upload source; excludes common secret filenames but is **not a secret scanner**. Text of removed or excluded files is zeroed from the index database (SQLite `secure_delete`, FTS5 `secure-delete`).
-- Native Windows CI: stable/MSRV Rust, format, lint, tests, build, MCP smoke and unsigned ZIP packaging.
+- Cross-platform CI: Windows (x64 + Server 2022), macOS (arm64 + x64), Linux (x64 + arm64), MSRV 1.89, format, lint, tests, offline harnesses, RustSec/cargo-deny supply-chain audit, CycloneDX SBOMs, and GitHub build-provenance attestations.
 
 ### What is **not** implemented
 
 Live LSP orchestration, complete cross-language/type/call graph, a general adaptive search planner, verified project memory, full source-code secret scanning (only excerpt redaction of common credential shapes exists) and token telemetry inside the CLI. Retrieval, performance, security, real Claude Code integration and a small matched Claude Code A/B study are measured by the [validation suite](../validation/README.md); see its report for what was and was not shown. Findex is still experimental. CLI searches reconcile before each query; warm MCP lexical and symbol lookups use a native watcher with safe fallbacks.
 
-## Claude Code native plugin (no `findex claude` required)
+## Claude Code & Codex native plugin (no `findex claude` required)
 
-Findex can run as a **normal Claude Code plugin**, without opening a Findex launcher. It adds eight local MCP tools for context, lexical search, exact symbol lookup, per-file syntax, optional reference impact and typed symbol evidence, plus on-demand skills for code navigation, mapping an unfamiliar project and tracing change impact. Claude's built-in Read/Grep/Glob remain available and should be used whenever Findex evidence is missing, incomplete or not enough to justify editing.
+Findex runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static TS/JS/Python relationships, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Findex evidence is missing or incomplete.
 
 **Recommended evaluation:** obtain the SHA-256-verified `findex-claude-plugin.zip` artifact from a successful Windows CI run, extract its `findex-plugin` directory, then run the official `claude --plugin-dir "C:\\Tools\\findex-plugin"` in any repository. This artifact includes `bin/findex.exe`; it does **not** download or install binaries at runtime.
 
@@ -102,15 +102,16 @@ definitions are left out, so a missing link proves nothing.
 
 | Crate | Responsibility |
 | --- | --- |
-| `findex-core` | Canonical project root, local storage identity, scan policies |
-| `findex-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, evidence-backed retrieval and the task context engine |
-| `findex-syntax` | Bounded Tree-sitter definition extraction |
-| `findex-watch` | Native Windows watcher and incremental refresh |
-| `findex-semantics` | What a name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings, light types |
-| `findex-relations` | Callers, callees, references, impact and call paths; SCIP and captured-LSP reference evidence |
-| `findex-mcp` | JSON-RPC over stdio exposing bounded project tools |
-| `findex-cli` | Windows executable, CLI commands, official Claude process launching |
-| `plugin/` | Official Claude Code plugin manifest and MCP registration |
+| `findex-core` | Cross-platform OS abstractions (`platform.rs`), canonical project root, private local storage identity, secret redaction, scan policies |
+| `findex-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, linear ranker, optional local embeddings, architecture recovery, and task context engine |
+| `findex-syntax` | Bounded 9-language Tree-sitter definition extraction and local Rust receiver hints |
+| `findex-watch` | Native cross-platform filesystem watcher (Windows/macOS/Linux) and incremental refresh |
+| `findex-semantics` | Demand-driven static binder for TypeScript, JavaScript and Python: scopes, imports, project settings, light types |
+| `findex-relations` | Static trace/investigate graphs, SCIP protobuf and captured-LSP reference evidence, reverse file impact |
+| `findex-mcp` | Modular JSON-RPC stdio server (`transport`, `schema`, `tools`, `lib`) exposing 15 bounded tools |
+| `findex-cli` | Cross-platform `findex` executable, CLI subcommands, `findex look`, `findex hook`, official Claude launcher |
+| `plugin/` | Cross-platform Claude Code & Codex plugin manifests, skills, and OS-native launchers (`start-mcp.{ps1,sh}`, `install-codex.{ps1,sh}`) |
+| `scripts/` | End-user installers (`install.sh`, `install.ps1`) and deterministic cross-platform release packager (`package-release.py`) |
 
 ## Claude Code hooks (opt-in prototype)
 

@@ -121,10 +121,10 @@ pub fn import_scip_bytes(project: &Path, bytes: &[u8]) -> Result<ImportReport> {
     let mut sites = Vec::<SemanticSite>::with_capacity(total);
     let mut links = Vec::<SemanticLink>::new();
     for doc in &index.documents {
-        if files.contains_key(&doc.relative_path) {
+        let source = admitted(project, &indexed, &doc.relative_path)?;
+        if files.contains_key(&source.path) {
             return Err("duplicate SCIP document path".into());
         }
-        let source = admitted(project, &indexed, &doc.relative_path)?;
         if doc.language.len() > 64 || doc.language.chars().any(char::is_control) {
             return Err("invalid SCIP document language".into());
         }

@@ -171,7 +171,6 @@ dependencies = [
  "findex-index",
  "findex-mcp",
  "findex-relations",
- "findex-syntax",
  "fs4",
  "serde_json",
  "tempfile",
@@ -184,7 +183,6 @@ dependencies = [
  "blake3",
  "proptest",
  "regex",
- "serde",
  "tempfile",
 ]
 

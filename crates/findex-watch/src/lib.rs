@@ -1,4 +1,5 @@
-//! Windows native filesystem-event index, used only by the long-lived MCP process.
+//! Native cross-platform filesystem-event index (Windows ReadDirectoryChangesW,
+//! macOS FSEvents, Linux inotify), used only by the long-lived MCP process.
 //! Events are hints, never a source of truth. Overflow and uncertain events
 //! trigger full reconciliation; retrieved code is still verified by its hash.
 
@@ -163,15 +164,67 @@ impl SearchBackend {
     }
 }
 
-/// Owns a native Windows watcher for exactly one canonical workspace.
+/// Owns a native filesystem watcher for exactly one canonical workspace.
 /// There is no background indexing worker or externally exposed network port.
 pub struct WatchedIndex {
-    _watcher: notify::RecommendedWatcher,
+    watcher: notify::RecommendedWatcher,
     changes: Receiver<notify::Result<Event>>,
     overflow: Arc<AtomicBool>,
     project: PathBuf,
     database: PathBuf,
     last_reconciliation: Instant,
+}
+
+#[cfg(target_os = "linux")]
+const MAX_LINUX_DIR_WATCHES: usize = 4096;
+
+/// Register watches on the workspace.
+/// On Windows (`ReadDirectoryChangesW`) and macOS (`FSEvents`) a single recursive
+/// watch is O(1) in OS handles. On Linux (`inotify`), each subdirectory consumes
+/// an inotify descriptor, so we skip excluded build/dependency trees (`target`,
+/// `node_modules`, `.venv`, etc.) and watch only `.git` top-level to avoid
+/// exhausting `fs.inotify.max_user_watches`.
+fn install_watches(watcher: &mut notify::RecommendedWatcher, project: &Path) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        watcher.watch(project, RecursiveMode::NonRecursive)?;
+        let git_dir = project.join(".git");
+        if git_dir.is_dir() {
+            let _ = watcher.watch(&git_dir, RecursiveMode::NonRecursive);
+        }
+        let mut stack = vec![project.to_path_buf()];
+        let mut count = 1usize;
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(ft) = entry.file_type() else {
+                    continue;
+                };
+                if !ft.is_dir() || ft.is_symlink() {
+                    continue;
+                }
+                let name = entry.file_name();
+                if is_excluded_scan_entry(&name) {
+                    continue;
+                }
+                if count >= MAX_LINUX_DIR_WATCHES {
+                    return Err("linux inotify directory watch budget exceeded".into());
+                }
+                let sub = entry.path();
+                watcher.watch(&sub, RecursiveMode::NonRecursive)?;
+                count += 1;
+                stack.push(sub);
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        watcher.watch(project, RecursiveMode::Recursive)?;
+        Ok(())
+    }
 }
 
 impl WatchedIndex {
@@ -188,10 +241,10 @@ impl WatchedIndex {
         })?;
         // Install the watcher *before* reconciliation so concurrent writes are
         // queued and inspected before the next search.
-        watcher.watch(&project, RecursiveMode::Recursive)?;
+        install_watches(&mut watcher, &project)?;
         findex_index::synchronize(&project)?;
         Ok(Self {
-            _watcher: watcher,
+            watcher,
             changes,
             overflow,
             project,
@@ -255,6 +308,12 @@ impl WatchedIndex {
         }
 
         if full {
+            #[cfg(target_os = "linux")]
+            {
+                // Re-register directory watches so newly created subdirectories are observed.
+                install_watches(&mut self.watcher, &self.project)?;
+            }
+            let _ = &self.watcher;
             let stats = findex_index::synchronize(&self.project)?;
             self.last_reconciliation = Instant::now();
             return Ok(stats);
@@ -338,46 +397,68 @@ mod tests {
     use super::*;
     use notify::event::{AccessKind, CreateKind, DataChange, Flag};
 
+    fn synthetic_root() -> PathBuf {
+        #[cfg(windows)]
+        {
+            PathBuf::from(r"C:\source")
+        }
+        #[cfg(not(windows))]
+        {
+            PathBuf::from("/source")
+        }
+    }
+
+    fn synthetic_outside() -> PathBuf {
+        #[cfg(windows)]
+        {
+            PathBuf::from(r"C:\outside")
+        }
+        #[cfg(not(windows))]
+        {
+            PathBuf::from("/outside")
+        }
+    }
+
     #[test]
     fn changed_file_is_targeted_but_new_file_forces_reconciliation() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         let mut changed = BTreeSet::new();
         let mut full = false;
         let edit = Event::new(EventKind::Modify(ModifyKind::Data(DataChange::Any)))
             .add_path(root.join("src").join("main.rs"));
-        classify_event(root, &edit, &mut changed, &mut full);
+        classify_event(&root, &edit, &mut changed, &mut full);
         assert!(!full);
         assert!(changed.contains(&PathBuf::from("src").join("main.rs")));
 
         let created = Event::new(EventKind::Create(CreateKind::File))
             .add_path(root.join("src").join("second.rs"));
-        classify_event(root, &created, &mut changed, &mut full);
+        classify_event(&root, &created, &mut changed, &mut full);
         assert!(full);
     }
 
     #[test]
     fn event_loss_ignore_rule_and_outside_path_are_conservative() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         for event in [
             Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join(".gitignore")),
             Event::new(EventKind::Modify(ModifyKind::Any))
-                .add_path(PathBuf::from(r"C:\outside\secret.rs")),
+                .add_path(synthetic_outside().join("secret.rs")),
             Event::new(EventKind::Modify(ModifyKind::Any)).set_flag(Flag::Rescan),
         ] {
             let mut changed = BTreeSet::new();
             let mut full = false;
-            classify_event(root, &event, &mut changed, &mut full);
+            classify_event(&root, &event, &mut changed, &mut full);
             assert!(full);
         }
     }
 
     #[test]
     fn read_access_does_not_trigger_index_writes() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         let event = Event::new(EventKind::Access(AccessKind::Any)).add_path(root.join("readme.rs"));
         let mut changed = BTreeSet::new();
         let mut full = false;
-        classify_event(root, &event, &mut changed, &mut full);
+        classify_event(&root, &event, &mut changed, &mut full);
         assert!(changed.is_empty());
         assert!(!full);
     }
@@ -479,13 +560,13 @@ mod tests {
 
     #[test]
     fn ignored_build_churn_does_not_force_full_scan() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         for folder in ["target", "node_modules", ".venv", "dist"] {
             let event = Event::new(EventKind::Create(CreateKind::File))
                 .add_path(root.join(folder).join("generated.bin"));
             let mut changed = BTreeSet::new();
             let mut full = false;
-            classify_event(root, &event, &mut changed, &mut full);
+            classify_event(&root, &event, &mut changed, &mut full);
             assert!(!full, "{folder}");
             assert!(changed.is_empty());
         }
@@ -493,29 +574,29 @@ mod tests {
             .add_path(root.join(".git").join("index"));
         let mut changed = BTreeSet::new();
         let mut full = false;
-        classify_event(root, &git_event, &mut changed, &mut full);
+        classify_event(&root, &git_event, &mut changed, &mut full);
         assert!(full);
     }
 
     #[test]
     fn build_event_storm_preserves_queue_space_for_a_source_edit() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         let (sender, receiver) = mpsc::sync_channel(2);
         let overflow = AtomicBool::new(false);
         for folder in ["target", "node_modules", ".venv", "dist"] {
             for number in 0..4096 {
                 let event = Event::new(EventKind::Create(CreateKind::File))
                     .add_path(root.join(folder).join(format!("{number}.bin")));
-                enqueue_event(root, &sender, &overflow, Ok(event));
+                enqueue_event(&root, &sender, &overflow, Ok(event));
             }
         }
         enqueue_event(
-            root,
+            &root,
             &sender,
             &overflow,
             Ok(
                 Event::new(EventKind::Modify(ModifyKind::Data(DataChange::Any)))
-                    .add_path(root.join("src/app.rs")),
+                    .add_path(root.join("src").join("app.rs")),
             ),
         );
         assert!(
@@ -526,31 +607,31 @@ mod tests {
             .try_recv()
             .expect("source event")
             .expect("valid event");
-        assert_eq!(event.paths, vec![root.join("src/app.rs")]);
+        assert_eq!(event.paths, vec![root.join("src").join("app.rs")]);
         assert!(receiver.try_recv().is_err());
     }
 
     #[test]
     fn queue_keeps_uncertain_events_and_signals_real_overflow() {
-        let root = Path::new(r"C:\source");
+        let root = synthetic_root();
         let (sender, receiver) = mpsc::sync_channel(8);
         let overflow = AtomicBool::new(false);
         let events = [
             Event::new(EventKind::Any)
-                .add_path(root.join("target/generated.rs"))
+                .add_path(root.join("target").join("generated.rs"))
                 .set_flag(Flag::Rescan),
-            Event::new(EventKind::Any).add_path(root.join(".git/HEAD")),
+            Event::new(EventKind::Any).add_path(root.join(".git").join("HEAD")),
             Event::new(EventKind::Any)
-                .add_path(root.join("target/a.rs"))
-                .add_path(root.join("src/a.rs")),
-            Event::new(EventKind::Any).add_path(PathBuf::from(r"C:\outside\target\a.rs")),
+                .add_path(root.join("target").join("a.rs"))
+                .add_path(root.join("src").join("a.rs")),
+            Event::new(EventKind::Any).add_path(synthetic_outside().join("target").join("a.rs")),
             Event::new(EventKind::Any),
         ];
         for event in events {
-            enqueue_event(root, &sender, &overflow, Ok(event));
+            enqueue_event(&root, &sender, &overflow, Ok(event));
         }
         enqueue_event(
-            root,
+            &root,
             &sender,
             &overflow,
             Err(notify::Error::generic("watch failed")),
@@ -558,7 +639,7 @@ mod tests {
         assert_eq!(receiver.try_iter().count(), 6);
         assert!(!overflow.load(Ordering::Acquire));
         for _ in 0..9 {
-            enqueue_event(root, &sender, &overflow, Ok(Event::new(EventKind::Any)));
+            enqueue_event(&root, &sender, &overflow, Ok(Event::new(EventKind::Any)));
         }
         assert!(overflow.load(Ordering::Acquire));
     }

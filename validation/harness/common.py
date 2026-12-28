@@ -18,7 +18,16 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 VALIDATION = REPO / "validation"
-WORK = Path(os.environ.get("FINDEX_VALIDATION_HOME") or Path(os.environ["LOCALAPPDATA"]) / "findex-validation")
+def _default_work_dir() -> Path:
+    if os.environ.get("FINDEX_VALIDATION_HOME"):
+        return Path(os.environ["FINDEX_VALIDATION_HOME"])
+    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ["LOCALAPPDATA"]) / "findex-validation"
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "findex-validation"
+
+
+WORK = _default_work_dir()
 CORPORA = WORK / "corpora"
 
 # Pinned, legally redistributable benchmark corpora (shallow clones of tags).
@@ -64,8 +73,10 @@ def sanitize(text: str) -> str:
     for marker, label in (
         (str(WORK), "%FINDEX_VALIDATION_HOME%"),
         (os.environ.get("LOCALAPPDATA", "\0"), "%LOCALAPPDATA%"),
+        (os.environ.get("XDG_CACHE_HOME", "\0"), "%XDG_CACHE_HOME%"),
         (str(REPO), "%REPO%"),
         (os.environ.get("USERPROFILE", "\0"), "%USERPROFILE%"),
+        (os.environ.get("HOME", "\0"), "%HOME%"),
     ):
         if marker and marker != "\0":
             text = text.replace(marker, label).replace(marker.replace("\\", "/"), label)
@@ -180,18 +191,21 @@ def write_checksums(out: Path) -> None:
 def findex_binary(label: str) -> Path:
     """`current` = this checkout's release build; `baseline` = frozen 44f1a38
     build; `main` = frozen release build of main at caf33fa (vNext baseline)."""
+    exe = "findex.exe" if os.name == "nt" else "findex"
     if label == "baseline":
-        return WORK / "bin" / "baseline-44f1a38" / "findex.exe"
+        return WORK / "bin" / "baseline-44f1a38" / exe
     if label == "main":
-        return WORK / "bin" / "main-caf33fa" / "findex.exe"
+        return WORK / "bin" / "main-caf33fa" / exe
+    if os.environ.get("FINDEX_BINARY"):
+        return Path(os.environ["FINDEX_BINARY"])
     target = Path(os.environ.get("CARGO_TARGET_DIR") or REPO / "target")
-    return target / "release" / "findex.exe"
+    return target / "release" / exe
 
 
 def isolated_env(state_dir: Path) -> dict:
-    """Findex stores its index under %LOCALAPPDATA% ($XDG_CACHE_HOME elsewhere); isolate each system/run."""
+    """Findex stores its index under FINDEX_STATE_DIR (or OS default); isolate each system/run."""
     env = dict(os.environ)
     state_dir.mkdir(parents=True, exist_ok=True)
-    env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+    env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
     env.pop("FINDEX_CLAUDE_CHILD", None)
     return env

@@ -1,4 +1,5 @@
 /target/
+/dist/
 **/*.db
 **/*.db-shm
 **/*.db-wal
@@ -11,16 +12,19 @@
 .idea/
 .vscode/
 .DS_Store
+.ruff_cache/
+.claude/worktrees/
+__pycache__/
+*.py[cod]
 
-# Validation: per-query dumps and Claude transcripts stay local
-validation/results/*/raw/
+# Validation: per-query dumps and Claude/Codex transcripts stay local
+validation/results/**/raw/
 validation/results/**/*.stream.jsonl
 validation/results/**/transcripts/
-__pycache__/
 
-# Local Graphify graph of this repository (derived, regenerated on demand)
+# Local derived graphs (regenerated on demand)
 graphify-out/
 
-# Tool directories (DSH / Serena) - not part of the project
+# Local third-party tool state directories
 .dsh/
 .serena/

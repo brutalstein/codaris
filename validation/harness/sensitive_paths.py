@@ -42,8 +42,9 @@ def main() -> None:
         project = root / "workspace"
         project.mkdir()
         env = os.environ.copy()
-        env["LOCALAPPDATA"] = str(root / "state")
-        Path(env["LOCALAPPDATA"]).mkdir()
+        state_dir = root / "state"
+        state_dir.mkdir()
+        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         (project / "src").mkdir()
         (project / "src" / "legitimate.rs").write_text(
             "pub fn ordinary_navigation_marker() {}\n", encoding="utf-8"
