@@ -1,0 +1,35 @@
+{
+  "repos": {
+    "requests": {"url": "https://github.com/psf/requests", "commit": "411597a"},
+    "ripgrep": {"url": "https://github.com/BurntSushi/ripgrep", "commit": "496a9db"},
+    "hono": {"url": "https://github.com/honojs/hono", "commit": "e5918fd"}
+  },
+  "tasks": [
+    {"id": "rq-strip", "repo": "requests", "kind": "find", "prompt": "When a redirect goes to a different host, where is it decided that the Authorization header gets dropped? Name the file and the function.", "expect": ["sessions.py", "should_strip_auth"]},
+    {"id": "rq-proxy-callers", "repo": "requests", "kind": "relation", "prompt": "Which functions call `select_proxy`? List the file and every calling function.", "expect": ["adapters.py", "get_connection_with_tls_context", "get_connection", "request_url"]},
+    {"id": "rq-length-tr", "repo": "requests", "kind": "find", "prompt": "Gönderilecek gövdenin boyutu hangi fonksiyonda hesaplanıyor? Dosya ve fonksiyon adını ver.", "expect": ["utils.py", "super_len"]},
+    {"id": "rq-digest", "repo": "requests", "kind": "find", "prompt": "Where is the 401 response of digest authentication handled? Name the file and the function.", "expect": ["auth.py", "handle_401"]},
+    {"id": "rq-len-callers", "repo": "requests", "kind": "relation", "prompt": "who calls super_len? give file and function names", "expect": ["models.py", "prepare_body", "prepare_content_length"]},
+    {"id": "rg-parallel", "repo": "ripgrep", "kind": "find", "prompt": "Where does the command line tool run a search over files in parallel? Name the file and the function.", "expect": ["main.rs", "search_parallel"]},
+    {"id": "rg-ignore", "repo": "ripgrep", "kind": "find", "prompt": "Which type builds the matcher that applies ignore rules during directory traversal? Name the file and the type.", "expect": ["dir.rs", "IgnoreBuilder"]},
+    {"id": "rg-size", "repo": "ripgrep", "kind": "find", "prompt": "Where is a size like 10K or 2M turned into a number of bytes? Name the file and the function.", "expect": ["human.rs", "parse_human_readable_size"]},
+    {"id": "rg-stats-tr", "repo": "ripgrep", "kind": "find", "prompt": "Arama istatistikleri (eşleşme sayısı, taranan bayt) hangi fonksiyonda ekrana yazdırılıyor? Dosya ve fonksiyon adını ver.", "expect": ["main.rs", "print_stats"]},
+    {"id": "hn-compose", "repo": "hono", "kind": "find", "prompt": "Where are middleware handlers chained together into one call? Name the file and the function.", "expect": ["compose.ts", "compose"]},
+    {"id": "hn-safe-users", "repo": "hono", "kind": "relation", "prompt": "Which middlewares under src/middleware use `timingSafeEqual`?", "expect": ["basic-auth", "bearer-auth"]},
+    {"id": "hn-cookie", "repo": "hono", "kind": "find", "prompt": "Where is the value of a signed cookie created from the secret? Name the file and the function.", "expect": ["utils/cookie.ts", "serializeSigned"]},
+    {"id": "hn-router", "repo": "hono", "kind": "find", "prompt": "Which router tries several routers at runtime and keeps the one that works? Name the file and the class.", "expect": ["smart-router/router.ts", "SmartRouter"]},
+    {"id": "hn-limit-tr", "repo": "hono", "kind": "find", "prompt": "İstek gövdesine boyut sınırı hangi dosyada uygulanıyor? Dosya ve fonksiyon adını ver.", "expect": ["body-limit/index.ts", "bodyLimit"]},
+    {"id": "fix-redirect-auth", "repo": "requests", "kind": "fix", "prompt": "Security report: when a redirect sends us to another host, our Authorization header is still sent along. Find the bug and fix it.",
+     "break": {"file": "src/requests/sessions.py", "from": "if old_parsed.hostname != new_parsed.hostname:\n            return True", "to": "if old_parsed.hostname != new_parsed.hostname:\n            return False"},
+     "test": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_requests.py", "-k", "should_strip_auth"]},
+    {"id": "fix-proxy-order", "repo": "requests", "kind": "fix", "prompt": "A proxy configured for one scheme and host is ignored whenever an 'all' proxy is configured too. Fix it.",
+     "break": {"file": "src/requests/utils.py", "from": "proxy_keys = [\n        urlparts.scheme + \"://\" + urlparts.hostname,", "to": "proxy_keys = [\n        \"all\",\n        urlparts.scheme + \"://\" + urlparts.hostname,"},
+     "test": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_utils.py", "-k", "select_proxies"]},
+    {"id": "fix-partial-file", "repo": "requests", "kind": "fix", "prompt": "Uploading a file object that was already partly read sends a Content-Length that is too large. Fix it.",
+     "break": {"file": "src/requests/utils.py", "from": "return max(0, total_length - current_position)", "to": "return total_length"},
+     "test": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_utils.py", "-k", "super_len"]},
+    {"id": "fix-size-suffix", "repo": "ripgrep", "kind": "fix", "prompt": "With --max-filesize=1M, files of only a few kilobytes are already skipped. Fix it.",
+     "break": {"file": "crates/cli/src/human.rs", "from": "\"M\" => value.checked_mul(1 << 20),", "to": "\"M\" => value.checked_mul(1 << 10),"},
+     "test": ["cargo", "test", "-q", "-p", "grep-cli", "human"]}
+  ]
+}

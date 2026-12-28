@@ -1,5 +1,5 @@
 //! Opt-in Claude Code hooks: a project map when a session starts and the code a prompt names
-//! before the model looks for it, and who imports a file it has read. The user registers them; Findex never edits settings.
+//! before the model looks for it. The user registers them; Findex never edits settings.
 //!
 //! A hook must never get in the way, so every failure ends with no output and exit code 0.
 
@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: findex hook <session-start|prompt|read|settings>";
+const USAGE: &str = "usage: findex hook <session-start|prompt|settings>";
 /// Claude Code replaces hook context above 10,000 characters with a preview.
 const MAX_CONTEXT: usize = 8_000;
 const MAX_INPUT: u64 = 1 << 20;
@@ -23,7 +23,6 @@ pub fn run(args: &[String]) -> Result<()> {
     let event = match args {
         [name] if name == "session-start" => "SessionStart",
         [name] if name == "prompt" => "UserPromptSubmit",
-        [name] if name == "read" => "PostToolUse",
         [name] if name == "settings" => return print_settings(),
         _ => return Err(USAGE.into()),
     };
@@ -52,24 +51,8 @@ fn answer(event: &str) -> Result<Option<String>> {
     };
     match event {
         "SessionStart" => session_start(&project),
-        "PostToolUse" => read(&project, input["tool_input"]["file_path"].as_str()),
         _ => prompt(&project, input["prompt"].as_str().unwrap_or_default()),
     }
-}
-
-/// Who imports the file that was just read, from the index as the last prompt left it.
-fn read(project: &Path, file: Option<&str>) -> Result<Option<String>> {
-    let Some(file) = file else {
-        return Ok(None);
-    };
-    let Ok(file) = Path::new(file).canonicalize() else {
-        return Ok(None);
-    };
-    let Ok(relative) = file.strip_prefix(project) else {
-        return Ok(None);
-    };
-    let key = findex_core::normalized_relative_key(relative)?;
-    findex_index::importers(project, &key)
 }
 
 /// The Git repository around `cwd`. Anywhere else, the home directory included, a hook would
@@ -207,7 +190,6 @@ fn print_settings() -> Result<()> {
         "SessionStart": [{"matcher": "startup|clear|compact",
                           "hooks": [handler("session-start", 60)]}],
         "UserPromptSubmit": [{"hooks": [handler("prompt", 10)]}],
-        "PostToolUse": [{"matcher": "Read", "hooks": [handler("read", 10)]}],
     }});
     println!("{}", serde_json::to_string_pretty(&settings)?);
     Ok(())

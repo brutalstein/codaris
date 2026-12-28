@@ -11,8 +11,7 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 First release candidate. No earlier version was published.
 
 ### Claude Code hooks, prototype (2026-12-28)
-- New, off unless you register it: `findex hook session-start` adds a project map to a session, `findex hook prompt` the code a prompt names. `findex hook settings` prints the block to add.
-  The plugin itself registers no hooks. Effect on tool calls and tokens not measured; not yet tried on Windows.
+- New, off unless you register it: `findex hook session-start` adds a code map built from import statements, `findex hook prompt` the code a prompt names. `findex hook settings` prints the block to add. The plugin itself registers no hooks.
 
 ### What a project is made of (2026-12-26)
 - New: `findex architecture` and the MCP tool `findex_architecture` show a project's parts, their packages, purposes, interfaces and entry points, which part imports which with the line, and

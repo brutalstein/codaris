@@ -15,7 +15,6 @@ use std::path::Path;
 
 const MAX_SYMBOLS: usize = 6;
 const MAX_PURPOSE: usize = 90;
-const MAX_IMPORTERS: usize = 8;
 /// Room kept for the counts of what is not listed.
 const TAIL: usize = 500;
 const HEAD: &str = "# Code map (from Findex, current files)\n\
@@ -167,54 +166,6 @@ fn folder(path: &str) -> &str {
 pub fn outline(project: &Path, max: usize) -> Result<Option<String>> {
     let database = storage_dir(&project.canonicalize()?)?.join("index.sqlite3");
     outline_in_db(&database, max)
-}
-
-/// Who imports `path`, with the line, tests apart. Nothing for a file no other file imports.
-/// The index is read as it is.
-pub fn importers(project: &Path, path: &str) -> Result<Option<String>> {
-    let database = storage_dir(&project.canonicalize()?)?.join("index.sqlite3");
-    if !database.is_file() {
-        return Ok(None);
-    }
-    importers_in_db(&database, path)
-}
-
-fn importers_in_db(database: &Path, path: &str) -> Result<Option<String>> {
-    let graph = graph_in_db(database)?;
-    let Some(target) = graph.files.iter().position(|file| file == path) else {
-        return Ok(None);
-    };
-    let (mut code, mut tests) = (BTreeMap::new(), BTreeMap::new());
-    for edge in &graph.edges {
-        if edge.to == target && edge.from != target {
-            let side = if graph.tests[edge.from] {
-                &mut tests
-            } else {
-                &mut code
-            };
-            side.entry(&graph.files[edge.from]).or_insert(edge.line);
-        }
-    }
-    if code.is_empty() && tests.is_empty() {
-        return Ok(None);
-    }
-    let mut out = format!("Findex: who imports `{path}`.");
-    for (title, side) in [("Code", code), ("Tests", tests)] {
-        if side.is_empty() {
-            continue;
-        }
-        let shown: Vec<String> = side
-            .iter()
-            .take(MAX_IMPORTERS)
-            .map(|(file, line)| format!("{file}:{line}"))
-            .collect();
-        let _ = write!(out, " {title}: {}", shown.join(", "));
-        if side.len() > MAX_IMPORTERS {
-            let _ = write!(out, " and {} more", side.len() - MAX_IMPORTERS);
-        }
-        out.push('.');
-    }
-    Ok(Some(out))
 }
 
 fn outline_in_db(database: &Path, max: usize) -> Result<Option<String>> {
@@ -379,25 +330,6 @@ mod tests {
         );
         assert!(!map.contains("test_save"));
         assert!(map.contains("- lib.rs: real:1\n"), "{map}");
-    }
-
-    #[test]
-    fn importers_are_listed_with_the_line_and_tests_apart() {
-        let dir = tempfile::tempdir().expect("dir");
-        let root = dir.path().join("project");
-        for (path, text) in FILES {
-            let path = root.join(path);
-            std::fs::create_dir_all(path.parent().expect("parent")).expect("directory");
-            std::fs::write(path, text).expect("write");
-        }
-        let db = dir.path().join("index.sqlite3");
-        crate::synchronize_into(&root, &db).expect("sync");
-        let found = importers_in_db(&db, "app/store.py").expect("importers");
-        assert_eq!(
-            found.as_deref(),
-            Some("Findex: who imports `app/store.py`. Code: app/view.py:1. Tests: tests/test_store.py:1.")
-        );
-        assert_eq!(importers_in_db(&db, "app/other.py").expect("none"), None);
     }
 
     #[test]
