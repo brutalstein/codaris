@@ -9,8 +9,8 @@ Toolchain: rustc 1.96.1, cargo 1.96.1, Windows MSVC.
 | `cargo fmt --all -- --check` | PASS |
 | `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
 | `cargo test --workspace --all-targets` | PASS: 145 tests, zero failures or ignored tests |
-| `cargo build --release -p findex` | PASS |
-| `hardening_offline.py target/release/findex.exe` | PASS: 8 checks; see `hardening-offline.json` |
+| `cargo build --release -p codaris` | PASS |
+| `hardening_offline.py target/release/codaris.exe` | PASS: 8 checks; see `hardening-offline.json` |
 | `plugin_check.py` against the release binary and repository plugin | PASS; see `plugin-check.json` |
 | `cargo metadata --no-deps --locked` and plugin manifest | All seven workspace packages and the plugin report 0.2.0 |
 | Release `--version` and `--help` | 0.2.0; recovery and existing context/graph commands listed |

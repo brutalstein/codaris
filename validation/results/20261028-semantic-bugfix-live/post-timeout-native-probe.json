@@ -2,25 +2,25 @@
   "model_calls": 0,
   "checks": [
     {
-      "tool": "findex_context",
+      "tool": "codaris_context",
       "seconds": 0.0884,
       "is_error": false,
       "bytes": 4642
     },
     {
-      "tool": "findex_context",
+      "tool": "codaris_context",
       "seconds": 0.004,
       "is_error": false,
       "bytes": 727
     },
     {
-      "tool": "findex_symbols",
+      "tool": "codaris_symbols",
       "seconds": 0.0048,
       "is_error": false,
       "bytes": 323
     },
     {
-      "tool": "findex_graph_symbol",
+      "tool": "codaris_graph_symbol",
       "seconds": 0.0384,
       "is_error": false,
       "bytes": 1314

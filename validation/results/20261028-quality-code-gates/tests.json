@@ -3,7 +3,7 @@
     "fmt": {
       "status": "FAIL",
       "exit_code": 1,
-      "tail": "Diff in \\\\?\\%REPO%\\crates\\findex-index\\src\\context.rs:2236:\n         ]);\n         let report = ask(&root, &db, \"callers of `Disk::flush`\", 8000);\n         for line in [3, 4] {\n-            assert!(report.evidence.iter().any(|e| e.path == \"src/run.rs\" && e.line == line && e.kind == \"possible call\"), \"{report:?}\");\n+            assert!(\n+                report\n+                    .evidence\n+                    .iter()\n+                    .any(|e| e.path == \"src/run.rs\" && e.line == line && e.kind == \"possible call\"),\n+                \"{report:?}\"\n+            );\n         }\n     }\n \n"
+      "tail": "Diff in \\\\?\\%REPO%\\crates\\codaris-index\\src\\context.rs:2236:\n         ]);\n         let report = ask(&root, &db, \"callers of `Disk::flush`\", 8000);\n         for line in [3, 4] {\n-            assert!(report.evidence.iter().any(|e| e.path == \"src/run.rs\" && e.line == line && e.kind == \"possible call\"), \"{report:?}\");\n+            assert!(\n+                report\n+                    .evidence\n+                    .iter()\n+                    .any(|e| e.path == \"src/run.rs\" && e.line == line && e.kind == \"possible call\"),\n+                \"{report:?}\"\n+            );\n         }\n     }\n \n"
     },
     "clippy": {
       "status": "PASS",

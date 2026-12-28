@@ -16,23 +16,23 @@ function Get-RuntimeDigest([string]$Path) {
 }
 if (-not [IO.Path]::IsPathRooted($Binary) -or
     -not (Test-Path -LiteralPath $Binary -PathType Leaf) -or
-    [IO.Path]::GetFileName($Binary) -ine 'findex.exe') {
-    throw 'Binary must be an existing absolute findex.exe path.'
+    [IO.Path]::GetFileName($Binary) -ine 'codaris.exe') {
+    throw 'Binary must be an existing absolute codaris.exe path.'
 }
 if (-not [IO.Path]::IsPathRooted($env:LOCALAPPDATA)) {
     throw 'LOCALAPPDATA must be an absolute directory.'
 }
 $runtime = (Resolve-Path -LiteralPath $Binary).ProviderPath
 $source = Split-Path -Parent $PSScriptRoot
-$marketplace = Join-Path $env:LOCALAPPDATA 'Findex\codex-plugin-marketplace'
+$marketplace = Join-Path $env:LOCALAPPDATA 'Codaris\codex-plugin-marketplace'
 $installed = Join-Path $marketplace 'plugin'
 New-Item -ItemType Directory -Force -Path $installed | Out-Null
 $digest = Get-RuntimeDigest $runtime
 # Windows locks running executables. Keep each verified runtime immutable so an
 # update never overwrites the binary used by an existing MCP session.
-$runtimeDir = Join-Path $env:LOCALAPPDATA "Findex\codex-runtimes\$digest"
+$runtimeDir = Join-Path $env:LOCALAPPDATA "Codaris\codex-runtimes\$digest"
 New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
-$boundRuntime = Join-Path $runtimeDir 'findex.exe'
+$boundRuntime = Join-Path $runtimeDir 'codaris.exe'
 if (-not (Test-Path -LiteralPath $boundRuntime)) {
     Copy-Item -LiteralPath $runtime -Destination $boundRuntime
 }
@@ -44,20 +44,20 @@ Get-ChildItem -LiteralPath $source -Force |
     Copy-Item -Destination $installed -Recurse -Force
 # Bind the trusted executable explicitly: Codex 0.164 alpha on Windows did not
 # expand plugin-root placeholders in bundled MCP commands in the native test.
-$config = @{mcpServers = @{findex = @{
+$config = @{mcpServers = @{codaris = @{
     type = 'stdio'; command = $boundRuntime; args = @('mcp')
 }}}
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $installed '.mcp.codex.json'), ($config | ConvertTo-Json -Depth 6), $utf8)
 $catalogDir = Join-Path $marketplace '.agents\plugins'
 New-Item -ItemType Directory -Force -Path $catalogDir | Out-Null
-$catalog = @{name = 'findex-local'; plugins = @(@{
-    name = 'findex'; source = @{source = 'local'; path = './plugin'}
+$catalog = @{name = 'codaris-local'; plugins = @(@{
+    name = 'codaris'; source = @{source = 'local'; path = './plugin'}
     policy = @{installation = 'AVAILABLE'; authentication = 'ON_INSTALL'}
     category = 'Developer Tools'
 })}
 [IO.File]::WriteAllText((Join-Path $catalogDir 'marketplace.json'), ($catalog | ConvertTo-Json -Depth 6), $utf8)
 & $Codex plugin marketplace add $marketplace --json
 if ($LASTEXITCODE -ne 0) { throw 'Codex marketplace registration failed.' }
-& $Codex plugin add 'findex@findex-local' --json
+& $Codex plugin add 'codaris@codaris-local' --json
 if ($LASTEXITCODE -ne 0) { throw 'Codex plugin installation failed.' }

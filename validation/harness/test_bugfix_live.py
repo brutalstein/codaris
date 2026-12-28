@@ -22,24 +22,24 @@ class BugfixLiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             (root/'events.jsonl').write_text('{"type":"thread.started"}\n'+
-                '{"type":"item.started","item":{"type":"mcp_tool_call","server":"findex","tool":"findex_context","arguments":{"task":"private-source"}}}\n'+
+                '{"type":"item.started","item":{"type":"mcp_tool_call","server":"codaris","tool":"codaris_context","arguments":{"task":"private-source"}}}\n'+
                 '{"incomplete":',encoding='utf-8')
             report=bugfix_live.capture_diagnostics(root,300.0,True)
             self.assertEqual(report['last_phase'],'mcp_in_progress')
-            self.assertEqual(report['pending_tools'],['findex:findex_context'])
+            self.assertEqual(report['pending_tools'],['codaris:codaris_context'])
             self.assertFalse(report['usage_complete'])
             self.assertEqual(report['malformed_lines'],1)
             self.assertNotIn('private-source',str(report))
 
     def test_capture_diagnostics_accept_native_result_and_track_call_ids(self):
         import json
-        events=[{'type':'item.started','item':{'id':i,'type':'mcp_tool_call','server':'findex','tool':'findex_context'}} for i in ('a','b')]
-        events.append({'type':'item.completed','item':{'id':'a','type':'mcp_tool_call','server':'findex','tool':'findex_context','status':'completed','result':{'content':[]}}})
+        events=[{'type':'item.started','item':{'id':i,'type':'mcp_tool_call','server':'codaris','tool':'codaris_context'}} for i in ('a','b')]
+        events.append({'type':'item.completed','item':{'id':'a','type':'mcp_tool_call','server':'codaris','tool':'codaris_context','status':'completed','result':{'content':[]}}})
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);(root/'events.jsonl').write_text('\n'.join(map(json.dumps,events)),encoding='utf-8')
             report=bugfix_live.capture_diagnostics(root,1.0,False)
             self.assertEqual(report['failed_mcp_calls'],0)
-            self.assertEqual(report['pending_tools'],['findex:findex_context'])
+            self.assertEqual(report['pending_tools'],['codaris:codaris_context'])
 
     def test_timeout_retains_partial_events_without_publishing_command_paths(self):
         def interrupted(argv,**options):
@@ -79,12 +79,12 @@ class BugfixLiveTests(unittest.TestCase):
         self.assertEqual(env,{'CODEX_HOME':'official-home','PATH':'native-path'})
 
     def test_reported_read_only_environment_is_not_a_valid_bugfix_trial(self):
-        events=[{'type':'item.completed','item':{'type':'mcp_tool_call','server':'findex',
+        events=[{'type':'item.completed','item':{'type':'mcp_tool_call','server':'codaris',
                  'status':'completed','result':{'isError':False}}},
                 {'type':'item.completed','item':{'type':'agent_message',
                  'text':'No files changed: this session permits read-only access.'}},
                 {'type':'turn.completed','usage':{'input_tokens':100,'output_tokens':10}}]
-        result=bugfix_live.execution_record(0,events,'findex')
+        result=bugfix_live.execution_record(0,events,'codaris')
         self.assertFalse(result['valid'])
         self.assertEqual(result['infrastructure_failure'],'reported_read_only')
 

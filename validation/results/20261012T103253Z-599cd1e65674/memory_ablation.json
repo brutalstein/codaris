@@ -1,7 +1,7 @@
 {
   "status": "EXECUTED",
   "corpus": "vscode 1.94 (6,877 files)",
-  "metric": "peak working set of `findex index` (cold, fresh state), psutil peak_wset sampled every 20 ms",
+  "metric": "peak working set of `codaris index` (cold, fresh state), psutil peak_wset sampled every 20 ms",
   "variants": {
     "baseline-44f1a38": "start build of the previous campaign",
     "main-caf33fa": "frozen vNext baseline",

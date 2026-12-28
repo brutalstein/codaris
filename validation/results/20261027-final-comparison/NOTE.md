@@ -7,23 +7,23 @@ adapters also agree on every source-hit list. No tool errors were recorded.
 
 | 55 queries new relative to the original study | File hit@1 | Definition span@1 | Mean raw output tokens | Warm median ms |
 |---|---:|---:|---:|---:|
-| Findex JSON | 54/55 | 54/55 | 312.96 | 3.12 |
-| Findex compact | 54/55 | 54/55 | 222.07 | 2.90 |
+| Codaris JSON | 54/55 | 54/55 | 312.96 | 3.12 |
+| Codaris compact | 54/55 | 54/55 | 222.07 | 2.90 |
 | Codebase-memory JSON | 47/55 | 40/55 | 271.89 | 13.66 |
 | Codebase-memory tree | 47/55 | 40/55 | 240.31 | 27.75 |
 | Graphify code-only MCP | 48/55 | 42/55 | 2663.47 | 25.50 |
 
-Compact reduces Findex's own current JSON by **29.0%** on this subset and
+Compact reduces Codaris's own current JSON by **29.0%** on this subset and
 **28.5%** across all 115 (369.01 → 263.83). The primary subset passes the
 strict local aggregate token/file/span gate against both competitors. Across
-all 115, Findex is 112/115 on file and span@1, codebase 85/115 and 72/115,
+all 115, Codaris is 112/115 on file and span@1, codebase 85/115 and 72/115,
 Graphify 87/115 and 76/115. Mean raw tokens are 263.83, 266.37 and 2274.87.
 
 **Losses and limits remain:** the all-115 token advantage over codebase tree
-is only 0.95%; on the historical 60 controls Findex uses **more** tokens
+is only 0.95%; on the historical 60 controls Codaris uses **more** tokens
 (302.12 vs 290.27). Per-corpus mean raw tokens across all queries:
 
-| Corpus | Findex compact | Codebase tree |
+| Corpus | Codaris compact | Codebase tree |
 |---|---:|---:|
 | requests | 230.33 | 207.44 |
 | zod | 287.77 | 278.69 |
@@ -51,7 +51,7 @@ anchored regex; other queries use BM25. Codebase 0.10.8 is measured in both
 tree and JSON. Graphify 0.9.61 uses its code-only graph, depth=2 and
 token_budget=2000. Accuracy uses a 2000-token visible prefix with only complete
 source anchors; the raw column counts all output. 23/55 Graphify responses
-exceed that budget; no Findex/codebase response does. Timings are one Windows
+exceed that budget; no Codaris/codebase response does. Timings are one Windows
 11 workstation and fluctuate; cold build/index speed, idle CPU, peak RAM and
 disk cost are not established by this comparison. The author-created golden
 also limits external validity.
@@ -65,7 +65,7 @@ installation tests and all 115 hit/roundtrip checks bridge compatibility;
 there were no additional model calls after the twelve-start cumulative cap.
 
 Reproduce with a new empty output directory; preserve the saved 88fd423
-baseline as `target/token-baseline/findex.exe` and the pinned corpora/graphs
+baseline as `target/token-baseline/codaris.exe` and the pinned corpora/graphs
 and codebase projects from the original study:
 
 ```powershell

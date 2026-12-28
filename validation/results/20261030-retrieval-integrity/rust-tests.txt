@@ -35,7 +35,7 @@ failures:
 
 ---- tests::index_directory_is_not_readable_by_other_local_accounts stdout ----
 
-thread 'tests::index_directory_is_not_readable_by_other_local_accounts' (8940) panicked at crates\findex-core\src\lib.rs:296:9:
+thread 'tests::index_directory_is_not_readable_by_other_local_accounts' (8940) panicked at crates\codaris-core\src\lib.rs:296:9:
 assertion `left == right` failed
   left: ["S-1-1-0", "S-1-5-32-545"]
  right: ["S-1-1-0"]
@@ -47,13 +47,13 @@ failures:
 
 test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
 
-   Compiling findex-index v0.2.0 (%REPO%\crates\findex-index)
-   Compiling findex-watch v0.2.0 (%REPO%\crates\findex-watch)
-   Compiling findex-relations v0.2.0 (%REPO%\crates\findex-relations)
-   Compiling findex-mcp v0.2.0 (%REPO%\crates\findex-mcp)
-   Compiling findex v0.2.0 (%REPO%\crates\findex-cli)
+   Compiling codaris-index v0.2.0 (%REPO%\crates\codaris-index)
+   Compiling codaris-watch v0.2.0 (%REPO%\crates\codaris-watch)
+   Compiling codaris-relations v0.2.0 (%REPO%\crates\codaris-relations)
+   Compiling codaris-mcp v0.2.0 (%REPO%\crates\codaris-mcp)
+   Compiling codaris v0.2.0 (%REPO%\crates\codaris-cli)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.13s
-     Running unittests src\main.rs (target\debug\deps\findex-ff84b1dc4716283d.exe)
+     Running unittests src\main.rs (target\debug\deps\codaris-ff84b1dc4716283d.exe)
      Running tests\cli_integration.rs (target\debug\deps\cli_integration-82c042faca0a4f60.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_core-c46bb6f594b6614f.exe)
-error: test failed, to rerun pass `-p findex-core --lib`
+     Running unittests src\lib.rs (target\debug\deps\codaris_core-c46bb6f594b6614f.exe)
+error: test failed, to rerun pass `-p codaris-core --lib`

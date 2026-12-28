@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "codex:ripgrep:NoIgnoreFiles:exact:findex",
+      "key": "codex:ripgrep:NoIgnoreFiles:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "ripgrep:NoIgnoreFiles:exact",
       "status": "complete",
       "valid": true,
@@ -61,9 +61,9 @@
       "fatal": false
     },
     {
-      "key": "codex:fmt:utf8_system_category:exact:findex",
+      "key": "codex:fmt:utf8_system_category:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "fmt:utf8_system_category:exact",
       "status": "complete",
       "valid": true,
@@ -121,9 +121,9 @@
       "fatal": false
     },
     {
-      "key": "codex:requests:TLSServer:exact:findex",
+      "key": "codex:requests:TLSServer:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests:TLSServer:exact",
       "status": "complete",
       "valid": true,
@@ -181,9 +181,9 @@
       "fatal": false
     },
     {
-      "key": "codex:ripgrep:NoIgnoreMessages:exact:findex",
+      "key": "codex:ripgrep:NoIgnoreMessages:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "ripgrep:NoIgnoreMessages:exact",
       "status": "complete",
       "valid": true,

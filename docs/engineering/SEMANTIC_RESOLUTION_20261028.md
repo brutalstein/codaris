@@ -6,8 +6,8 @@ language/project size, or superiority over every alternative.
 
 ## Implemented and verified
 
-`findex graph-symbol --at <file> <line> <column>` and the existing
-`findex_graph_symbol` MCP tool accept a source position. Lines are one-based;
+`codaris graph-symbol --at <file> <line> <column>` and the existing
+`codaris_graph_symbol` MCP tool accept a source position. Lines are one-based;
 columns are zero-based UTF-8 byte offsets. Existing exact symbol-ID calls remain
 compatible. Both return the same source-backed evidence.
 
@@ -48,7 +48,7 @@ The renewed campaign is capped at six new official Codex subscription sessions:
 two real historical bugfix tasks × three tools × one repetition. No paid APIs,
 external model providers or subagents are used. Source trees, reproduction
 scripts, tool executables and the current model profile are frozen before starts.
-Findex's Rust arm includes compiler-produced SCIP; its setup cost is recorded.
+Codaris's Rust arm includes compiler-produced SCIP; its setup cost is recorded.
 
 Models edit source in workspace-write native MXC. An independent native Windows
 host grades each patch with the unchanged public issue reproduction. MXC private
@@ -67,14 +67,14 @@ The earlier five blocked starts remain invalid and are not merged into this
 campaign. Current outcomes and usage belong to the
 [separate live journal](../../validation/results/20261028-semantic-bugfix-live/live-results.json).
 
-Primary results are Findex 1/2, Graphify 2/2 and codebase-memory 2/2. Findex's
+Primary results are Codaris 1/2, Graphify 2/2 and codebase-memory 2/2. Codaris's
 Rust arm times out at 300 seconds without a patch; final token usage is missing.
-The first-task Findex total is 191,315 tokens versus Graphify 288,152 and
+The first-task Codaris total is 191,315 tokens versus Graphify 288,152 and
 codebase-memory 340,850 (33.6% / 43.9% fewer), but its 68.85 seconds is slower
 than their 54.05 / 61.68 seconds. Setup totals are 42.09 / 30.23 / 36.01 seconds
-for Findex / Graphify / codebase-memory. Whole-study token ranking is not evaluable.
+for Codaris / Graphify / codebase-memory. Whole-study token ranking is not evaluable.
 
-One explicitly authorized diagnostic retry of Findex/Rust completes in 34.10
+One explicitly authorized diagnostic retry of Codaris/Rust completes in 34.10
 seconds and passes host grading, with 211,575 total tokens. It has warm caches
 after native probes and is not substituted into the primary study. The first
 timeout's cause is unknown because the original subprocess wrapper discarded

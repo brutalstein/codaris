@@ -2,12 +2,12 @@
  "setups": [
   {
    "corpus": "requests",
-   "findex_s": 0.14490089999981137,
+   "codaris_s": 0.14490089999981137,
    "graphify_s": 3.2257531000004747,
    "codebase_memory_s": 3.149659900000188,
-   "codebase_project": "findex-bench-20261030-codex-live-luna-requests",
+   "codebase_project": "codaris-bench-20261030-codex-live-luna-requests",
    "codebase_index": {
-    "project": "findex-bench-20261026-codex-comparison-requests",
+    "project": "codaris-bench-20261026-codex-comparison-requests",
     "excluded": {
      "dirs": [
       ".git"
@@ -44,7 +44,7 @@
      "note": "Excluded by design (gitignore/.cbmignore/skip-lists); examples only \u2014 full list in 'logfile'."
     },
     "skipped_count": 0,
-    "logfile": "%USERPROFILE%/.cbm-cache/logs/findex-bench-20261026-codex-comparison-requests-1793011492.log",
+    "logfile": "%USERPROFILE%/.cbm-cache/logs/codaris-bench-20261026-codex-comparison-requests-1793011492.log",
     "parse_partial_count": 2,
     "parse_partial": {
      "files": [
@@ -70,18 +70,18 @@
     "artifact_present": false,
     "status": "indexed"
    },
-   "findex_disk_bytes": 1323008,
+   "codaris_disk_bytes": 1323008,
    "graphify_disk_bytes": 2369618,
    "codebase_disk_bytes": null
   },
   {
    "corpus": "zod",
-   "findex_s": 0.3079043999996429,
+   "codaris_s": 0.3079043999996429,
    "graphify_s": 6.278981500000555,
    "codebase_memory_s": 3.2225060999999187,
-   "codebase_project": "findex-bench-20261030-codex-live-luna-zod",
+   "codebase_project": "codaris-bench-20261030-codex-live-luna-zod",
    "codebase_index": {
-    "project": "findex-bench-20261026-codex-comparison-zod",
+    "project": "codaris-bench-20261026-codex-comparison-zod",
     "excluded": {
      "dirs": [
       ".git"
@@ -128,18 +128,18 @@
     "artifact_present": false,
     "status": "indexed"
    },
-   "findex_disk_bytes": 3686400,
+   "codaris_disk_bytes": 3686400,
    "graphify_disk_bytes": 2193549,
    "codebase_disk_bytes": null
   },
   {
    "corpus": "fmt",
-   "findex_s": 0.4582981000003201,
+   "codaris_s": 0.4582981000003201,
    "graphify_s": 6.276469299999917,
    "codebase_memory_s": 4.550518199999715,
-   "codebase_project": "findex-bench-20261030-codex-live-luna-fmt",
+   "codebase_project": "codaris-bench-20261030-codex-live-luna-fmt",
    "codebase_index": {
-    "project": "findex-bench-20261026-codex-comparison-fmt",
+    "project": "codaris-bench-20261026-codex-comparison-fmt",
     "excluded": {
      "dirs": [
       ".git"
@@ -160,7 +160,7 @@
      "note": "Excluded by design (gitignore/.cbmignore/skip-lists); examples only \u2014 full list in 'logfile'."
     },
     "skipped_count": 0,
-    "logfile": "%USERPROFILE%/.cbm-cache/logs/findex-bench-20261026-codex-comparison-fmt-1793011550.log",
+    "logfile": "%USERPROFILE%/.cbm-cache/logs/codaris-bench-20261026-codex-comparison-fmt-1793011550.log",
     "parse_partial_count": 34,
     "parse_partial": {
      "files": [
@@ -198,18 +198,18 @@
     "artifact_present": false,
     "status": "indexed"
    },
-   "findex_disk_bytes": 4542464,
+   "codaris_disk_bytes": 4542464,
    "graphify_disk_bytes": 14532870,
    "codebase_disk_bytes": null
   },
   {
    "corpus": "ripgrep",
-   "findex_s": 0.40482539999993605,
+   "codaris_s": 0.40482539999993605,
    "graphify_s": 5.73107439999967,
    "codebase_memory_s": 3.5994457999995575,
-   "codebase_project": "findex-bench-20261030-codex-live-luna-ripgrep",
+   "codebase_project": "codaris-bench-20261030-codex-live-luna-ripgrep",
    "codebase_index": {
-    "project": "findex-bench-20261026-codex-comparison-ripgrep",
+    "project": "codaris-bench-20261026-codex-comparison-ripgrep",
     "excluded": {
      "dirs": [
       ".cargo",
@@ -220,7 +220,7 @@
     },
     "not_indexed_files_count": 0,
     "skipped_count": 0,
-    "logfile": "%USERPROFILE%/.cbm-cache/logs/findex-bench-20261026-codex-comparison-ripgrep-1793011584.log",
+    "logfile": "%USERPROFILE%/.cbm-cache/logs/codaris-bench-20261026-codex-comparison-ripgrep-1793011584.log",
     "parse_partial_count": 3,
     "parse_partial": {
      "files": [
@@ -250,7 +250,7 @@
     "artifact_present": false,
     "status": "indexed"
    },
-   "findex_disk_bytes": 5029888,
+   "codaris_disk_bytes": 5029888,
    "graphify_disk_bytes": 9684158,
    "codebase_disk_bytes": null
   }

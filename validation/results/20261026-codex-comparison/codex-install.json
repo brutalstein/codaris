@@ -4,12 +4,12 @@
       "plugin",
       "marketplace",
       "add",
-      "%LOCALAPPDATA%\\Findex\\codex-plugin-marketplace",
+      "%LOCALAPPDATA%\\Codaris\\codex-plugin-marketplace",
       "--json"
     ],
     "result": {
-      "marketplaceName": "findex-local",
-      "installedRoot": "%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Findex\\codex-plugin-marketplace",
+      "marketplaceName": "codaris-local",
+      "installedRoot": "%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Codaris\\codex-plugin-marketplace",
       "alreadyAdded": false
     }
   },
@@ -17,15 +17,15 @@
     "command": [
       "plugin",
       "add",
-      "findex@findex-local",
+      "codaris@codaris-local",
       "--json"
     ],
     "result": {
-      "pluginId": "findex@findex-local",
-      "name": "findex",
-      "marketplaceName": "findex-local",
+      "pluginId": "codaris@codaris-local",
+      "name": "codaris",
+      "marketplaceName": "codaris-local",
       "version": "0.2.0",
-      "installedPath": "%USERPROFILE%\\.codex\\plugins\\cache\\findex-local\\findex\\0.2.0",
+      "installedPath": "%USERPROFILE%\\.codex\\plugins\\cache\\codaris-local\\codaris\\0.2.0",
       "authPolicy": "ON_INSTALL"
     }
   },
@@ -34,25 +34,25 @@
       "plugin",
       "list",
       "--marketplace",
-      "findex-local",
+      "codaris-local",
       "--json"
     ],
     "result": {
       "installed": [
         {
-          "pluginId": "findex@findex-local",
-          "name": "findex",
-          "marketplaceName": "findex-local",
+          "pluginId": "codaris@codaris-local",
+          "name": "codaris",
+          "marketplaceName": "codaris-local",
           "version": "0.2.0",
           "installed": true,
           "enabled": true,
           "source": {
             "source": "local",
-            "path": "%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Findex\\codex-plugin-marketplace\\plugin"
+            "path": "%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Codaris\\codex-plugin-marketplace\\plugin"
           },
           "marketplaceSource": {
             "sourceType": "local",
-            "source": "\\\\?\\%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Findex\\codex-plugin-marketplace"
+            "source": "\\\\?\\%LOCALAPPDATA%\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\Codaris\\codex-plugin-marketplace"
           },
           "installPolicy": "AVAILABLE",
           "authPolicy": "ON_INSTALL"

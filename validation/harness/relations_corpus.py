@@ -5,7 +5,7 @@ HOLDOUT usable ones per language are held out, the next DEVELOP are for developm
 that competing tools develop on (those can never be held out, since a competitor was tuned on them).
 `fetch` clones the pinned commits and installs their dependencies without running any script of theirs.
 `extend` holds out the next SECOND names of the same ranking: a second unseen set, for changes made after the first was opened.
-`third` holds out every name still left that no other Findex benchmark uses: the unseen set of the multi-hop benchmark.
+`third` holds out every name still left that no other Codaris benchmark uses: the unseen set of the multi-hop benchmark.
 `truth` fetches, asks the compiler (relations_oracle) and removes the installed packages again, one repository after another.
 Usage: python relations_corpus.py freeze | extend | third | fetch|truth --split dev|holdout|holdout2|holdout3 --home DIR
 """
@@ -48,7 +48,7 @@ GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-c
 
 
 def digest(name: str) -> str:
-    return hashlib.sha256(("findex-relations-1:" + name.lower()).encode()).hexdigest()
+    return hashlib.sha256(("codaris-relations-1:" + name.lower()).encode()).hexdigest()
 
 
 def head(name: str) -> str | None:
@@ -57,7 +57,7 @@ def head(name: str) -> str | None:
 
 
 def freeze() -> None:
-    out: dict = {"rule": f"candidates ranked by sha256('findex-relations-1:'+name); first {HOLDOUT} per language held out, next {DEVELOP} "
+    out: dict = {"rule": f"candidates ranked by sha256('codaris-relations-1:'+name); first {HOLDOUT} per language held out, next {DEVELOP} "
                          "plus the repositories competitors develop on are for development; default branch of 2026-12-25",
                  "holdout": {}, "dev": {}, "unreachable": []}
     with ThreadPoolExecutor(8) as pool:
@@ -100,7 +100,7 @@ def third() -> None:
 
 
 def truth(split: str, home: Path, only: list[str]) -> None:
-    """`home/tools` holds TypeScript and Pyright. Files over 512 KiB and minified ones are left out, as Findex does."""
+    """`home/tools` holds TypeScript and Pyright. Files over 512 KiB and minified ones are left out, as Codaris does."""
     corpus = json.loads(FILE.read_text(encoding="utf-8"))[split]
     (home / "truth").mkdir(parents=True, exist_ok=True)
 

@@ -6,7 +6,7 @@ asked for the first time, `repeated_ms` the same ones again. Tokens are UTF-8 by
 tools. `shown` is the share of calling files (compiler) that the answer names, so that a short answer that leaves callers
 out, or an error, is not taken for a cheap one.
 
-Usage: python relations_perf.py --home DIR --repo owner/name [...] --tool findex=EXE --tool codegraph=EXE [...] --out FILE
+Usage: python relations_perf.py --home DIR --repo owner/name [...] --tool codaris=EXE --tool codegraph=EXE [...] --out FILE
 """
 from __future__ import annotations
 
@@ -88,16 +88,16 @@ class Tool:
         return sum(p.stat().st_size for root in roots if root.exists() for p in root.rglob("*") if p.is_file())
 
 
-class Findex(Tool):
+class Codaris(Tool):
     index = ["index"]
 
     def question(self, path, line, name):
-        return "findex_trace", {"symbol": f"{path}:{line}", "relationship": "callers"}
+        return "codaris_trace", {"symbol": f"{path}:{line}", "relationship": "callers"}
 
 
-class Before(Findex):
+class Before(Codaris):
     def question(self, path, line, name):
-        return "findex_context", {"task": f"callers of `{name}`"}
+        return "codaris_context", {"task": f"callers of `{name}`"}
 
 
 class Codegraph(Tool):
@@ -131,7 +131,7 @@ class Repowise(Tool):
         return "get_context", {"targets": [f"{path}::{name}"], "include": ["callers"]}
 
 
-TOOLS = {"findex": Findex, "before": Before, "codegraph": Codegraph, "cbm": Memory, "repowise": Repowise}
+TOOLS = {"codaris": Codaris, "before": Before, "codegraph": Codegraph, "cbm": Memory, "repowise": Repowise}
 
 
 def questions(home: Path, name: str) -> list[tuple]:

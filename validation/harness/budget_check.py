@@ -1,4 +1,4 @@
-"""Does the rendered `findex context` report fit its token budget?
+"""Does the rendered `codaris context` report fit its token budget?
 
 For the first 40 golden names of a corpus, asks "callers of `name`" and
 "where is `name` defined" at several budgets and compares the rendered text
@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-from common import CORPORA, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import CORPORA, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 
 
 def main() -> int:
@@ -23,7 +23,7 @@ def main() -> int:
     args = parser.parse_args()
     out = results_dir(args.out)
     log = CommandLog(out)
-    exe, root = findex_binary("current"), CORPORA / args.corpus
+    exe, root = codaris_binary("current"), CORPORA / args.corpus
     state = WORK / "budget-state" / args.corpus
     shutil.rmtree(state, ignore_errors=True)
     env = isolated_env(state)

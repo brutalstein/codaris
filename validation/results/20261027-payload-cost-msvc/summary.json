@@ -1,7 +1,7 @@
 {
   "summary": {
     "all-115": {
-      "findex-baseline-json": {
+      "codaris-baseline-json": {
         "queries": 115,
         "mean_raw_tokens": 366.6608695652174,
         "mean_visible_tokens": 366.6608695652174,
@@ -22,7 +22,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-json": {
+      "codaris-json": {
         "queries": 115,
         "mean_raw_tokens": 369.0086956521739,
         "mean_visible_tokens": 369.0086956521739,
@@ -43,7 +43,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-compact": {
+      "codaris-compact": {
         "queries": 115,
         "mean_raw_tokens": 301.83478260869566,
         "mean_visible_tokens": 301.83478260869566,
@@ -129,7 +129,7 @@
       }
     },
     "new-55": {
-      "findex-baseline-json": {
+      "codaris-baseline-json": {
         "queries": 55,
         "mean_raw_tokens": 310.05454545454546,
         "mean_visible_tokens": 310.05454545454546,
@@ -150,7 +150,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-json": {
+      "codaris-json": {
         "queries": 55,
         "mean_raw_tokens": 312.96363636363634,
         "mean_visible_tokens": 312.96363636363634,
@@ -171,7 +171,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-compact": {
+      "codaris-compact": {
         "queries": 55,
         "mean_raw_tokens": 260.07272727272726,
         "mean_visible_tokens": 260.07272727272726,
@@ -257,7 +257,7 @@
       }
     },
     "historical-60": {
-      "findex-baseline-json": {
+      "codaris-baseline-json": {
         "queries": 60,
         "mean_raw_tokens": 418.55,
         "mean_visible_tokens": 418.55,
@@ -278,7 +278,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-json": {
+      "codaris-json": {
         "queries": 60,
         "mean_raw_tokens": 420.3833333333333,
         "mean_visible_tokens": 420.3833333333333,
@@ -299,7 +299,7 @@
         "errors": 0,
         "over_budget": 0
       },
-      "findex-compact": {
+      "codaris-compact": {
         "queries": 60,
         "mean_raw_tokens": 340.1166666666667,
         "mean_visible_tokens": 340.1166666666667,

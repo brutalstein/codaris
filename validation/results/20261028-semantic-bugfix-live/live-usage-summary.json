@@ -1,6 +1,6 @@
 {
   "summary": {
-    "findex": {
+    "codaris": {
       "sessions": 2,
       "valid": 1,
       "correct": 1,
@@ -40,9 +40,9 @@
   "authorized_new_starts": 6,
   "actual_new_starts": 6,
   "prior_historical_starts": 17,
-  "limits": "One Findex arm timed out with no patch and missing final usage. Counts include all starts; two-task token ranking is not evaluable. Valid five patches pass unchanged host regressions; no full-suite or general superiority claim.",
+  "limits": "One Codaris arm timed out with no patch and missing final usage. Counts include all starts; two-task token ranking is not evaluable. Valid five patches pass unchanged host regressions; no full-suite or general superiority claim.",
   "two_task_comparison_complete": false,
   "missing_usage_sessions": [
-    "ripgrep-2659:findex"
+    "ripgrep-2659:codaris"
   ]
 }

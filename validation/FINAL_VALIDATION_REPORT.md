@@ -1,4 +1,4 @@
-# Findex — Final Validation Report
+# Codaris — Final Validation Report
 
 > **2026-10-26:** historical report, not updated. The token-savings verdict below was
 > superseded by Run 4 (`validation/campaigns/vnext/CLAUDE_AB_RESULTS.md`); current
@@ -22,11 +22,11 @@ Every number below is taken from a committed run directory under
   build read 262 GB and spent 251 s (p50) to cold-index VS Code 1.94 (6,877
   files); the final build reads 0.93 GB and needs 15.5 s.
 * **Real Claude Code integration passes** via `--mcp-config`, `--plugin-dir`
-  and the `findex claude` launcher (12/12 checks).
+  and the `codaris claude` launcher (12/12 checks).
 * **Token savings were *not* demonstrated.** In a controlled 36-session Haiku
-  A/B study, the Findex arm used +5.5 % total tokens (paired difference
+  A/B study, the Codaris arm used +5.5 % total tokens (paired difference
   +10.2k ± 36.8k, i.e. not significant) with 17/18 vs 18/18 task success.
-  Haiku called Findex in 3 of 18 sessions (2 of 6 tasks).
+  Haiku called Codaris in 3 of 18 sessions (2 of 6 tasks).
 * Security: 30/30 black-box checks pass; `cargo audit` clean; 0 sockets.
 * Release gates: see §18. Not all pass; no 10/10 is claimed.
 
@@ -92,7 +92,7 @@ both protocol eras. Details: `docs/architecture.md`.
 | `cargo fmt --check` | PASS | PASS |
 | `cargo clippy --workspace --all-targets -D warnings` | **FAIL** (2 × `needless_borrows_for_generic_args`) | PASS |
 | `cargo test --workspace --all-targets` | 89 passed, 0 failed | 89 passed, 0 failed |
-| `cargo build --release -p findex` | PASS | PASS |
+| `cargo build --release -p codaris` | PASS | PASS |
 | `cargo audit` | PASS | PASS |
 | Retrieval benchmark | 642 queries, no quality regression | not re-run (no code change affecting search) |
 | Semantic edges | 316/316 verified | not re-run |
@@ -104,7 +104,7 @@ fixed commit; the only code difference from run 3 is the removal of two `&`.
 
 ## 8. Windows compatibility evidence
 
-`crates/findex-index/tests/windows_fs.rs` (all pass on Windows 11): Unicode
+`crates/codaris-index/tests/windows_fs.rs` (all pass on Windows 11): Unicode
 file names; paths > 300 characters; case-insensitive project roots share one
 index; `mklink /J` junction not followed; invalid UTF-8/oversized/binary
 skipped; exclusively locked file removed then recovered; `..\`, drive,
@@ -122,10 +122,10 @@ quality figure below exactly (p95 latency there: 21.9 ms final, 41.2 ms start).
 | System | Queries | R@1 | R@10 | MRR | span R@1 | nDCG@10 | top-1 FP | evidence valid | payload B | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|---|
 | git grep | 642 | 0.790 | 0.980 | 0.860 | 0.597 | 0.890 | 0.210 | n/a | 175 781 | 146.5 |
-| Findex start (`44f1a38`) | 642 | 0.695 | 0.964 | 0.790 | 0.522 | 0.836 | 0.305 | 0.993 | 1 245 | 47.8 |
-| Findex final | 642 | **0.984** | **1.000** | **0.991** | **0.970** | 0.994 | 0.016 | **1.000** | 1 392 | 26.0 |
-| Findex final, held-out only | 190 | 0.974 | 1.000 | 0.985 | 0.947 | 0.989 | 0.026 | 1.000 | 1 388 | 27.8 |
-| `findex_find_symbol` (exact only) | 280 | 0.971 | 0.979 | 0.974 | 0.964 | 0.976 | 0.007 | n/a | 442 | 4.1 |
+| Codaris start (`44f1a38`) | 642 | 0.695 | 0.964 | 0.790 | 0.522 | 0.836 | 0.305 | 0.993 | 1 245 | 47.8 |
+| Codaris final | 642 | **0.984** | **1.000** | **0.991** | **0.970** | 0.994 | 0.016 | **1.000** | 1 392 | 26.0 |
+| Codaris final, held-out only | 190 | 0.974 | 1.000 | 0.985 | 0.947 | 0.989 | 0.026 | 1.000 | 1 388 | 27.8 |
+| `codaris_find_symbol` (exact only) | 280 | 0.971 | 0.979 | 0.974 | 0.964 | 0.976 | 0.007 | n/a | 442 | 4.1 |
 
 By query type (final vs start, R@1): exact symbol 0.986 vs 0.789;
 identifier words 0.979 vs 0.561; line-term (non-definition) 0.992 vs 0.740.
@@ -135,7 +135,7 @@ Regression: mean payload +11.8 % (more `terms`-driven hits carry full
 excerpts; `match_kind` field), still ~126× smaller than grep output.
 
 Semantic edges (ripgrep, rust-analyzer SCIP, 60 target files): 316 direct
-`findex_impact` edges, 316 verified on disk (257 are module/crate `use`
+`codaris_impact` edges, 316 verified on disk (257 are module/crate `use`
 references, 3 resolved through `use … as …` aliases); 834 indirect edges, all
 labelled `potential-transitive-file-impact`. Recall proxy vs `git grep`
 callers of crate-unique functions: 0.82 (157 expected files; 7 of 60 targets
@@ -146,16 +146,16 @@ hit the 32-result cap).
 Run `20261012T001625Z-bf4967d90524`: Claude Code 2.1.281, `--model haiku`,
 default effort, 6 tasks × 2 arms × 3 repetitions, ABBA order, $0.40
 per-session cap, estimated spend $2.24. A = built-in Read/Grep/Glob/Edit;
-B = same + Findex MCP (connected in all 18 B sessions).
+B = same + Codaris MCP (connected in all 18 B sessions).
 
-| Task | Success A / B | Total tokens A | Total tokens B | Δ | Findex calls/session (B) |
+| Task | Success A / B | Total tokens A | Total tokens B | Δ | Codaris calls/session (B) |
 |---|---|---|---|---|---|
 | t1 find a definition (ripgrep) | 3/3 / 3/3 | 97 067 ± 15 209 | 79 589 ± 96 | −18.0 % | 0.7 |
 | t2 list callers (tokio) | 3/3 / 3/3 | 129 175 ± 42 294 | 203 509 ± 59 210 | +57.5 % | 0.7 |
 | t3 explain a rule (requests) | 3/3 / 2/3 | 138 093 ± 32 174 | 133 529 ± 87 752 | −3.3 % | 0 |
-| t4 cross-file trace (findex) | 3/3 / 3/3 | 275 443 ± 60 243 | 227 346 ± 24 339 | −17.5 % | 0 |
-| t5 bug fix (findex) | 3/3 / 3/3 | 258 919 ± 4 093 | 270 423 ± 48 940 | +4.4 % | 0 |
-| t6 feature + test (findex) | 3/3 / 3/3 | 215 852 ± 43 651 | 261 555 ± 59 357 | +21.2 % | 0 |
+| t4 cross-file trace (codaris) | 3/3 / 3/3 | 275 443 ± 60 243 | 227 346 ± 24 339 | −17.5 % | 0 |
+| t5 bug fix (codaris) | 3/3 / 3/3 | 258 919 ± 4 093 | 270 423 ± 48 940 | +4.4 % | 0 |
+| t6 feature + test (codaris) | 3/3 / 3/3 | 215 852 ± 43 651 | 261 555 ± 59 357 | +21.2 % | 0 |
 | **All** | **18/18 / 17/18** | 185 758 | 195 992 | **+5.5 %** | 0.2 |
 
 Mean ± sample standard deviation over 3 repetitions. Paired B − A total
@@ -164,7 +164,7 @@ significant difference. Estimated cost +4.0 %. The single B failure (t3)
 named `rebuild_auth` (which applies the rule) instead of `should_strip_auth`
 (which decides it); the scripted judge is strict by design. One t6 B session
 was re-judged after a harness bug (case-sensitive `kdbx` check); see the run's
-`NOTE.md`. **Conclusion: with Haiku choosing freely, Findex was rarely used
+`NOTE.md`. **Conclusion: with Haiku choosing freely, Codaris was rarely used
 and did not reduce tokens on these tasks.** Where it was used for lookup
 (t1), tokens fell 18 %; on the caller-listing task its use coincided with
 more tool calls and more tokens. These results do not extend to other
@@ -224,7 +224,7 @@ registry SHA-256) into the release ZIP; runs `cargo audit` in a separate job;
 attests build provenance of the ZIP with `actions/attest-build-provenance`
 v4.2.2 on pushes to `main` and manual runs. CI run 38191592325 on `main` (`493627f`): format/clippy/tests/release
 build, Rust 1.85 MSRV and RustSec audit jobs all succeeded; `gh attestation
-verify` on the downloaded `findex-windows-x64.zip` passed (signer
+verify` on the downloaded `codaris-windows-x64.zip` passed (signer
 `ci.yml@refs/heads/main`, source digest `493627f`).
 
 ## 14. Known limitations
@@ -277,8 +277,8 @@ independent review. No dimension reaches that.
 | 5 | Resource efficiency | **not met** | 6 | Idle CPU 0; DB growth explained; vscode cold-index peak working set +25 % not root-caused |
 | 6 | Reliability | PASS | 7 | Concurrency, kill/recover, corrupt DB, real watcher all pass; no mass-change, OneDrive or network-volume tests |
 | 7 | Security | PASS | 7 | 30/30 black-box, audit clean, no sockets; no coverage-guided fuzzing, no external review, unsigned binaries |
-| 8 | Real Claude Code compatibility | PASS | 8 | 12/12 via `--mcp-config`, `--plugin-dir`, `findex claude`; one client version, legacy protocol only |
-| 9 | Measured token efficiency | PASS (measured, honestly reported); stretch **not met** | 3 | +5.5 % tokens, not significant; Findex used in 3/18 sessions; 17/18 vs 18/18 success |
+| 8 | Real Claude Code compatibility | PASS | 8 | 12/12 via `--mcp-config`, `--plugin-dir`, `codaris claude`; one client version, legacy protocol only |
+| 9 | Measured token efficiency | PASS (measured, honestly reported); stretch **not met** | 3 | +5.5 % tokens, not significant; Codaris used in 3/18 sessions; 17/18 vs 18/18 success |
 | 10 | Maintainability and reproducibility | PASS | 7 | One-command runs, pinned corpora, checksummed results; run 3's environment step was started outside the scripts and recorded the wrong toolchain |
 
 **Release gates.** Passed: format/lint/build/tests (at `7566f89`); no
@@ -287,6 +287,6 @@ correctness failure in core workflows; evidence never silently truncated
 (truncation at 32 impact hits is reported); real MCP integration on Claude
 Code 2.1.281; Windows workflows on the tested machine; no measured
 regression concealed (all listed in §9 and §11). Not passed: the resource
-dimension (#5), and any claim of token savings (#9 stretch) — Findex must
+dimension (#5), and any claim of token savings (#9 stretch) — Codaris must
 not be described as reducing Claude Code token usage on the basis of this
 study.

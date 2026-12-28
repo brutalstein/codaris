@@ -1,4 +1,4 @@
-# Findex Engineering Decisions
+# Codaris Engineering Decisions
 
 Significant architecture and algorithm decisions. Each entry documents problem,
 alternatives, evaluation criteria, measurements, decision, tradeoffs,
@@ -35,8 +35,8 @@ Windows-only and mark Unix support as unsupported.
 ## FX-DEC-20261029-002 — Property-based test strategy (avoid unwrap/expect)
 
 **Problem:** proptest `string_regex().unwrap()` and `.expect()` violate
-`#![deny(clippy::unwrap_used, clippy::expect_used)]` in findex-core and
-findex-index test modules.
+`#![deny(clippy::unwrap_used, clippy::expect_used)]` in codaris-core and
+codaris-index test modules.
 
 **Alternatives:**
 1. Add `#[allow(clippy::unwrap_used, clippy::expect_used)]` to test modules.
@@ -59,7 +59,7 @@ findex-index test modules.
 
 ## FX-DEC-20261029-003 — CLI integration test `expect_used` allowance
 
-**Problem:** Test helpers in `crates/findex-cli/tests/cli_integration.rs` use
+**Problem:** Test helpers in `crates/codaris-cli/tests/cli_integration.rs` use
 `expect()` for binary path resolution and process spawning; clippy denies
 `expect_used`.
 
@@ -90,11 +90,11 @@ and the same change replaced the 457-line Windows pipeline (release, signing
 hook, `cargo deny`, RustSec, Server 2022, MSRV, harnesses, attestation, SBOM)
 with a 51-line generic job.
 
-**Decision:** Findex supports Windows x64 only, as stated in AGENTS.md. This
+**Decision:** Codaris supports Windows x64 only, as stated in AGENTS.md. This
 triggers the reversal condition of FX-DEC-20261029-001: the Windows pipeline is
 restored from `fdf2b25`, Linux and macOS jobs are removed, and Unix is
 unsupported. The release job runs on `ubuntu-latest` only to publish the
-already-built Windows artifacts; it does not run Findex.
+already-built Windows artifacts; it does not run Codaris.
 
 **Consequences:** The Unix fallback in `storage_dir()` is not exercised and is
 not a support claim.
@@ -126,8 +126,8 @@ predates the Windows-only pipeline. Neither was deleted or closed here.
 
 ## FX-DEC-20261030-003 — Concept output names the ranked files
 
-**Problem:** The first live localization study (FX-BM-015) showed Findex losing sessions it should
-win: offline `findex context` ranks the gold file first on seven of the eight issues, yet three live
+**Problem:** The first live localization study (FX-BM-015) showed Codaris losing sessions it should
+win: offline `codaris context` ranks the gold file first on seven of the eight issues, yet three live
 Haiku sessions ran out of turns and one answered other files. The text output grouped snippets by
 kind (definitions first), so the rank order was invisible, and doc-comment snippets of the top file
 often looked unrelated to the issue.
@@ -138,7 +138,7 @@ JSON report exports the same list as `ranked` (added afterwards: the offline eva
 rebuilding order from budget-packed snippets; 65-task hit@1 and recall@10 unchanged, `fmt-2695`
 gold rank 3 to 4, see RETRIEVAL_INTEGRITY_20261030.md).
 
-**Evidence:** FX-BM-016. Same eight issues, Findex only: 4/8 to 6/8 correct, 5/8 to 7/8 valid,
+**Evidence:** FX-BM-016. Same eight issues, Codaris only: 4/8 to 6/8 correct, 5/8 to 7/8 valid,
 mean turns 13.1 to 5.0, tokens per session 420,352 to 143,014. The change was designed after reading
 those failures, so the re-run is a regression check, not an independent test; rivals were not
 re-run. Two losses remain (ripgrep-2122: the model overrode the ranking; zod-2184: gold ranks 16th).
@@ -224,13 +224,13 @@ confirmed cause": the evidence is textual and cannot establish one.
 
 **Rejected, measured on development data:** commit history, test-to-source links, separate trace and name signals, other term counts and
 region sizes (table in the result note). **Not built:** a language model that plans the search or summarises files. Papers report
-the largest gains there, but the coding agent already is that model, and Findex stays local and deterministic.
+the largest gains there, but the coding agent already is that model, and Codaris stays local and deterministic.
 
 **Cost:** Shown lines are less precise (0.312 to 0.266, interval touches zero). Two more signals and two more weight tables.
 
 **Evidence:** FX-BM-027/028.
 
-## FX-DEC-20261225-004 — `findex look` is the only command that goes online
+## FX-DEC-20261225-004 — `codaris look` is the only command that goes online
 
 **Context:** People contribute to repositories they have not cloned, and an agent spends its first turns learning the layout.
 
@@ -271,7 +271,7 @@ from the top is as good.
 
 **Context:** Callers were found by name: 86% precision and 36% recall against compilers in 24 development repositories.
 
-**Decision:** `findex-semantics` binds names in TypeScript, JavaScript and Python by scopes, imports, project settings and light types when asked, and stores no
+**Decision:** `codaris-semantics` binds names in TypeScript, JavaScript and Python by scopes, imports, project settings and light types when asked, and stores no
 edges. Rows state how they are known; a name match alone is never called a caller.
 
 **Rejected:** a stored graph, a language server, embedding ty or Ruff, copying a rival's resolver. Reasons in `docs/adr/0008-demand-driven-static-binding.md`.
@@ -286,8 +286,8 @@ edges. Rows state how they are known; a name match alone is never called a calle
 
 **Context:** Reports got ranked files; a changed function came first in 16.5% of 261 held-out reports.
 
-**Decision:** Order the functions of the likeliest files by a small fitted model over explainable signals, compiled into the program. `findex locate` lists them;
-`findex_context` spends at most 15% of an answer to a report on them.
+**Decision:** Order the functions of the likeliest files by a small fitted model over explainable signals, compiled into the program. `codaris locate` lists them;
+`codaris_context` spends at most 15% of an answer to a report on them.
 
 **Rejected:** a neural ranker, a language model, static embeddings, call-graph weights set by hand. Reasons in `docs/adr/0009-learned-order-of-suspect-functions.md`.
 

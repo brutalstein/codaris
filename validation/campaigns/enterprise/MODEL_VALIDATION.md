@@ -10,7 +10,7 @@
 
 `validation/harness/claude_session.live_model_gate` must pass before any
 `claude` process starts. It requires all of: `--enable-live-model-tests`;
-`FINDEX_LIVE_MODEL_APPROVAL="I approve Claude subscription usage"`; not CI;
+`CODARIS_LIVE_MODEL_APPROVAL="I approve Claude subscription usage"`; not CI;
 none of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`,
 `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`,
 `AWS_BEARER_TOKEN_BEDROCK`; `claude auth status` reporting a logged-in
@@ -40,7 +40,7 @@ User settings were not modified.
 
 ## Proposed P5 smoke study (not started; needs operator approval)
 
-At most 12 sessions: 2 arms (without / with Findex) × 6 tasks
+At most 12 sessions: 2 arms (without / with Codaris) × 6 tasks
 (2 callers EN, 1 callers TR, 1 tests, 1 file overview, 1 concept), one
 model, `--max-sessions 12`, resume enabled, stop on the first gate failure.
 Success criteria fixed before running: task correctness by the existing

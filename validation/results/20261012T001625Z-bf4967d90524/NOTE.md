@@ -7,7 +7,7 @@ Post-hoc correction (recorded per session under `post_hoc_rejudge`): the
 t6 judge looked for `kdbx` case-sensitively, although the task asks for
 case-insensitive handling. One B session that asserted `"passwords.KDBX"`
 was re-judged with the fixed judge against its preserved workspace (hidden
-acceptance test and the findex-core suite both passed) and counts as correct.
+acceptance test and the codaris-core suite both passed) and counts as correct.
 `comparisons.json`, `summary.md` and checksums were regenerated after it.
 
 Commits after this run (`dd16d92`, `8525c50`) changed only reconcile

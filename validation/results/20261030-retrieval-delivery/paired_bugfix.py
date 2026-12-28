@@ -1,4 +1,4 @@
-"""Four explicitly gated subscription starts: old/new Findex, two real bugs.
+"""Four explicitly gated subscription starts: old/new Codaris, two real bugs.
 
 Reuses the existing native sandbox preflight, process recorder and source-only
 host grader. Never enables competitor servers or retries a model session.
@@ -20,7 +20,7 @@ from bugfix_fixtures import TASKS, fixture_env, run_repro
 from common import write_json
 from mcp_client import McpProcess
 
-APPROVAL_ENV = "FINDEX_CODEX_PAIR_APPROVAL"
+APPROVAL_ENV = "CODARIS_CODEX_PAIR_APPROVAL"
 APPROVAL = "I approve 4 Codex subscription bugfix sessions"
 OUT = Path(__file__).resolve().parent / "live"
 WORK = ROOT / "target/retrieval-delivery-live"
@@ -34,10 +34,10 @@ def configure():
     manifest = json.loads((OUT / "pilot-manifest.json").read_text())
     binaries = {key: ROOT / path for key, path in manifest["frozen_tools"].items() if key != "codex"}
     binaries["codex"] = Path(os.environ["CODEX_APP_RUNTIME_CLI_PATH"])
-    pilot.OUT, pilot.CAP, pilot.TOOLS = OUT, 4, ("findex",)
+    pilot.OUT, pilot.CAP, pilot.TOOLS = OUT, 4, ("codaris",)
     pilot.locations = lambda: binaries
     pilot.server = lambda trial: {"command": str(ROOT / trial["binary"]), "args": ["mcp"],
-        "env": {"LOCALAPPDATA": str((ROOT / trial["root"]).parent / "findex-state")}}
+        "env": {"LOCALAPPDATA": str((ROOT / trial["root"]).parent / "codaris-state")}}
     def native_env(trial):
         env = pilot.bugfix_env(fixture_env((ROOT / trial["root"]).parent / "host-state"))
         env["LOCALAPPDATA"] = os.environ["LOCALAPPDATA"]
@@ -51,14 +51,14 @@ def prepare():
     (OUT / "raw").mkdir()
     WORK.mkdir()
     tools = {"codex": Path(os.environ["CODEX_APP_RUNTIME_CLI_PATH"]),
-             "findex": ROOT / "target/release/findex.exe",
-             "baseline": ROOT / "target/retrieval-integrity/baseline/findex.exe"}
+             "codaris": ROOT / "target/release/codaris.exe",
+             "baseline": ROOT / "target/retrieval-integrity/baseline/codaris.exe"}
     frozen = {}
     for name, source in tools.items():
         if name == "codex":
             frozen[name] = source
             continue
-        target = WORK / "bin" / name / "findex.exe"
+        target = WORK / "bin" / name / "codaris.exe"
         target.parent.mkdir(parents=True)
         shutil.copyfile(source, target)
         frozen[name] = target
@@ -75,7 +75,7 @@ def prepare():
         manifest["frozen_tools"][name] = str(path) if name == "codex" else path.relative_to(ROOT).as_posix()
     # configure needs repo-relative tool paths; the native CLI path is absolute.
     write_json(OUT / "pilot-manifest.json", manifest)
-    pilot.OUT, pilot.CAP, pilot.TOOLS = OUT, 4, ("findex",)
+    pilot.OUT, pilot.CAP, pilot.TOOLS = OUT, 4, ("codaris",)
     for index, (task, spec) in enumerate(TASKS.items()):
         for arm in (("baseline", "candidate") if index == 0 else ("candidate", "baseline")):
             started = time.monotonic()
@@ -84,22 +84,22 @@ def prepare():
             shutil.copytree(seed, project, ignore=shutil.ignore_patterns(".git", "target", "node_modules", "graphify-out", "__pycache__", "*.pyc"))
             (project / "repro.py").write_text(spec["repro"], encoding="utf-8", newline="\n")
             for argv in (["git", "init", "-q"], ["git", "add", "."],
-                         ["git", "-c", "user.name=Findex validation", "-c", "user.email=validation@local.invalid", "commit", "-qm", "Frozen bugfix fixture"]):
+                         ["git", "-c", "user.name=Codaris validation", "-c", "user.email=validation@local.invalid", "commit", "-qm", "Frozen bugfix fixture"]):
                 subprocess.run(argv, cwd=project, check=True, capture_output=True)
             env = fixture_env(project.parent / "grader-state")
             red = run_repro(project, env)
             (OUT / "raw" / f"{task}-{arm}-red.log").write_text(red.stdout + red.stderr, encoding="utf-8")
             expected = "FileExistsError" if task.startswith("requests") else "AssertionError"
             assert red.returncode != 0 and expected in red.stderr, red.stderr[-1200:]
-            binary = frozen["baseline" if arm == "baseline" else "findex"]
-            client = McpProcess(binary, project, dict(env, LOCALAPPDATA=str(project.parent / "findex-state")))
+            binary = frozen["baseline" if arm == "baseline" else "codaris"]
+            client = McpProcess(binary, project, dict(env, LOCALAPPDATA=str(project.parent / "codaris-state")))
             try:
-                response = client.call_tool("findex_context", {"task": "certificate extraction" if task.startswith("requests") else "fish completions", "budget_tokens": 1200})
+                response = client.call_tool("codaris_context", {"task": "certificate extraction" if task.startswith("requests") else "fish completions", "budget_tokens": 1200})
                 assert not response[3], response[1]
             finally:
                 client.close()
             git = lambda *args: subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, text=True).stdout.strip()
-            manifest["trials"].append({"key": task + ":" + arm, "task": task, "tool": "findex", "arm": arm,
+            manifest["trials"].append({"key": task + ":" + arm, "task": task, "tool": "codaris", "arm": arm,
                 "binary": binary.relative_to(ROOT).as_posix(), "root": project.relative_to(ROOT).as_posix(),
                 "baseline_head": git("rev-parse", "HEAD"), "source_tree": git("write-tree"),
                 "repro_sha256": digest(project / "repro.py"), "setup_seconds": round(time.monotonic() - started, 3)})
@@ -141,7 +141,7 @@ def main():
     if not args.enable_live_model_tests or os.environ.get(APPROVAL_ENV) != APPROVAL:
         raise SystemExit("NOT_RUN: explicit four-session live flag and subscription approval required")
     if not (OUT / "authorization.json").exists():
-        write_json(OUT / "authorization.json", {"new_starts": 4, "earlier_started_sessions": 0, "scope": "Baseline/candidate Findex only"})
+        write_json(OUT / "authorization.json", {"new_starts": 4, "earlier_started_sessions": 0, "scope": "Baseline/candidate Codaris only"})
     try:
         pilot.run_live()
     finally:

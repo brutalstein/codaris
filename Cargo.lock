@@ -84,6 +84,114 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "codaris"
+version = "0.3.0"
+dependencies = [
+ "codaris-core",
+ "codaris-index",
+ "codaris-mcp",
+ "codaris-relations",
+ "fs4",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "codaris-core"
+version = "0.3.0"
+dependencies = [
+ "blake3",
+ "proptest",
+ "regex",
+ "tempfile",
+]
+
+[[package]]
+name = "codaris-index"
+version = "0.3.0"
+dependencies = [
+ "blake3",
+ "codaris-core",
+ "codaris-semantics",
+ "codaris-syntax",
+ "ignore",
+ "proptest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "codaris-mcp"
+version = "0.3.0"
+dependencies = [
+ "codaris-core",
+ "codaris-index",
+ "codaris-relations",
+ "codaris-syntax",
+ "codaris-watch",
+ "serde_json",
+]
+
+[[package]]
+name = "codaris-relations"
+version = "0.3.0"
+dependencies = [
+ "blake3",
+ "codaris-core",
+ "codaris-index",
+ "codaris-semantics",
+ "protobuf",
+ "rusqlite",
+ "scip",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "codaris-semantics"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-python",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "codaris-syntax"
+version = "0.3.0"
+dependencies = [
+ "codaris-core",
+ "serde",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-c-sharp",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "codaris-watch"
+version = "0.3.0"
+dependencies = [
+ "codaris-core",
+ "codaris-index",
+ "codaris-syntax",
+ "notify",
+ "tempfile",
+]
+
+[[package]]
 name = "constant_time_eq"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -162,114 +270,6 @@ name = "find-msvc-tools"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484"
-
-[[package]]
-name = "findex"
-version = "0.3.0"
-dependencies = [
- "findex-core",
- "findex-index",
- "findex-mcp",
- "findex-relations",
- "fs4",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "findex-core"
-version = "0.3.0"
-dependencies = [
- "blake3",
- "proptest",
- "regex",
- "tempfile",
-]
-
-[[package]]
-name = "findex-index"
-version = "0.3.0"
-dependencies = [
- "blake3",
- "findex-core",
- "findex-semantics",
- "findex-syntax",
- "ignore",
- "proptest",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "findex-mcp"
-version = "0.3.0"
-dependencies = [
- "findex-core",
- "findex-index",
- "findex-relations",
- "findex-syntax",
- "findex-watch",
- "serde_json",
-]
-
-[[package]]
-name = "findex-relations"
-version = "0.3.0"
-dependencies = [
- "blake3",
- "findex-core",
- "findex-index",
- "findex-semantics",
- "protobuf",
- "rusqlite",
- "scip",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "findex-semantics"
-version = "0.3.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "tree-sitter",
- "tree-sitter-python",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "findex-syntax"
-version = "0.3.0"
-dependencies = [
- "findex-core",
- "serde",
- "tempfile",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-c-sharp",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "findex-watch"
-version = "0.3.0"
-dependencies = [
- "findex-core",
- "findex-index",
- "findex-syntax",
- "notify",
- "tempfile",
-]
 
 [[package]]
 name = "fnv"

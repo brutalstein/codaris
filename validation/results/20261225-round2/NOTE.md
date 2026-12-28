@@ -8,12 +8,12 @@ untouched, so read the small gains on original questions with that in mind.
 | 42 repositories, 832 questions | NDCG@10 | hit@1 | recall@10 |
 |---|---:|---:|---:|
 | **Original questions** | | | |
-| Findex, with model | 0.897 | 0.821 | 0.971 |
-| Findex, no model | 0.878 | 0.784 | 0.969 |
+| Codaris, with model | 0.897 | 0.821 | 0.971 |
+| Codaris, no model | 0.878 | 0.784 | 0.969 |
 | Semble 0.9.2 (first run) | 0.865 | 0.757 | 0.975 |
 | **The same questions, phrased as an agent's request** | | | |
-| Findex, with model | 0.887 | 0.802 | 0.970 |
-| Findex, no model | 0.868 | 0.767 | 0.966 |
+| Codaris, with model | 0.887 | 0.802 | 0.970 |
+| Codaris, no model | 0.868 | 0.767 | 0.966 |
 | Semble 0.9.2 | 0.814 | 0.674 | 0.952 |
 
 NDCG@10 against Semble, 10,000 resamples of repositories: original +0.032 [+0.012, +0.054] with the model and +0.013
@@ -21,7 +21,7 @@ NDCG@10 against Semble, 10,000 resamples of repositories: original +0.032 [+0.01
 
 Outside the benchmark, by file, hit@1 / hit@10:
 
-| | Findex, model | Findex, no model | Semble |
+| | Codaris, model | Codaris, no model | Semble |
 |---|---:|---:|---:|
 | 120 issue titles (`issues/`) | 0.517 / 0.925 | 0.458 / 0.942 | 0.483 / 0.900 |
 | 109 commit subjects, zod and ripgrep (`commits/`) | 0.440 / 1.000 | 0.459 / 0.963 | 0.385 / 0.954 |

@@ -10,7 +10,7 @@
     "zod-1046"
   ],
   "arms": [
-    "findex"
+    "codaris"
   ],
   "max_sessions": 8,
   "claude_model": "haiku",

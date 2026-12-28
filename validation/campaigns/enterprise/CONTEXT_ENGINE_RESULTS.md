@@ -1,15 +1,15 @@
 # Context engine results
 
-`findex context` / MCP `findex_context` (`crates/findex-index/src/context.rs`).
+`codaris context` / MCP `codaris_context` (`crates/codaris-index/src/context.rs`).
 
 ## Exhaustive-coverage claim (A1)
 
 For every distinct golden name (280 across 7 corpora) the engine is asked
 "callers of `name`" at budget 8000. When the report is untruncated and has a
 coverage line, `validation/harness/coverage_check.py` compares it with
-`git grep -n -w` over the files Findex admits. The checker's comment
+`git grep -n -w` over the files Codaris admits. The checker's comment
 detection is its own: Python `tokenize` for `.py`, and a whole-file scanner
-for other languages written separately from Findex's line lexer (nested
+for other languages written separately from Codaris's line lexer (nested
 block comments, char literals, multi-line strings). A claim holds only if
 every missing line is a comment by that scanner, the comment count equals
 the reported count, and only reported method-syntax lines are otherwise

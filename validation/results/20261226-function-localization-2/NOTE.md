@@ -56,7 +56,7 @@ The other 38, up to 23,728 functions, all fitted into the 60 minutes, so every r
 (+28.9 [7.9, 48.6]), recall@20 65.6 to 40.5 (+25.1 [11.3, 39.1]). Both lose accuracy in larger projects, the retriever more. On all 232 together: hit@1 +16.8 [9.5, 24.3],
 hit@5 +15.5 [9.1, 22.3], recall@20 +11.6 [7.0, 16.7], MRR +14.9 [9.4, 20.6].
 
-SweRankEmbed-Large and the SweRankLLM rerankers were not run (no GPU); their published numbers are ahead of Findex on SWE-bench Lite, as are those of SweRankEmbed-Small.
+SweRankEmbed-Large and the SweRankLLM rerankers were not run (no GPU); their published numbers are ahead of Codaris on SWE-bench Lite, as are those of SweRankEmbed-Small.
 
 ## What changed
 
@@ -112,7 +112,7 @@ folders and files help some; 27 of 79 fresh reports still start in the wrong fil
 
 Precision is unchanged (0.50 to 0.54). Part of the gain at small budgets is the shorter header, not better choices.
 The price is a shorter list at large budgets. On 90 development reports it holds 2.2, 4.0, 6.0 and 6.0 functions (1.3, 3.1, 6.8, 9.0 before), a changed one among them in
-52%, 58%, 63% and 63% (51%, 60%, 67%, 70%). `findex locate` lists as many as asked for.
+52%, 58%, 63% and 63% (51%, 60%, 67%, 70%). `codaris locate` lists as many as asked for.
 
 **Relationships** (Phase 2) on the development repositories: call sites 99.8 / 98.8 precision and recall, call edges 99.7 / 98.1, identical to before.
 

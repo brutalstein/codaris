@@ -1,5 +1,5 @@
-"""CycloneDX 1.5 SBOM for the `findex` binary, from `cargo metadata`
-and Cargo.lock checksums. Only crates reachable from the `findex` package on
+"""CycloneDX 1.5 SBOM for the `codaris` binary, from `cargo metadata`
+and Cargo.lock checksums. Only crates reachable from the `codaris` package on
 the requested Rust target triple (normal + build dependencies) are listed.
 Usage: sbom.py <output.cdx.json> [--target <triple>]
 """
@@ -25,7 +25,7 @@ def host_target() -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate CycloneDX 1.5 SBOM for Findex.")
+    parser = argparse.ArgumentParser(description="Generate CycloneDX 1.5 SBOM for Codaris.")
     parser.add_argument("output", type=Path)
     parser.add_argument("--target", default=None, help="Rust target triple (defaults to rustc host)")
     args = parser.parse_args()
@@ -39,7 +39,7 @@ def main() -> int:
     checksums = {(p["name"], p["version"]): p.get("checksum") for p in lock["package"]}
     packages = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
-    root = next(p["id"] for p in meta["packages"] if p["name"] == "findex" and p["source"] is None)
+    root = next(p["id"] for p in meta["packages"] if p["name"] == "codaris" and p["source"] is None)
     seen, stack = set(), [root]
     while stack:  # dev-dependencies are not shipped
         current = stack.pop()
@@ -65,8 +65,8 @@ def main() -> int:
     bom = {
         "bomFormat": "CycloneDX", "specVersion": "1.5", "serialNumber": f"urn:uuid:{uuid.uuid4()}", "version": 1,
         "metadata": {"timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-                     "tools": {"components": [{"type": "application", "name": "findex validation/harness/sbom.py"}]},
-                     "component": {"type": "application", "bom-ref": ref(app), "name": "findex", "version": app["version"],
+                     "tools": {"components": [{"type": "application", "name": "codaris validation/harness/sbom.py"}]},
+                     "component": {"type": "application", "bom-ref": ref(app), "name": "codaris", "version": app["version"],
                                    "purl": ref(app), "licenses": [{"expression": app["license"]}] if app.get("license") else []},
                      "properties": [{"name": "cargo:target", "value": target}]},
         "components": components,

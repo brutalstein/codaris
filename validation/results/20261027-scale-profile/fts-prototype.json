@@ -22,5 +22,5 @@
       "seconds": 0.11235990000000129
     }
   ],
-  "scope": "isolated SQL ablation, not native Findex result; no security or content omitted"
+  "scope": "isolated SQL ablation, not native Codaris result; no security or content omitted"
 }

@@ -1,5 +1,5 @@
 {
- "rule": "per language, sort repositories by sha256('findex-dev-split-1:'+name); first third is dev, rest is test",
+ "rule": "per language, sort repositories by sha256('codaris-dev-split-1:'+name); first third is dev, rest is test",
  "semble_commit": "b470e8324fa2c6b942d3b5abf318913f05845fa8",
  "dev": [
   "axios",

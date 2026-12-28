@@ -623,12 +623,12 @@
     }
   },
   "tools": {
-    "findex": {
-      "version": "findex 0.2.0",
+    "codaris": {
+      "version": "codaris 0.2.0",
       "sha256": "48415dd3b33e1d22e1305b2647a5bbe6fdf5c908d0ecfab19d97bfea3503c8e6"
     },
     "baseline": {
-      "version": "findex 0.2.0",
+      "version": "codaris 0.2.0",
       "sha256": "1a5d7eaa1426019233d939ecc8291677076518420b1f13ab64eeab75f32dd617"
     },
     "codebase-memory": {

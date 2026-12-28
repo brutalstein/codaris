@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Ranks functions for an issue with several systems and scores them against the functions its fix changed.
 
-    python validation/harness/fault_bench.py run   --home DIR --split dev --system bm25 --system findex=PATH
-    python validation/harness/fault_bench.py score --home DIR --split dev --system bm25 --system findex --against swerank
+    python validation/harness/fault_bench.py run   --home DIR --split dev --system bm25 --system codaris=PATH
+    python validation/harness/fault_bench.py score --home DIR --split dev --system bm25 --system codaris --against swerank
 
 Every system reads the same snapshot and issue text and ranks the same units (fault_corpus.py). `run` keeps the first 100 units of
 every issue under DIR/runs, `score` reads them with the labels, which no system is ever given. `swerank` is run by fault_rivals.py.
@@ -68,7 +68,7 @@ def environment(home: Path, tag: str, split: str, name: str) -> dict:
 
 
 def matched(rows: list, cut: dict) -> list:
-    """Findex's functions as units: the unit of the same name whose lines they share, else the innermost unit around their first line."""
+    """Codaris's functions as units: the unit of the same name whose lines they share, else the innermost unit around their first line."""
     out, seen = [], set()
     for path, first, last, name, score in rows:
         spans = cut.get(path, [])
@@ -202,7 +202,7 @@ def main() -> int:
     parser.add_argument("command", choices=("run", "score"))
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", action="append", required=True)
-    parser.add_argument("--system", action="append", required=True, help="bm25; NAME=PATH of a Findex executable; NAME=shown:PATH of one without `locate`; NAME=files:SHOWN for functions inside its files")
+    parser.add_argument("--system", action="append", required=True, help="bm25; NAME=PATH of a Codaris executable; NAME=shown:PATH of one without `locate`; NAME=files:SHOWN for functions inside its files")
     parser.add_argument("--against")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--least", type=int, default=0, help="score: only snapshots with at least this many functions")
@@ -216,7 +216,7 @@ def main() -> int:
         for split in args.split:
             rows = [row for row in load(home, split)[:args.limit] if row["truth"]["functions"]]
             for name, exe in systems:
-                kind, _, value = (exe or "bm25:").partition(":") if exe is None or exe.startswith(("shown:", "files:")) else ("findex", "", exe)
+                kind, _, value = (exe or "bm25:").partition(":") if exe is None or exe.startswith(("shown:", "files:")) else ("codaris", "", exe)
                 value = value if kind == "files" else value and str(Path(value).resolve())
                 with ProcessPoolExecutor(args.workers) as pool:
                     for line in pool.map(one, [(home, split, row, kind, value, name) for row in rows]):

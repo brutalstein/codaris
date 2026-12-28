@@ -27,10 +27,10 @@
   },
   "trials": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "task": "requests-5223",
-      "tool": "findex",
-      "root": "target/quality/live-bugfix/20261028-semantic-bugfix-live/trials/requests-5223/findex/project",
+      "tool": "codaris",
+      "root": "target/quality/live-bugfix/20261028-semantic-bugfix-live/trials/requests-5223/codaris/project",
       "baseline_head": "6dd8b285d45c6f25ce79c33c447408262b274104",
       "source_tree": "2ffa13e28e9967f0a5d443f50923b9f1938af87b",
       "repro_sha256": "12a6ec32987dd3efb5b42eda49635706b710bb3d03c6e5065d8fc007ee62ad4d",
@@ -54,7 +54,7 @@
       "baseline_head": "bc873e05fddde7e55fd6051b946607a3c6fe9cde",
       "source_tree": "2ffa13e28e9967f0a5d443f50923b9f1938af87b",
       "repro_sha256": "12a6ec32987dd3efb5b42eda49635706b710bb3d03c6e5065d8fc007ee62ad4d",
-      "project_name": "findex-bugfix-20261028-semantic-bugfix-live-requests-5223",
+      "project_name": "codaris-bugfix-20261028-semantic-bugfix-live-requests-5223",
       "setup_seconds": 10.043
     },
     {
@@ -65,7 +65,7 @@
       "baseline_head": "a730238a0fb197b26c2df7c330fcdfd4a0b53514",
       "source_tree": "d35de67f67b3ca10760dd6543e66cbb0e4677dc3",
       "repro_sha256": "c9298cb65e300316e30f32e6325597beff6ee577167dd1fa8d6cb6d3e9426d6f",
-      "project_name": "findex-bugfix-20261028-semantic-bugfix-live-ripgrep-2659",
+      "project_name": "codaris-bugfix-20261028-semantic-bugfix-live-ripgrep-2659",
       "setup_seconds": 25.969
     },
     {
@@ -79,10 +79,10 @@
       "setup_seconds": 23.525
     },
     {
-      "key": "ripgrep-2659:findex",
+      "key": "ripgrep-2659:codaris",
       "task": "ripgrep-2659",
-      "tool": "findex",
-      "root": "target/quality/live-bugfix/20261028-semantic-bugfix-live/trials/ripgrep-2659/findex/project",
+      "tool": "codaris",
+      "root": "target/quality/live-bugfix/20261028-semantic-bugfix-live/trials/ripgrep-2659/codaris/project",
       "baseline_head": "a7f4fa335983531889aa0093c41ec9da1ea62291",
       "source_tree": "d35de67f67b3ca10760dd6543e66cbb0e4677dc3",
       "repro_sha256": "c9298cb65e300316e30f32e6325597beff6ee577167dd1fa8d6cb6d3e9426d6f",
@@ -92,10 +92,10 @@
       "setup_seconds": 40.739
     }
   ],
-  "findex_binary": "target/quality/live-bugfix/20261028-semantic-bugfix-live/bin/5ccdbc390cfcfbcf198437c1ca6e0f41885306cf1dad5546e65196d5693e2f8e/findex.exe",
+  "codaris_binary": "target/quality/live-bugfix/20261028-semantic-bugfix-live/bin/5ccdbc390cfcfbcf198437c1ca6e0f41885306cf1dad5546e65196d5693e2f8e/codaris.exe",
   "tool_sha256": {
     "codex": "5c1b55966bf9f757dcbf00065c9a6cb862ead55d34b015f1be1939ff18e43943",
-    "findex": "5ccdbc390cfcfbcf198437c1ca6e0f41885306cf1dad5546e65196d5693e2f8e",
+    "codaris": "5ccdbc390cfcfbcf198437c1ca6e0f41885306cf1dad5546e65196d5693e2f8e",
     "codebase-memory": "b4b403b1d7c4def3785f148b93f345ce8427858f4f5489ce28580c4387a336a6",
     "graphify": "295f799adf8f88e32e8c0810c20a01d21c534a799572cced26d4d08e6f4dbcc3",
     "graphify-python": "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"

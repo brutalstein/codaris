@@ -3,7 +3,7 @@
 Registers a throwaway sync root with the Windows Cloud Files API (the API
 OneDrive, Dropbox and Google Drive use), connects a provider that serves file
 contents and counts every download (FETCH_DATA) request, then runs the native
-Findex binary against it. A cloud-only file must not be read, and so never
+Codaris binary against it. A cloud-only file must not be read, and so never
 downloaded, by indexing, queries or the MCP server; a file that is made local
 is indexed; a file that goes back to the cloud leaves the index.
 
@@ -109,12 +109,12 @@ class Provider:
         self.root, self.contents = root, contents
         self.fetches: list[dict[str, object]] = []
         self.lock = threading.Lock()
-        self.identity = ctypes.create_string_buffer(b"findex-validation")
+        self.identity = ctypes.create_string_buffer(b"codaris-validation")
         self.callback = CALLBACK(self.on_fetch)
         self.key = ctypes.c_longlong()
 
     def register(self) -> None:
-        reg = SyncRegistration(ctypes.sizeof(SyncRegistration), "FindexValidation", "1.0",
+        reg = SyncRegistration(ctypes.sizeof(SyncRegistration), "CodarisValidation", "1.0",
                                ctypes.cast(self.identity, ctypes.c_void_p), len(self.identity.raw), None, 0)
         u = uuid.uuid4()
         reg.ProviderId = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
@@ -211,7 +211,7 @@ def main() -> None:
         "cloud_b.rs": b"fn caller() { cloud_only_marker(); }\n",
         "later.rs": b"pub fn later_local_marker() {}\n",
     }
-    with tempfile.TemporaryDirectory(prefix="findex-cloud-", ignore_cleanup_errors=True) as temp:
+    with tempfile.TemporaryDirectory(prefix="codaris-cloud-", ignore_cleanup_errors=True) as temp:
         root = Path(temp) / "project"
         root.mkdir()
         env = os.environ.copy()
@@ -233,10 +233,10 @@ def main() -> None:
             run(exe, root, env, "search", "cloud_only_marker")
             run(exe, root, env, "context", "who calls cloud_only_marker")
             checks["cli_queries"] = {"downloads": provider.downloads()}
-            texts = mcp(exe, root, env, [("findex_search", {"query": "cloud_only_marker"}),
-                                         ("findex_context", {"task": "who calls cloud_only_marker"}),
-                                         ("findex_find_symbol", {"name": "cloud_only_marker"}),
-                                         ("findex_search", {"query": "local_marker"})])
+            texts = mcp(exe, root, env, [("codaris_search", {"query": "cloud_only_marker"}),
+                                         ("codaris_context", {"task": "who calls cloud_only_marker"}),
+                                         ("codaris_find_symbol", {"name": "cloud_only_marker"}),
+                                         ("codaris_search", {"query": "local_marker"})])
             checks["mcp"] = {"downloads": provider.downloads(), "local_file_found": "local.rs" in texts[3]}
 
             (root / "later.rs").read_bytes()  # the user opens the file: one download

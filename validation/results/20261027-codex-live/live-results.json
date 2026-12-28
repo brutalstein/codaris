@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "codex:requests:JSONDecodeError:exact:findex",
+      "key": "codex:requests:JSONDecodeError:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests:JSONDecodeError:exact",
       "status": "complete",
       "valid": true,
@@ -58,9 +58,9 @@
       "final": "{\"path\":\"src/requests/exceptions.py\",\"line\":31}"
     },
     {
-      "key": "codex:zod:nativeEnumTest:words:findex",
+      "key": "codex:zod:nativeEnumTest:words:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "zod:nativeEnumTest:words",
       "status": "complete",
       "valid": true,

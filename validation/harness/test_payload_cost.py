@@ -43,7 +43,7 @@ class PayloadTests(unittest.TestCase):
         for corpus in ("requests", "zod", "fmt", "ripgrep"):
             for subset in ("new-55", "historical-60"):
                 for mode in MODES:
-                    ours = mode == "findex-compact"
+                    ours = mode == "codaris-compact"
                     tokens = (10 if subset == "new-55" else 30) if ours else 20
                     records.append({"corpus": corpus, "evaluation_set": subset, "mode": mode,
                                     "raw_tokens": tokens, "visible_tokens": tokens, "seconds": .01,

@@ -1,4 +1,4 @@
-"""Shared helpers for the Findex validation harness (stdlib + psutil only).
+"""Shared helpers for the Codaris validation harness (stdlib + psutil only).
 
 Every run writes into validation/results/<UTC>-<sha>/. Nothing here reads
 credentials, Claude session contents or network resources.
@@ -19,12 +19,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 VALIDATION = REPO / "validation"
 def _default_work_dir() -> Path:
-    if os.environ.get("FINDEX_VALIDATION_HOME"):
-        return Path(os.environ["FINDEX_VALIDATION_HOME"])
+    if os.environ.get("CODARIS_VALIDATION_HOME"):
+        return Path(os.environ["CODARIS_VALIDATION_HOME"])
     if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "findex-validation"
+        return Path(os.environ["LOCALAPPDATA"]) / "codaris-validation"
     base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
-    return base / "findex-validation"
+    return base / "codaris-validation"
 
 
 WORK = _default_work_dir()
@@ -32,7 +32,7 @@ CORPORA = WORK / "corpora"
 
 # Pinned, legally redistributable benchmark corpora (shallow clones of tags).
 CORPUS_PINS = {
-    "findex": ("https://github.com/brutalstein/findex.git", "44f1a38", "Rust/mixed, MIT"),
+    "codaris": ("https://github.com/brutalstein/codaris.git", "44f1a38", "Rust/mixed, MIT"),
     "ripgrep": ("https://github.com/BurntSushi/ripgrep.git", "14.1.1", "Rust, MIT/Unlicense"),
     "requests": ("https://github.com/psf/requests.git", "v2.32.3", "Python, Apache-2.0"),
     "zod": ("https://github.com/colinhacks/zod.git", "v3.23.8", "TypeScript, MIT"),
@@ -52,8 +52,8 @@ def git(*args: str, cwd: Path = REPO) -> str:
 
 
 def results_dir(explicit: str | None = None) -> Path:
-    """Reuse FINDEX_RESULTS_DIR so one run-all invocation shares a folder."""
-    chosen = explicit or os.environ.get("FINDEX_RESULTS_DIR")
+    """Reuse CODARIS_RESULTS_DIR so one run-all invocation shares a folder."""
+    chosen = explicit or os.environ.get("CODARIS_RESULTS_DIR")
     if chosen:
         path = Path(chosen)
     else:
@@ -71,7 +71,7 @@ def write_json(path: Path, value) -> None:
 def sanitize(text: str) -> str:
     """Replace private machine paths before anything is committed."""
     for marker, label in (
-        (str(WORK), "%FINDEX_VALIDATION_HOME%"),
+        (str(WORK), "%CODARIS_VALIDATION_HOME%"),
         (os.environ.get("LOCALAPPDATA", "\0"), "%LOCALAPPDATA%"),
         (os.environ.get("XDG_CACHE_HOME", "\0"), "%XDG_CACHE_HOME%"),
         (str(REPO), "%REPO%"),
@@ -188,24 +188,24 @@ def write_checksums(out: Path) -> None:
     (out / "checksums.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def findex_binary(label: str) -> Path:
+def codaris_binary(label: str) -> Path:
     """`current` = this checkout's release build; `baseline` = frozen 44f1a38
     build; `main` = frozen release build of main at caf33fa (vNext baseline)."""
-    exe = "findex.exe" if os.name == "nt" else "findex"
+    exe = "codaris.exe" if os.name == "nt" else "codaris"
     if label == "baseline":
         return WORK / "bin" / "baseline-44f1a38" / exe
     if label == "main":
         return WORK / "bin" / "main-caf33fa" / exe
-    if os.environ.get("FINDEX_BINARY"):
-        return Path(os.environ["FINDEX_BINARY"])
+    if os.environ.get("CODARIS_BINARY"):
+        return Path(os.environ["CODARIS_BINARY"])
     target = Path(os.environ.get("CARGO_TARGET_DIR") or REPO / "target")
     return target / "release" / exe
 
 
 def isolated_env(state_dir: Path) -> dict:
-    """Findex stores its index under FINDEX_STATE_DIR (or OS default); isolate each system/run."""
+    """Codaris stores its index under CODARIS_STATE_DIR (or OS default); isolate each system/run."""
     env = dict(os.environ)
     state_dir.mkdir(parents=True, exist_ok=True)
-    env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
-    env.pop("FINDEX_CLAUDE_CHILD", None)
+    env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+    env.pop("CODARIS_CLAUDE_CHILD", None)
     return env

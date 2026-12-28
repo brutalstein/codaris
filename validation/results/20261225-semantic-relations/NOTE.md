@@ -4,9 +4,9 @@
 
 ## Result
 
-Shipped tool (`findex_trace callers`, asked about every definition), precision / recall / F1 in percent, pooled:
+Shipped tool (`codaris_trace callers`, asked about every definition), precision / recall / F1 in percent, pooled:
 
-| Set | | Findex | Codegraph | Repowise | Codebase Memory | Findex before |
+| Set | | Codaris | Codegraph | Repowise | Codebase Memory | Codaris before |
 |---|---|---|---|---|---|---|
 | Held-out 1, 20 repositories | call edges | **99.7 / 98.0 / 98.9** | 94.8 / 87.2 / 90.9 | 99.9 / 81.6 / 89.8 | 83.8 / 66.6 / 74.2 | 81.5 / 7.6 / 13.9 |
 | | call sites | **99.8 / 97.2 / 98.5** | 94.5 / 75.4 / 83.9 | 99.9 / 77.0 / 87.0 | 82.3 / 36.5 / 50.6 | 81.2 / 37.7 / 51.5 |
@@ -16,23 +16,23 @@ Shipped tool (`findex_trace callers`, asked about every definition), precision /
 | | call sites | **99.1 / 86.6 / 92.4** | 92.7 / 79.9 / 85.8 | 99.3 / 79.3 / 88.2 | 74.5 / 37.0 / 49.4 | 87.7 / 48.1 / 62.1 |
 
 An edge is one caller and one callee; a site is one written call. Codebase Memory records one line per edge, so its site recall is low by design:
-judge it by edges. Codegraph and Repowise are judged from their whole graph, Findex from what the tool answers.
+judge it by edges. Codegraph and Repowise are judged from their whole graph, Codaris from what the tool answers.
 
 ### Two held-out sets, and a rule changed after the second was opened
 
 1. The engine was frozen at `9abc326` and scored once on held-out set 1. Only later did the shipped tools themselves get asked for **chains**:
-   `findex_trace` found 28% of the callers up to three calls away on the development set. The engine knew the links; the walk lost them at constructors and nested functions.
+   `codaris_trace` found 28% of the callers up to three calls away on the development set. The engine knew the links; the walk lost them at constructors and nested functions.
 2. A second set was fixed (the next 12 names of a ranking made before any resolver existed) and committed **before** the repair. The repair also covers
    a package that imports itself by name, a defect seen in held-out set 1 (`sqlparse`). The engine was frozen again at `8c7ed35` and scored once on set 2.
-3. Set 2 as registered makes Findex look bad on call sites: 20,192 of its 20,424 wrong links in ReactiveX/rxjs are one pattern, `({ cold }) => cold(…)`.
-   The type comes from a workspace package that is not built, so TypeScript types `cold` as `any`. Findex reads the package's source and names the method.
+3. Set 2 as registered makes Codaris look bad on call sites: 20,192 of its 20,424 wrong links in ReactiveX/rxjs are one pattern, `({ cold }) => cold(…)`.
+   The type comes from a workspace package that is not built, so TypeScript types `cold` as `any`. Codaris reads the package's source and names the method.
    The benchmark already leaves a call unjudged when the compiler cannot bind it, but it had recorded this name as a plain variable. The oracle now asks for
    its type, and links from names of type `any` are unjudged for every tool. **That rule was written after seeing the result**, so both tables are given.
-   Nothing in Findex was changed after set 2 was opened.
+   Nothing in Codaris was changed after set 2 was opened.
 
 ### Difference to the rivals
 
-F1 points, 95% interval from resampling repositories, shipped Findex minus rival, both held-out sets together (32 repositories):
+F1 points, 95% interval from resampling repositories, shipped Codaris minus rival, both held-out sets together (32 repositories):
 
 | | Edges, as registered | Edges, later rule | Sites, as registered | Sites, later rule | Better edge F1 on |
 |---|---|---|---|---|---|
@@ -48,8 +48,8 @@ Set 1 without its largest repository, by language, and every other pair: `differ
 | **Codegraph** 0.1.2 (`0dbef57`) | **Won** on callers and call edges, also under the registered rule. Call sites: won on set 1; on set 2 lost as registered (77.1 against 85.8), won under the later rule. **Lost** on speed and answer length. Better call-site F1 on `sqlparse` (set 1, before the repair) and `node-lru-cache`, and as registered on `rxjs` |
 | **Repowise** 0.65.0 (`31072c8`) | **Won** on recall and F1 of call edges in both sets. **Tied or slightly behind on precision** (99.9 against 99.7 in set 1). Set 2 call sites: lost as registered, won under the later rule |
 | **Codebase Memory** 0.13.0 | **Won** on call edges in both sets. Its published survey is a graded questionnaire, **not comparable** |
-| Findex before | **Won** everywhere but index size (unchanged) |
-| Impact of a file | **Not decided.** `findex_impact` answers directly; the rivals' figures are their graphs walked by our code. See below |
+| Codaris before | **Won** everywhere but index size (unchanged) |
+| Impact of a file | **Not decided.** `codaris_impact` answers directly; the rivals' figures are their graphs walked by our code. See below |
 
 This covers TypeScript, JavaScript and Python on 32 open-source repositories. It says nothing about other languages.
 
@@ -79,11 +79,11 @@ Asked of the shipped tools. "Before" is `9abc326`, on the development set.
 |---|---|---|---|---|
 | Callers up to 3 calls away: precision / recall | 95.9 / 27.7 | 98.4 / 98.0 | 98.8 / 96.8 | **98.1 / 92.1** |
 | Path between two functions found | 41.6 | 98.1 | 94.9 | **89.1** |
-| `findex_impact`, two steps: precision / recall | 88.9 / 54.0 | 88.3 / 98.1 | 93.1 / 98.2 | **88.5 / 62.0** |
+| `codaris_impact`, two steps: precision / recall | 88.9 / 54.0 | 88.3 / 98.1 | 93.1 / 98.2 | **88.5 / 62.0** |
 
 The before column was graded without leaving unbound steps unjudged, which can lower its precision but not its recall.
 The rivals' graphs walked by the same code on set 2 find 83.9% (Codegraph), 81.8% (Repowise) and 59.1% (Codebase Memory) of the callers at 93.0%, 88.7% and 89.8% precision.
-Impact on set 2 is no better than Codegraph's graph (84.7 / 63.1). `findex_impact` lists at most 32 files; recall counts the 95% of its answers that were not cut.
+Impact on set 2 is no better than Codegraph's graph (84.7 / 63.1). `codaris_impact` lists at most 32 files; recall counts the 95% of its answers that were not cut.
 
 An earlier version of `relations_chains.py` melted a class with a call in its body into one node, for every tool. The figures above are after that was fixed.
 
@@ -91,7 +91,7 @@ An earlier version of `relations_chains.py` melted a class with a call in its bo
 
 Development set, share of calls found, by the kind of name (`relations_kinds.py`):
 
-| | Calls | Before | Codegraph | Repowise | Findex |
+| | Calls | Before | Codegraph | Repowise | Codaris |
 |---|---|---|---|---|---|
 | Method, several definitions share the name | 51,502 | 1.8% | 47.0% | 66.0% | 98.1% |
 | Imported from another file | 36,846 | 50.5% | 92.4% | 97.5% | 99.8% |
@@ -100,7 +100,7 @@ Development set, share of calls found, by the kind of name (`relations_kinds.py`
 | Method of `this` or `self` | 7,354 | 47.7% | 96.9% | 96.5% | 99.1% |
 | Called by another name (alias) | 760 | 0.0% | 26.1% | 30.5% | 94.2% |
 
-| Wrong links, number | Before | Codegraph | Repowise | Findex |
+| Wrong links, number | Before | Codegraph | Repowise | Codaris |
 |---|---|---|---|---|
 | Name from outside the project, linked to a local namesake | 5,641 | 1,117 | 14 | 12 |
 | Another definition of the same name | 1,129 | 3,360 | 328 | 83 |
@@ -141,7 +141,7 @@ Python only, ty 1.5.0 as the imported index and Pyright as the truth, `compiled`
 
 Linux, 4 cores, ranges over click, mobx, pytest, zod and xstate; Repowise on click and mobx only. Questions are callers of one definition over MCP.
 
-| | Findex | Codegraph | Repowise | Codebase Memory | Findex before |
+| | Codaris | Codegraph | Repowise | Codebase Memory | Codaris before |
 |---|---|---|---|---|---|
 | Cold index | 0.3–3.1 s | 0.2–1.9 s | 23–45 s | 2.4–7.6 s | 0.4–2.8 s |
 | Peak memory while indexing | 20–45 MB | 124–253 MB | 416–485 MB | 162–346 MB | 20–46 MB |
@@ -156,14 +156,14 @@ Linux, 4 cores, ranges over click, mobx, pytest, zod and xstate; Repowise on cli
 | Answer, mean tokens (bytes / 4) | 222–284 | **99–158** | 480–601 | 105–130 | 507–857 |
 | Calling files the answer names | 96–99% | 82–97% | 96–99% | 65–79% | 73–99% |
 
-Codegraph stores its edges, so it answers faster and more shortly. Findex works them out when asked: the slowest one in a hundred new questions took up to **1.1 s** (xstate),
+Codegraph stores its edges, so it answers faster and more shortly. Codaris works them out when asked: the slowest one in a hundred new questions took up to **1.1 s** (xstate),
 and its server now uses up to four times the memory it did.
 
 ## Changes to a project, and what was there before
 
 - **Staleness.** Nothing derived is stored, so there is no edge to go stale. Tests compare the answer after edits, renames, deletions, changed imports, a branch
   switched and switched back, a cut-off index and random edits with that of a new index, and check under concurrent edits that no line is cited that was never there
-  (`crates/findex-relations/tests/trace.rs`; run on Windows in CI). These are tests on small projects, not a measured rate.
+  (`crates/codaris-relations/tests/trace.rs`; run on Windows in CI). These are tests on small projects, not a measured rate.
 - **Regions under a token budget.** On its two development benchmarks (167 issues, and Semble's questions) `8c7ed35` and the last build before this work differ by
   at most 0.002 in any score at any budget, with and without the model.
 - **Rust.** Of 1,806 Rust questions 1,803 return the same evidence as before; measured on a build before `9abc326`.
@@ -178,8 +178,8 @@ that the compiler does not confirm.
 
 - Values from installed or generated packages, untyped parameters and pytest fixtures stay unresolved.
 - One defect class left open: a JavaScript function whose `.d.ts` declares it as a constant (`execa`).
-- `import` of a whole SCIP index is refused when one of its files is excluded by Findex (`.github`, names that look sensitive).
-- Files over 512 KiB, ignored folders and build output are not indexed. Variables cannot be asked for with `findex_trace`.
+- `import` of a whole SCIP index is refused when one of its files is excluded by Codaris (`.github`, names that look sensitive).
+- Files over 512 KiB, ignored folders and build output are not indexed. Variables cannot be asked for with `codaris_trace`.
 - When the step budget runs out, whether a name resolves can depend on what was asked before.
 - Compiler answers are the truth here. Where the compiler does not know, nobody is judged. Run-time dispatch is reported as `possible` and not scored as a call.
 - 32 held-out repositories, chosen by hash from a list of 104 well-known ones.
@@ -190,10 +190,10 @@ Split and commits: `validation/golden/relations_corpus.json`. Truth: TypeScript 
 
 ```text
 python validation/harness/relations_corpus.py fetch --split holdout2 --home DIR
-python validation/harness/relations_bench.py run    --home DIR --split holdout2 --tool product=findex --tool codegraph=codegraph --tool repowise=PYTHON --tool cbm=codebase-memory-mcp
+python validation/harness/relations_bench.py run    --home DIR --split holdout2 --tool product=codaris --tool codegraph=codegraph --tool repowise=PYTHON --tool cbm=codebase-memory-mcp
 python validation/harness/relations_bench.py score  --home DIR --split holdout2 --tool product --tool codegraph --against product
-python validation/harness/relations_chains.py       --home DIR --split holdout2 --tool codegraph --shipped findex
-python validation/harness/relations_perf.py         --home DIR --repo pallets/click --tool findex=findex --out perf.json
+python validation/harness/relations_chains.py       --home DIR --split holdout2 --tool codegraph --shipped codaris
+python validation/harness/relations_perf.py         --home DIR --repo pallets/click --tool codaris=codaris --out perf.json
 ```
 
 `*.txt` are the pooled tables, `*.json.gz` every repository. `holdout2-scores` is as registered, `holdout2-any-*` uses the later rule.

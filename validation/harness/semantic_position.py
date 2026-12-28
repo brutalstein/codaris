@@ -48,7 +48,7 @@ CASES = [('disk alias', 3, 'flush'), ('shadowed socket', 4, 'flush'),
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary', type=Path, default=REPO/'target/release/findex.exe')
+    parser.add_argument('--binary', type=Path, default=REPO/'target/release/codaris.exe')
     parser.add_argument('--rust-analyzer', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
@@ -85,7 +85,7 @@ def main() -> None:
                 raise RuntimeError('Position lookup failed: '+result.stderr[-1500:])
             report=json.loads(result.stdout)
             definitions=[s['line'] for s in (report.get('evidence') or {}).get('sites',[]) if s['kind']=='definition']
-            mcp,text,_,error=client.call_tool('findex_graph_symbol',{'path':'src/lib.rs','line':line,'column':column})
+            mcp,text,_,error=client.call_tool('codaris_graph_symbol',{'path':'src/lib.rs','line':line,'column':column})
             passed=report['resolution']=='resolved' and definitions==[definition] and not error and mcp==report
             rows.append({'case':marker,'line':line,'column':column,'gold_definition_line':definition,'pass':passed,'result':report})
             write_json(out/'results.json',{'status':'PASS' if len(rows)==len(CASES) and all(r['pass'] for r in rows) else 'INCOMPLETE_OR_FAIL',

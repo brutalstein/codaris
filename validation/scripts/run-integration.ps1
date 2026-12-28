@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  Claude Code <-> Findex integration (MCP config, --plugin-dir, launcher) -> compatibility.json
+.SYNOPSIS  Claude Code <-> Codaris integration (MCP config, --plugin-dir, launcher) -> compatibility.json
 .DESCRIPTION  Offline checks (CLI, plugin packaging, doctor) always run. Real Claude sessions run
               only with -EnableLiveModelTests and the harness live-model gate (operator approval,
               subscription sign-in, not CI); otherwise they are recorded NOT_RUN or BLOCKED.

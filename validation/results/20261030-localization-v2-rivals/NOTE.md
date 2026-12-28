@@ -4,11 +4,11 @@
 rival indexes the parent commit through its documented surface and receives only the issue title. Graphify:
 `extract --code-only` then `query --budget 8000`. codebase-memory: `index_repository` then `search_graph`. No model or
 API calls. The result file is copied unchanged into `../20261030-localization-v2-baseline` and
-`../20261030-localization-v2-hybrid` so the progress report can read it next to Findex's numbers.
+`../20261030-localization-v2-hybrid` so the progress report can read it next to Codaris's numbers.
 
 | all 55 | hit@1 | hit@3 | hit@10 | gold recall@10 | MRR |
 |---|---:|---:|---:|---:|---:|
-| Findex context (`b767d40c2b`) | 0.345 | 0.727 | 0.800 | 0.761 | 0.538 |
+| Codaris context (`b767d40c2b`) | 0.345 | 0.727 | 0.800 | 0.761 | 0.538 |
 | git grep words | 0.164 | 0.309 | 0.691 | 0.606 | 0.307 |
 | codebase-memory | 0.127 | 0.382 | 0.545 | 0.461 | 0.278 |
 | Graphify | 0.036 | 0.309 | 0.564 | 0.461 | 0.206 |

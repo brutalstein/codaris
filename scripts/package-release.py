@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Deterministic cross-platform release packager for Findex.
+"""Deterministic cross-platform release packager for Codaris.
 
 Packages:
   1. Main CLI + public docs + plugin archive:
-       dist/findex-<platform>.zip (Windows) or .tar.gz (macOS / Linux)
-       dist/findex-<platform>.sha256
+       dist/codaris-<platform>.zip (Windows) or .tar.gz (macOS / Linux)
+       dist/codaris-<platform>.sha256
        dist/sbom-<platform>.cdx.json
   2. Self-contained Claude Code / Codex plugin archive (bundled native binary):
-       dist/findex-claude-plugin-<platform>.zip (Windows) or .tar.gz (macOS / Linux)
-       dist/findex-claude-plugin-<platform>.sha256
+       dist/codaris-claude-plugin-<platform>.zip (Windows) or .tar.gz (macOS / Linux)
+       dist/codaris-claude-plugin-<platform>.sha256
 
 Only public documentation is shipped (internal engineering worklogs and plans
 are excluded). Unix archives preserve executable mode 0755 on the binary and
@@ -71,7 +71,7 @@ def configure_plugin_for_os(plugin_dir: Path, is_windows: bool) -> None:
     if is_windows:
         claude_mcp = {
             "mcpServers": {
-                "findex": {
+                "codaris": {
                     "command": "powershell.exe",
                     "args": [
                         "-NoLogo",
@@ -87,9 +87,9 @@ def configure_plugin_for_os(plugin_dir: Path, is_windows: bool) -> None:
         }
         codex_mcp = {
             "mcpServers": {
-                "findex": {
+                "codaris": {
                     "type": "stdio",
-                    "command": "${PLUGIN_ROOT}\\bin\\findex.exe",
+                    "command": "${PLUGIN_ROOT}\\bin\\codaris.exe",
                     "args": ["mcp"],
                 }
             }
@@ -97,7 +97,7 @@ def configure_plugin_for_os(plugin_dir: Path, is_windows: bool) -> None:
     else:
         claude_mcp = {
             "mcpServers": {
-                "findex": {
+                "codaris": {
                     "command": "/bin/sh",
                     "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start-mcp.sh"],
                 }
@@ -105,9 +105,9 @@ def configure_plugin_for_os(plugin_dir: Path, is_windows: bool) -> None:
         }
         codex_mcp = {
             "mcpServers": {
-                "findex": {
+                "codaris": {
                     "type": "stdio",
-                    "command": "${PLUGIN_ROOT}/bin/findex",
+                    "command": "${PLUGIN_ROOT}/bin/codaris",
                     "args": ["mcp"],
                 }
             }
@@ -146,7 +146,7 @@ def create_archive(source_dir: Path, archive_path: Path, is_windows: bool) -> No
                         info.uname = ""
                         info.gname = ""
                         if item.is_file():
-                            if item.name == "findex" or item.suffix == ".sh":
+                            if item.name == "codaris" or item.suffix == ".sh":
                                 info.mode = 0o755
                             else:
                                 info.mode = 0o644
@@ -166,7 +166,7 @@ def verify_archive(
     actual = sha256_file(archive)
     if actual != expected_digest:
         raise RuntimeError(f"Checksum mismatch for {archive.name}: {actual} != {expected_digest}")
-    with tempfile.TemporaryDirectory(prefix="findex-verify-") as check_dir_raw:
+    with tempfile.TemporaryDirectory(prefix="codaris-verify-") as check_dir_raw:
         check_dir = Path(check_dir_raw)
         if is_windows:
             with zipfile.ZipFile(archive, "r") as zf:
@@ -174,7 +174,7 @@ def verify_archive(
         else:
             with tarfile.open(archive, "r:gz") as tf:
                 for member in tf.getmembers():
-                    if member.name.endswith("/findex") or member.name.endswith(".sh"):
+                    if member.name.endswith("/codaris") or member.name.endswith(".sh"):
                         if (member.mode & 0o111) == 0:
                             raise RuntimeError(f"Missing +x mode on {member.name} in {archive.name}")
                 tf.extractall(check_dir)
@@ -188,7 +188,7 @@ def verify_archive(
                 capture_output=True,
                 text=True,
             )
-            if not proc.stdout.strip().startswith("findex "):
+            if not proc.stdout.strip().startswith("codaris "):
                 raise RuntimeError(f"Unexpected --version output from {archive.name}: {proc.stdout!r}")
 
 
@@ -201,7 +201,7 @@ def tool_version(cmd: list[str]) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Package Findex release archives.")
+    parser = argparse.ArgumentParser(description="Package Codaris release archives.")
     parser.add_argument("--platform", required=True, help="e.g. windows-x64, macos-arm64, linux-x64")
     parser.add_argument("--target", required=True, help="Rust target triple, e.g. x86_64-pc-windows-msvc")
     parser.add_argument("--binary", type=Path, required=True, help="Path to built release binary")
@@ -213,16 +213,16 @@ def main() -> int:
 
     binary = args.binary.resolve(strict=True)
     is_windows = args.platform.startswith("windows-")
-    bin_name = "findex.exe" if is_windows else "findex"
+    bin_name = "codaris.exe" if is_windows else "codaris"
     ext = ".zip" if is_windows else ".tar.gz"
 
     args.out.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="findex-pkg-") as tmp_raw:
+    with tempfile.TemporaryDirectory(prefix="codaris-pkg-") as tmp_raw:
         tmp = Path(tmp_raw)
 
-        # 1. Main release directory: findex/
-        main_dir = tmp / "findex"
+        # 1. Main release directory: codaris/
+        main_dir = tmp / "codaris"
         main_dir.mkdir()
         shutil.copy2(binary, main_dir / bin_name)
         shutil.copytree(REPO / "plugin", main_dir / "plugin")
@@ -256,25 +256,25 @@ def main() -> int:
         ]) + "\n"
         (main_dir / "BUILD-INFO.txt").write_text(build_info, encoding="utf-8", newline="\n")
 
-        main_archive = args.out / f"findex-{args.platform}{ext}"
+        main_archive = args.out / f"codaris-{args.platform}{ext}"
         create_archive(main_dir, main_archive, is_windows)
         main_hash = write_checksum(main_archive)
 
-        # 2. Independently installable Claude Code / Codex plugin bundle: findex-plugin/
-        plugin_dir = tmp / "findex-plugin"
+        # 2. Independently installable Claude Code / Codex plugin bundle: codaris-plugin/
+        plugin_dir = tmp / "codaris-plugin"
         shutil.copytree(REPO / "plugin", plugin_dir)
         configure_plugin_for_os(plugin_dir, is_windows)
         (plugin_dir / "bin").mkdir()
         shutil.copy2(binary, plugin_dir / "bin" / bin_name)
 
-        plugin_archive = args.out / f"findex-claude-plugin-{args.platform}{ext}"
+        plugin_archive = args.out / f"codaris-claude-plugin-{args.platform}{ext}"
         create_archive(plugin_dir, plugin_archive, is_windows)
         plugin_hash = write_checksum(plugin_archive)
 
     if args.verify:
         can_exec = not args.no_exec_verify
-        verify_archive(main_archive, main_hash, is_windows, f"findex/{bin_name}", can_exec)
-        verify_archive(plugin_archive, plugin_hash, is_windows, f"findex-plugin/bin/{bin_name}", can_exec)
+        verify_archive(main_archive, main_hash, is_windows, f"codaris/{bin_name}", can_exec)
+        verify_archive(plugin_archive, plugin_hash, is_windows, f"codaris-plugin/bin/{bin_name}", can_exec)
 
     print(f"Packaged {main_archive.name}  sha256={main_hash}")
     print(f"Packaged {plugin_archive.name}  sha256={plugin_hash}")

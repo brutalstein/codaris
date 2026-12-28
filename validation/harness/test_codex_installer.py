@@ -9,25 +9,25 @@ import subprocess
 import tempfile
 import unittest
 
-from common import REPO, findex_binary
+from common import REPO, codaris_binary
 from mcp_client import McpProcess
 
 
 @unittest.skipUnless(os.name == "nt", "Windows PowerShell Codex installer")
 class WindowsCodexInstallerTests(unittest.TestCase):
     def test_locked_runtime_upgrade_repeat_and_corrupt_cache_preserve_configuration(self):
-        binary = findex_binary("current").resolve()
+        binary = codaris_binary("current").resolve()
         self.assertTrue(binary.is_file(), "Build the release binary before offline validation")
-        with tempfile.TemporaryDirectory(prefix="findex-install-") as folder:
+        with tempfile.TemporaryDirectory(prefix="codaris-install-") as folder:
             root = Path(folder)
             source = root / "Source plugin with spaces"
             shutil.copytree(REPO / "plugin", source, ignore=shutil.ignore_patterns("bin"))
             (source / "bin").mkdir()
-            shutil.copy2(binary, source / "bin/findex.exe")
+            shutil.copy2(binary, source / "bin/codaris.exe")
             appdata = root / "Local App Data"
-            installed = appdata / "Findex/codex-plugin-marketplace/plugin"
+            installed = appdata / "Codaris/codex-plugin-marketplace/plugin"
             (installed / "bin").mkdir(parents=True)
-            legacy = installed / "bin/findex.exe"
+            legacy = installed / "bin/codaris.exe"
             shutil.copy2(binary, legacy)
             config = installed / ".mcp.codex.json"
             config.write_text('{"prior":"preserve if runtime validation fails"}', encoding="utf-8")
@@ -46,9 +46,9 @@ class WindowsCodexInstallerTests(unittest.TestCase):
             try:
                 upgraded = install()
                 self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
-                bound = Path(json.loads(config.read_text(encoding="utf-8"))["mcpServers"]["findex"]["command"])
-                catalog = appdata / "Findex/codex-plugin-marketplace/.agents/plugins/marketplace.json"
-                self.assertEqual(json.loads(catalog.read_text(encoding="utf-8"))["name"], "findex-local")
+                bound = Path(json.loads(config.read_text(encoding="utf-8"))["mcpServers"]["codaris"]["command"])
+                catalog = appdata / "Codaris/codex-plugin-marketplace/.agents/plugins/marketplace.json"
+                self.assertEqual(json.loads(catalog.read_text(encoding="utf-8"))["name"], "codaris-local")
                 digest = hashlib.sha256(binary.read_bytes()).hexdigest()
                 self.assertEqual(bound.parent.name, digest)
                 self.assertEqual(hashlib.sha256(bound.read_bytes()).hexdigest(), digest)
@@ -73,9 +73,9 @@ class WindowsCodexInstallerTests(unittest.TestCase):
 @unittest.skipIf(os.name == "nt", "POSIX Codex installer")
 class UnixCodexInstallerTests(unittest.TestCase):
     def test_unix_install_repeat_and_tampered_runtime_rejection(self):
-        binary = findex_binary("current").resolve()
+        binary = codaris_binary("current").resolve()
         self.assertTrue(binary.is_file(), "Build the release binary before offline validation")
-        with tempfile.TemporaryDirectory(prefix="findex-install-unix-") as folder:
+        with tempfile.TemporaryDirectory(prefix="codaris-install-unix-") as folder:
             root = Path(folder)
             source = root / "Source plugin with spaces"
             shutil.copytree(REPO / "plugin", source, ignore=shutil.ignore_patterns("bin"))
@@ -85,7 +85,7 @@ class UnixCodexInstallerTests(unittest.TestCase):
             fake = root / "fake-codex"
             fake.write_text("#!/bin/sh\necho '{}'\nexit 0\n", encoding="utf-8")
             fake.chmod(0o755)
-            env = dict(os.environ, FINDEX_STATE_DIR=str(state_dir), CODEX_HOME=str(root / "Codex home"))
+            env = dict(os.environ, CODARIS_STATE_DIR=str(state_dir), CODEX_HOME=str(root / "Codex home"))
             argv = ["/bin/sh", str(installer), "--binary", str(binary), "--codex", str(fake)]
 
             def install():
@@ -95,7 +95,7 @@ class UnixCodexInstallerTests(unittest.TestCase):
             res = install()
             self.assertEqual(res.returncode, 0, res.stderr)
             config = state_dir / "codex-plugin-marketplace" / "plugin" / ".mcp.codex.json"
-            bound = Path(json.loads(config.read_text(encoding="utf-8"))["mcpServers"]["findex"]["command"])
+            bound = Path(json.loads(config.read_text(encoding="utf-8"))["mcpServers"]["codaris"]["command"])
             digest = hashlib.sha256(binary.read_bytes()).hexdigest()
             self.assertEqual(bound.parent.name, digest)
             self.assertEqual(hashlib.sha256(bound.read_bytes()).hexdigest(), digest)

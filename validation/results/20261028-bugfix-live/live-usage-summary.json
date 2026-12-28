@@ -4,7 +4,7 @@
   "completed_with_usage": 4,
   "interrupted_without_complete_usage": 1,
   "unstarted_arms": [
-    "ripgrep-2659:findex"
+    "ripgrep-2659:codaris"
   ],
   "valid_bugfix_trials": 0,
   "known_usage_totals": {

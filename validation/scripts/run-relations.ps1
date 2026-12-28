@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  Semantic edge precision: rust-analyzer SCIP -> findex_impact, verified on disk -> relations.json
+.SYNOPSIS  Semantic edge precision: rust-analyzer SCIP -> codaris_impact, verified on disk -> relations.json
 #>
 param([string]$OutDir, [string]$Corpus = 'ripgrep')
 . (Join-Path $PSScriptRoot '_common.ps1')

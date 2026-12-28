@@ -11,13 +11,13 @@ Each tool gets both tasks once. The task selection is saved in `manifest.json`.
 
 | Tool | Valid/correct | Successful MCP calls | Input | Cached input (included in input) | Output | Input + output |
 |---|---:|---:|---:|---:|---:|---:|
-| Findex | 2/2 | 2 | 149210 | 97920 | 317 | 149527 |
+| Codaris | 2/2 | 2 | 149210 | 97920 | 317 | 149527 |
 | Graphify | 2/2 | 3 | 216790 | 155904 | 490 | 217280 |
 | Codebase-memory | 2/2 | 8 | 591285 | 515968 | 1100 | 592385 |
 
-Findex's total client-reported tokens are 31.2% lower than Graphify and 74.8%
+Codaris's total client-reported tokens are 31.2% lower than Graphify and 74.8%
 lower than codebase in **these two tasks**. Uncached input is 51290, 60886 and
-75317 respectively (15.8% and 31.9% lower for Findex). Cache and call-count
+75317 respectively (15.8% and 31.9% lower for Codaris). Cache and call-count
 differences matter. These figures include the Codex client/system context,
 not just navigation responses. Cached input is not added a second time;
 reasoning output is a subset of output and is not added again.
@@ -27,7 +27,7 @@ configuration. `codex login status` reported ChatGPT login before execution;
 the runner strips API/provider environment routes and forces ChatGPT/OpenAI.
 Official Codex owns authentication; no auth files were opened or copied.
 Only the selected server's read tools were exposed. Plugins and project
-instructions were disabled equally for all arms. Findex was told to use
+instructions were disabled equally for all arms. Codaris was told to use
 compact and codebase to use tree/anchored exact lookup, with source verification
 allowed for everyone. All answers were checked against frozen file/line anchors.
 

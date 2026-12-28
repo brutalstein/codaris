@@ -1,6 +1,6 @@
-# findex Validated Comparison Benchmark
+# codaris Validated Comparison Benchmark
 
-**Findex version:** 0.2.0  
+**Codaris version:** 0.2.0  
 **Platform:** Windows 11  
 **Queries tested:** 10  
 
@@ -17,7 +17,7 @@
 
 ## Competitor Comparison (published numbers)
 
-| Tool | Published Claim | findex Equivalent |
+| Tool | Published Claim | codaris Equivalent |
 |------|-----------------|-------------------|
 | CodeGraph | 58% fewer tool calls (median, 7 codebases) | 0 LLM calls, model-free ranking |
 | CodeGraph | 81% fewer tool calls (VS Code 10k files) | Sub-second rank on 700+ files |
@@ -29,12 +29,12 @@
 | Query | Expected File | Found | Rank | Latency |
 |-------|---------------|-------|------|--------|
 | poll_proceed | src/poll.rs | No | - | 0.195s |
-| findex_rank | crates/findex-index/src/rank.rs | No | - | 0.1907s |
-| Tree-sitter | crates/findex-syntax/src/lib.rs | No | - | 0.2004s |
-| blast_radius | crates/findex-relations/src/lib.rs | No | - | 0.2114s |
-| synchronize | crates/findex-index/src/lib.rs | Yes | 4 | 0.1996s |
-| search_symbols | crates/findex-index/src/symbols.rs | Yes | 1 | 0.1889s |
-| is_disallowed_project_path | crates/findex-core/src/lib.rs | Yes | 1 | 0.1913s |
-| redact_secrets | crates/findex-core/src/lib.rs | Yes | 2 | 0.19s |
-| notify | crates/findex-watch/src/lib.rs | Yes | 5 | 0.1957s |
-| SCIP | crates/findex-relations/src/scip_import.rs | Yes | 1 | 0.1993s |
+| codaris_rank | crates/codaris-index/src/rank.rs | No | - | 0.1907s |
+| Tree-sitter | crates/codaris-syntax/src/lib.rs | No | - | 0.2004s |
+| blast_radius | crates/codaris-relations/src/lib.rs | No | - | 0.2114s |
+| synchronize | crates/codaris-index/src/lib.rs | Yes | 4 | 0.1996s |
+| search_symbols | crates/codaris-index/src/symbols.rs | Yes | 1 | 0.1889s |
+| is_disallowed_project_path | crates/codaris-core/src/lib.rs | Yes | 1 | 0.1913s |
+| redact_secrets | crates/codaris-core/src/lib.rs | Yes | 2 | 0.19s |
+| notify | crates/codaris-watch/src/lib.rs | Yes | 5 | 0.1957s |
+| SCIP | crates/codaris-relations/src/scip_import.rs | Yes | 1 | 0.1993s |

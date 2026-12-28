@@ -3,13 +3,13 @@
   "split": "dev",
   "phrasing": "original",
   "semble_commit": "b470e8324fa2c6b942d3b5abf318913f05845fa8",
-  "findex_sha256": "8c8b59bbc7aca02d07c329e343dfd8689c3ae05f4987e4276b9536c68a8ae912",
-  "findex_model": "minishlab/blink-code-16M-int8@fab6ed20",
+  "codaris_sha256": "8c8b59bbc7aca02d07c329e343dfd8689c3ae05f4987e4276b9536c68a8ae912",
+  "codaris_model": "minishlab/blink-code-16M-int8@fab6ed20",
   "split_sha256": "a4d9f2593758a403d06a996dc5358ec8f6e9c44e35fb8062c1892c73c273cdd4",
   "workers": 1,
   "latency_note": "measured with parallel workers; not a speed benchmark",
   "systems": {
-    "findex": {
+    "codaris": {
       "n": 419,
       "ndcg@10": 0.9017,
       "hit@1": 0.8234,
@@ -156,7 +156,7 @@
         "fastapi/dependencies/models.py",
         "fastapi/params.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9066276098484507,
         "hit@1": 1.0,
         "first": 1,
@@ -197,7 +197,7 @@
         "chunk_ndcg@10": 0.6105456988825855
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -210,7 +210,7 @@
         "fastapi/exceptions.py",
         "fastapi/exception_handlers.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -251,7 +251,7 @@
         "chunk_ndcg@10": 0.5249810332008933
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -264,7 +264,7 @@
         "fastapi/routing.py",
         "fastapi/applications.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -305,7 +305,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -318,7 +318,7 @@
         "fastapi/websockets.py",
         "fastapi/routing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8772153153380493,
         "hit@1": 1.0,
         "first": 1,
@@ -359,7 +359,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -372,7 +372,7 @@
         "fastapi/openapi/utils.py",
         "fastapi/openapi/models.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8772153153380493,
         "hit@1": 1.0,
         "first": 1,
@@ -413,7 +413,7 @@
         "chunk_ndcg@10": 0.23719771276929622
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -426,7 +426,7 @@
         "fastapi/middleware/cors.py",
         "fastapi/applications.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -467,7 +467,7 @@
         "chunk_ndcg@10": 0.8503449055347546
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -479,7 +479,7 @@
       "targets": [
         "fastapi/datastructures.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -520,7 +520,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -533,7 +533,7 @@
         "fastapi/encoders.py",
         "fastapi/routing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.38685280723454163,
         "hit@1": 0.0,
         "first": 2,
@@ -574,7 +574,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -586,7 +586,7 @@
       "targets": [
         "fastapi/background.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3333333333333333,
         "hit@1": 0.0,
         "first": 7,
@@ -627,7 +627,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -640,7 +640,7 @@
         "fastapi/security/oauth2.py",
         "fastapi/security/http.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8772153153380493,
         "hit@1": 1.0,
         "first": 1,
@@ -681,7 +681,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -694,7 +694,7 @@
         "fastapi/routing.py",
         "fastapi/encoders.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6131471927654584,
         "hit@1": 1.0,
         "first": 1,
@@ -735,7 +735,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -747,7 +747,7 @@
       "targets": [
         "fastapi/dependencies/utils.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -788,7 +788,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -801,7 +801,7 @@
         "fastapi/concurrency.py",
         "fastapi/routing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -842,7 +842,7 @@
         "chunk_ndcg@10": 0.3065735963827292
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -855,7 +855,7 @@
         "fastapi/routing.py",
         "fastapi/dependencies/utils.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8175295903539445,
         "hit@1": 1.0,
         "first": 1,
@@ -896,7 +896,7 @@
         "chunk_ndcg@10": 0.5437713091520254
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -909,7 +909,7 @@
         "fastapi/dependencies/utils.py",
         "fastapi/routing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -950,7 +950,7 @@
         "chunk_ndcg@10": 0.8503449055347546
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -963,7 +963,7 @@
         "fastapi/params.py",
         "fastapi/param_functions.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1004,7 +1004,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -1016,7 +1016,7 @@
       "targets": [
         "fastapi/exceptions.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1048,7 +1048,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -1060,7 +1060,7 @@
       "targets": [
         "fastapi/routing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1092,7 +1092,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -1104,7 +1104,7 @@
       "targets": [
         "fastapi/background.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1136,7 +1136,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -1148,7 +1148,7 @@
       "targets": [
         "fastapi/security/oauth2.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1180,7 +1180,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.409,
+        "codaris": 0.409,
         "semble": 0.518
       }
     },
@@ -1192,7 +1192,7 @@
       "targets": [
         "pydantic/main.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1233,7 +1233,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1246,7 +1246,7 @@
         "pydantic/fields.py",
         "pydantic/types.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.48247555939075504,
         "hit@1": 0.0,
         "first": 4,
@@ -1287,7 +1287,7 @@
         "chunk_ndcg@10": 0.5706417189553201
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1299,7 +1299,7 @@
       "targets": [
         "pydantic/json_schema.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1340,7 +1340,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1353,7 +1353,7 @@
         "pydantic/functional_validators.py",
         "pydantic/deprecated/class_validators.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.38685280723454163,
         "hit@1": 0.0,
         "first": 2,
@@ -1394,7 +1394,7 @@
         "chunk_ndcg@10": 0.7903864795495061
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1407,7 +1407,7 @@
         "pydantic/functional_serializers.py",
         "pydantic/main.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1448,7 +1448,7 @@
         "chunk_ndcg@10": 0.6509209298071326
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1460,7 +1460,7 @@
       "targets": [
         "pydantic/networks.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1501,7 +1501,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1513,7 +1513,7 @@
       "targets": [
         "pydantic/config.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1554,7 +1554,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1566,7 +1566,7 @@
       "targets": [
         "pydantic/type_adapter.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1607,7 +1607,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1620,7 +1620,7 @@
         "pydantic/aliases.py",
         "pydantic/alias_generators.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3065735963827292,
         "hit@1": 0.0,
         "first": 3,
@@ -1661,7 +1661,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1673,7 +1673,7 @@
       "targets": [
         "pydantic/root_model.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1714,7 +1714,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1727,7 +1727,7 @@
         "pydantic/types.py",
         "pydantic/main.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.2640681225725909,
         "hit@1": 0.0,
         "first": 4,
@@ -1768,7 +1768,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1781,7 +1781,7 @@
         "pydantic/fields.py",
         "pydantic/functional_serializers.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6131471927654584,
         "hit@1": 1.0,
         "first": 1,
@@ -1822,7 +1822,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1834,7 +1834,7 @@
       "targets": [
         "pydantic/main.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1875,7 +1875,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1888,7 +1888,7 @@
         "pydantic/main.py",
         "pydantic/fields.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -1929,7 +1929,7 @@
         "chunk_ndcg@10": 0.6052602440527057
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1942,7 +1942,7 @@
         "pydantic/validate_call_decorator.py",
         "pydantic/decorator.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3065735963827292,
         "hit@1": 0.0,
         "first": 3,
@@ -1983,7 +1983,7 @@
         "chunk_ndcg@10": 0.21840743681816419
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -1995,7 +1995,7 @@
       "targets": [
         "pydantic/main.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2028,7 +2028,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -2040,7 +2040,7 @@
       "targets": [
         "pydantic/functional_validators.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2072,7 +2072,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -2084,7 +2084,7 @@
       "targets": [
         "pydantic/functional_validators.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2116,7 +2116,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -2128,7 +2128,7 @@
       "targets": [
         "pydantic/config.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2161,7 +2161,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -2173,7 +2173,7 @@
       "targets": [
         "pydantic/fields.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2214,7 +2214,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.639,
+        "codaris": 0.639,
         "semble": 0.667
       }
     },
@@ -2227,7 +2227,7 @@
         "lib/core/dispatchRequest.js",
         "lib/adapters/adapters.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -2268,7 +2268,7 @@
         "chunk_ndcg@10": 0.6934264036172708
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2281,7 +2281,7 @@
         "lib/core/InterceptorManager.js",
         "lib/core/Axios.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2322,7 +2322,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2334,7 +2334,7 @@
       "targets": [
         "lib/adapters/http.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -2375,7 +2375,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2388,7 +2388,7 @@
         "lib/core/mergeConfig.js",
         "lib/core/Axios.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2429,7 +2429,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2441,7 +2441,7 @@
       "targets": [
         "lib/core/Axios.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2482,7 +2482,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2494,7 +2494,7 @@
       "targets": [
         "lib/core/InterceptorManager.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2526,7 +2526,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2538,7 +2538,7 @@
       "targets": [
         "lib/core/mergeConfig.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2570,7 +2570,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2582,7 +2582,7 @@
       "targets": [
         "lib/adapters/xhr.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -2623,7 +2623,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2635,7 +2635,7 @@
       "targets": [
         "lib/cancel/CancelToken.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2676,7 +2676,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2688,7 +2688,7 @@
       "targets": [
         "lib/helpers/buildURL.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2729,7 +2729,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2741,7 +2741,7 @@
       "targets": [
         "lib/core/settle.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -2782,7 +2782,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2794,7 +2794,7 @@
       "targets": [
         "lib/defaults/index.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.0,
         "hit@1": 0.0,
         "first": 12,
@@ -2835,7 +2835,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2848,7 +2848,7 @@
         "lib/core/Axios.js",
         "lib/axios.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2889,7 +2889,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2901,7 +2901,7 @@
       "targets": [
         "lib/core/AxiosHeaders.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2942,7 +2942,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -2954,7 +2954,7 @@
       "targets": [
         "lib/core/AxiosError.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -2995,7 +2995,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3008,7 +3008,7 @@
         "lib/core/dispatchRequest.js",
         "lib/defaults/index.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5802792108518124,
         "hit@1": 0.0,
         "first": 2,
@@ -3049,7 +3049,7 @@
         "chunk_ndcg@10": 0.6052602440527057
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3061,7 +3061,7 @@
       "targets": [
         "lib/utils.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3102,7 +3102,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3114,7 +3114,7 @@
       "targets": [
         "lib/cancel/CancelToken.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3146,7 +3146,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3158,7 +3158,7 @@
       "targets": [
         "lib/core/AxiosError.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3190,7 +3190,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3202,7 +3202,7 @@
       "targets": [
         "lib/core/AxiosHeaders.js"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3234,7 +3234,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.374,
+        "codaris": 0.374,
         "semble": 0.42
       }
     },
@@ -3246,7 +3246,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3287,7 +3287,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3299,7 +3299,7 @@
       "targets": [
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3340,7 +3340,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3353,7 +3353,7 @@
         "bash_completions.go",
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6934264036172708,
         "hit@1": 0.0,
         "first": 2,
@@ -3394,7 +3394,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3406,7 +3406,7 @@
       "targets": [
         "args.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3447,7 +3447,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3459,7 +3459,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3500,7 +3500,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3512,7 +3512,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3553,7 +3553,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3566,7 +3566,7 @@
         "zsh_completions.go",
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3607,7 +3607,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3620,7 +3620,7 @@
         "fish_completions.go",
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3661,7 +3661,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3674,7 +3674,7 @@
         "powershell_completions.go",
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3715,7 +3715,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3727,7 +3727,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3768,7 +3768,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3780,7 +3780,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3821,7 +3821,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3833,7 +3833,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3874,7 +3874,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3886,7 +3886,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3927,7 +3927,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3939,7 +3939,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -3980,7 +3980,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -3992,7 +3992,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4033,7 +4033,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4045,7 +4045,7 @@
       "targets": [
         "args.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4086,7 +4086,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4098,7 +4098,7 @@
       "targets": [
         "completions.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4130,7 +4130,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4142,7 +4142,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -4183,7 +4183,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4195,7 +4195,7 @@
       "targets": [
         "command.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4236,7 +4236,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4249,7 +4249,7 @@
         "doc/md_docs.go",
         "doc/man_docs.go"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4290,7 +4290,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.446,
+        "codaris": 0.446,
         "semble": 0.474
       }
     },
@@ -4302,7 +4302,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/Gson.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4343,7 +4343,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4355,7 +4355,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/GsonBuilder.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -4396,7 +4396,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4408,7 +4408,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4449,7 +4449,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4461,7 +4461,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/TypeAdapter.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4494,7 +4494,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4506,7 +4506,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/JsonParser.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4538,7 +4538,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4550,7 +4550,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/stream/JsonReader.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4591,7 +4591,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4603,7 +4603,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/stream/JsonWriter.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4644,7 +4644,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4656,7 +4656,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/reflect/TypeToken.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4697,7 +4697,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4710,7 +4710,7 @@
         "gson/src/main/java/com/google/gson/ExclusionStrategy.java",
         "gson/src/main/java/com/google/gson/GsonBuilder.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4751,7 +4751,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4763,7 +4763,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/FieldNamingPolicy.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4804,7 +4804,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4817,7 +4817,7 @@
         "gson/src/main/java/com/google/gson/GsonBuilder.java",
         "gson/src/main/java/com/google/gson/Gson.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6052602440527057,
         "hit@1": 0.0,
         "first": 2,
@@ -4858,7 +4858,7 @@
         "chunk_ndcg@10": 0.3065735963827292
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4871,7 +4871,7 @@
         "gson/src/main/java/com/google/gson/Gson.java",
         "gson/src/main/java/com/google/gson/GsonBuilder.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -4912,7 +4912,7 @@
         "chunk_ndcg@10": 0.448643819352159
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4924,7 +4924,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/JsonElement.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -4965,7 +4965,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -4977,7 +4977,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/JsonArray.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -5018,7 +5018,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5030,7 +5030,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/JsonObject.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5071,7 +5071,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5084,7 +5084,7 @@
         "gson/src/main/java/com/google/gson/Gson.java",
         "gson/src/main/java/com/google/gson/GsonBuilder.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.2640681225725909,
         "hit@1": 0.0,
         "first": 4,
@@ -5125,7 +5125,7 @@
         "chunk_ndcg@10": 0.46845052016107697
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5137,7 +5137,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/GsonBuilder.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5169,7 +5169,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5181,7 +5181,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/reflect/TypeToken.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5213,7 +5213,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5225,7 +5225,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/stream/JsonReader.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5258,7 +5258,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5270,7 +5270,7 @@
       "targets": [
         "gson/src/main/java/com/google/gson/JsonObject.java"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5302,7 +5302,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.848,
+        "codaris": 0.848,
         "semble": 0.695
       }
     },
@@ -5314,7 +5314,7 @@
       "targets": [
         "src/Monolog/Logger.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5355,7 +5355,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5367,7 +5367,7 @@
       "targets": [
         "src/Monolog/Handler/StreamHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5408,7 +5408,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5420,7 +5420,7 @@
       "targets": [
         "src/Monolog/Formatter/LineFormatter.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5461,7 +5461,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5473,7 +5473,7 @@
       "targets": [
         "src/Monolog/Formatter/JsonFormatter.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5514,7 +5514,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5526,7 +5526,7 @@
       "targets": [
         "src/Monolog/Logger.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5567,7 +5567,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5579,7 +5579,7 @@
       "targets": [
         "src/Monolog/Handler/StreamHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5611,7 +5611,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5623,7 +5623,7 @@
       "targets": [
         "src/Monolog/Formatter/JsonFormatter.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5655,7 +5655,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5668,7 +5668,7 @@
         "src/Monolog/Logger.php",
         "src/Monolog/Handler/AbstractHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6131471927654584,
         "hit@1": 1.0,
         "first": 1,
@@ -5709,7 +5709,7 @@
         "chunk_ndcg@10": 0.7977228895450266
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5722,7 +5722,7 @@
         "src/Monolog/Handler/RotatingFileHandler.php",
         "src/Monolog/Handler/StreamHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -5763,7 +5763,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5775,7 +5775,7 @@
       "targets": [
         "src/Monolog/Handler/SyslogHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5816,7 +5816,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5828,7 +5828,7 @@
       "targets": [
         "src/Monolog/Handler/FilterHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5869,7 +5869,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5881,7 +5881,7 @@
       "targets": [
         "src/Monolog/Handler/GroupHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5922,7 +5922,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5934,7 +5934,7 @@
       "targets": [
         "src/Monolog/Processor/PsrLogMessageProcessor.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -5975,7 +5975,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -5987,7 +5987,7 @@
       "targets": [
         "src/Monolog/Processor/IntrospectionProcessor.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6028,7 +6028,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6040,7 +6040,7 @@
       "targets": [
         "src/Monolog/Formatter/NormalizerFormatter.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6081,7 +6081,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6094,7 +6094,7 @@
         "src/Monolog/Handler/AbstractProcessingHandler.php",
         "src/Monolog/Handler/AbstractHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6131471927654584,
         "hit@1": 1.0,
         "first": 1,
@@ -6135,7 +6135,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6148,7 +6148,7 @@
         "src/Monolog/Logger.php",
         "src/Monolog/Handler/AbstractHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6189,7 +6189,7 @@
         "chunk_ndcg@10": 0.41183384043543503
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6202,7 +6202,7 @@
         "src/Monolog/Formatter/LineFormatter.php",
         "src/Monolog/Formatter/NormalizerFormatter.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5802792108518124,
         "hit@1": 0.0,
         "first": 2,
@@ -6243,7 +6243,7 @@
         "chunk_ndcg@10": 0.18457569677956817
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6255,7 +6255,7 @@
       "targets": [
         "src/Monolog/Handler/RotatingFileHandler.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6287,7 +6287,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6299,7 +6299,7 @@
       "targets": [
         "src/Monolog/Processor/PsrLogMessageProcessor.php"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6331,7 +6331,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.539,
+        "codaris": 0.539,
         "semble": 0.479
       }
     },
@@ -6343,7 +6343,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6378,7 +6378,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6390,7 +6390,7 @@
       "targets": [
         "lib/sinatra/main.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -6425,7 +6425,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6437,7 +6437,7 @@
       "targets": [
         "lib/sinatra/show_exceptions.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6472,7 +6472,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6484,7 +6484,7 @@
       "targets": [
         "lib/sinatra/middleware/logger.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -6519,7 +6519,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6531,7 +6531,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6566,7 +6566,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6578,7 +6578,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6613,7 +6613,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6625,7 +6625,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6660,7 +6660,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6672,7 +6672,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6707,7 +6707,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6719,7 +6719,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6754,7 +6754,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6766,7 +6766,7 @@
       "targets": [
         "lib/sinatra/indifferent_hash.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6801,7 +6801,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6813,7 +6813,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6842,7 +6842,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6855,7 +6855,7 @@
         "lib/sinatra/main.rb",
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6885,7 +6885,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6897,7 +6897,7 @@
       "targets": [
         "lib/sinatra/show_exceptions.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6926,7 +6926,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6938,7 +6938,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -6973,7 +6973,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -6985,7 +6985,7 @@
       "targets": [
         "lib/sinatra/indifferent_hash.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7014,7 +7014,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7027,7 +7027,7 @@
         "lib/sinatra/main.rb",
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7062,7 +7062,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7074,7 +7074,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7109,7 +7109,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7121,7 +7121,7 @@
       "targets": [
         "lib/sinatra/show_exceptions.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7156,7 +7156,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7168,7 +7168,7 @@
       "targets": [
         "lib/sinatra/base.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7203,7 +7203,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7215,7 +7215,7 @@
       "targets": [
         "lib/sinatra/indifferent_hash.rb"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7244,7 +7244,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.245,
+        "codaris": 0.245,
         "semble": 0.406
       }
     },
@@ -7257,7 +7257,7 @@
         "src/MessagePack/MessagePackSerializer.cs",
         "src/MessagePack/MessagePackWriter.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3065735963827292,
         "hit@1": 0.0,
         "first": 3,
@@ -7298,7 +7298,7 @@
         "chunk_ndcg@10": 0.23719771276929622
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7311,7 +7311,7 @@
         "src/MessagePack/MessagePackSerializer.cs",
         "src/MessagePack/MessagePackReader.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.4911492931622974,
         "hit@1": 0.0,
         "first": 3,
@@ -7352,7 +7352,7 @@
         "chunk_ndcg@10": 0.21840743681816419
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7365,7 +7365,7 @@
         "src/MessagePack/IFormatterResolver.cs",
         "src/MessagePack/Resolvers/CompositeResolver.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8175295903539445,
         "hit@1": 1.0,
         "first": 1,
@@ -7406,7 +7406,7 @@
         "chunk_ndcg@10": 0.5437713091520254
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7418,7 +7418,7 @@
       "targets": [
         "src/MessagePack/Resolvers/DynamicObjectResolver.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7459,7 +7459,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7471,7 +7471,7 @@
       "targets": [
         "src/MessagePack/Formatters/CollectionFormatter.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7512,7 +7512,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7524,7 +7524,7 @@
       "targets": [
         "src/MessagePack/Resolvers/DynamicUnionResolver.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7565,7 +7565,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7577,7 +7577,7 @@
       "targets": [
         "src/MessagePack/MessagePackSerializerOptions.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7618,7 +7618,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7632,7 +7632,7 @@
         "src/MessagePack/Formatters/GenericEnumFormatter`1.cs",
         "src/MessagePack/Formatters/EnumAsStringFormatter`1.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9325210919548239,
         "hit@1": 1.0,
         "first": 1,
@@ -7673,7 +7673,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7685,7 +7685,7 @@
       "targets": [
         "src/MessagePack/MessagePackStreamReader.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7726,7 +7726,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7739,7 +7739,7 @@
         "src/MessagePack/SequencePool.cs",
         "src/MessagePack/BufferWriter.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -7780,7 +7780,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7792,7 +7792,7 @@
       "targets": [
         "src/MessagePack/MessagePackSerializer.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -7833,7 +7833,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7845,7 +7845,7 @@
       "targets": [
         "src/MessagePack/MessagePackSerializer.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7880,7 +7880,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7892,7 +7892,7 @@
       "targets": [
         "src/MessagePack/MessagePackReader.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7924,7 +7924,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7936,7 +7936,7 @@
       "targets": [
         "src/MessagePack/Formatters/IMessagePackFormatter`1.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -7968,7 +7968,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -7980,7 +7980,7 @@
       "targets": [
         "src/MessagePack/Resolvers/CompositeResolver.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8012,7 +8012,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8024,7 +8024,7 @@
       "targets": [
         "src/MessagePack/MessagePackSerializerOptions.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8056,7 +8056,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8068,7 +8068,7 @@
       "targets": [
         "src/MessagePack/Resolvers/StandardResolver.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8100,7 +8100,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8112,7 +8112,7 @@
       "targets": [
         "src/MessagePack/MessagePackCode.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8153,7 +8153,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8165,7 +8165,7 @@
       "targets": [
         "src/MessagePack/MessagePackSecurity.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8206,7 +8206,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8218,7 +8218,7 @@
       "targets": [
         "src/MessagePack/MessagePackSecurity.cs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8250,7 +8250,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.753,
+        "codaris": 0.753,
         "semble": 0.725
       }
     },
@@ -8262,7 +8262,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8303,7 +8303,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8315,7 +8315,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8356,7 +8356,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8368,7 +8368,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8409,7 +8409,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8422,7 +8422,7 @@
         "src/click/decorators.py",
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8463,7 +8463,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8475,7 +8475,7 @@
       "targets": [
         "src/click/types.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8516,7 +8516,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8528,7 +8528,7 @@
       "targets": [
         "src/click/exceptions.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8569,7 +8569,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8581,7 +8581,7 @@
       "targets": [
         "src/click/formatting.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8622,7 +8622,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8634,7 +8634,7 @@
       "targets": [
         "src/click/testing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8675,7 +8675,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8687,7 +8687,7 @@
       "targets": [
         "src/click/termui.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8728,7 +8728,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8740,7 +8740,7 @@
       "targets": [
         "src/click/globals.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8781,7 +8781,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8793,7 +8793,7 @@
       "targets": [
         "src/click/parser.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8834,7 +8834,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8846,7 +8846,7 @@
       "targets": [
         "src/click/shell_completion.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8887,7 +8887,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8900,7 +8900,7 @@
         "src/click/decorators.py",
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8941,7 +8941,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -8953,7 +8953,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -8994,7 +8994,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9006,7 +9006,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9047,7 +9047,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9059,7 +9059,7 @@
       "targets": [
         "src/click/types.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9100,7 +9100,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9112,7 +9112,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9153,7 +9153,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9165,7 +9165,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9206,7 +9206,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9218,7 +9218,7 @@
       "targets": [
         "src/click/core.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9259,7 +9259,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9271,7 +9271,7 @@
       "targets": [
         "src/click/testing.py"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9303,7 +9303,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.295,
+        "codaris": 0.295,
         "semble": 0.432
       }
     },
@@ -9315,7 +9315,7 @@
       "targets": [
         "serde_core/src/ser/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9356,7 +9356,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9368,7 +9368,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9409,7 +9409,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9421,7 +9421,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9462,7 +9462,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9474,7 +9474,7 @@
       "targets": [
         "serde_core/src/ser/impls.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3562071871080222,
         "hit@1": 0.0,
         "first": 6,
@@ -9515,7 +9515,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9527,7 +9527,7 @@
       "targets": [
         "serde_core/src/de/impls.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.38685280723454163,
         "hit@1": 0.0,
         "first": 5,
@@ -9568,7 +9568,7 @@
         "chunk_ndcg@10": 0.31546487678572877
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9580,7 +9580,7 @@
       "targets": [
         "serde_core/src/de/value.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9621,7 +9621,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9633,7 +9633,7 @@
       "targets": [
         "serde_core/src/de/ignored_any.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9674,7 +9674,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9686,7 +9686,7 @@
       "targets": [
         "serde_derive/src/ser.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -9727,7 +9727,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9740,7 +9740,7 @@
         "serde_derive/src/de.rs",
         "serde_derive/src/internals/ast.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.20438239758848611,
         "hit@1": 0.0,
         "first": 7,
@@ -9781,7 +9781,7 @@
         "chunk_ndcg@10": 0.39564672360221187
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9793,7 +9793,7 @@
       "targets": [
         "serde_derive/src/internals/attr.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9834,7 +9834,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9846,7 +9846,7 @@
       "targets": [
         "serde_core/src/ser/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9887,7 +9887,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9899,7 +9899,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -9940,7 +9940,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -9952,7 +9952,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -9993,7 +9993,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10005,7 +10005,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10046,7 +10046,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10058,7 +10058,7 @@
       "targets": [
         "serde_derive/src/lib.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10099,7 +10099,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10111,7 +10111,7 @@
       "targets": [
         "serde_derive/src/internals/ast.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10152,7 +10152,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10164,7 +10164,7 @@
       "targets": [
         "serde_core/src/ser/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10205,7 +10205,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10217,7 +10217,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10258,7 +10258,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10270,7 +10270,7 @@
       "targets": [
         "serde_core/src/ser/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10311,7 +10311,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10323,7 +10323,7 @@
       "targets": [
         "serde_core/src/de/mod.rs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10364,7 +10364,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.698,
+        "codaris": 0.698,
         "semble": 0.657
       }
     },
@@ -10377,7 +10377,7 @@
         "include/nlohmann/json.hpp",
         "include/nlohmann/detail/value_t.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8065735963827293,
         "hit@1": 1.0,
         "first": 1,
@@ -10418,7 +10418,7 @@
         "chunk_ndcg@10": 0.8065735963827293
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10431,7 +10431,7 @@
         "include/nlohmann/detail/input/parser.hpp",
         "include/nlohmann/detail/input/lexer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -10472,7 +10472,7 @@
         "chunk_ndcg@10": 0.8315546295836225
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10484,7 +10484,7 @@
       "targets": [
         "include/nlohmann/detail/input/lexer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10525,7 +10525,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10537,7 +10537,7 @@
       "targets": [
         "include/nlohmann/detail/output/serializer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10578,7 +10578,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10590,7 +10590,7 @@
       "targets": [
         "include/nlohmann/adl_serializer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10631,7 +10631,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10643,7 +10643,7 @@
       "targets": [
         "include/nlohmann/detail/exceptions.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10684,7 +10684,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10697,7 +10697,7 @@
         "include/nlohmann/detail/conversions/from_json.hpp",
         "include/nlohmann/adl_serializer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -10738,7 +10738,7 @@
         "chunk_ndcg@10": 0.8503449055347546
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10751,7 +10751,7 @@
         "include/nlohmann/detail/conversions/to_json.hpp",
         "include/nlohmann/adl_serializer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6934264036172708,
         "hit@1": 0.0,
         "first": 2,
@@ -10792,7 +10792,7 @@
         "chunk_ndcg@10": 0.5706417189553201
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10804,7 +10804,7 @@
       "targets": [
         "include/nlohmann/detail/json_pointer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10845,7 +10845,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10857,7 +10857,7 @@
       "targets": [
         "include/nlohmann/ordered_map.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10898,7 +10898,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10910,7 +10910,7 @@
       "targets": [
         "include/nlohmann/detail/meta/type_traits.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -10951,7 +10951,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -10964,7 +10964,7 @@
         "include/nlohmann/detail/input/json_sax.hpp",
         "include/nlohmann/detail/input/parser.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11005,7 +11005,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11017,7 +11017,7 @@
       "targets": [
         "include/nlohmann/detail/value_t.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -11058,7 +11058,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11071,7 +11071,7 @@
         "include/nlohmann/detail/output/binary_writer.hpp",
         "include/nlohmann/detail/input/binary_reader.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11112,7 +11112,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11124,7 +11124,7 @@
       "targets": [
         "include/nlohmann/json.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11165,7 +11165,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11177,7 +11177,7 @@
       "targets": [
         "include/nlohmann/json.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11218,7 +11218,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11230,7 +11230,7 @@
       "targets": [
         "include/nlohmann/detail/iterators/iter_impl.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -11271,7 +11271,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11283,7 +11283,7 @@
       "targets": [
         "include/nlohmann/json.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11315,7 +11315,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11327,7 +11327,7 @@
       "targets": [
         "include/nlohmann/detail/json_pointer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11359,7 +11359,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11371,7 +11371,7 @@
       "targets": [
         "include/nlohmann/adl_serializer.hpp"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11404,7 +11404,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.432,
+        "codaris": 0.432,
         "semble": 0.553
       }
     },
@@ -11416,7 +11416,7 @@
       "targets": [
         "packages/vitest/src/node/core.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -11457,7 +11457,7 @@
         "chunk_ndcg@10": 0.2890648263178879
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11469,7 +11469,7 @@
       "targets": [
         "packages/vitest/src/node/pools/pool.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11510,7 +11510,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11522,7 +11522,7 @@
       "targets": [
         "packages/vitest/src/node/ast-collect.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11563,7 +11563,7 @@
         "chunk_ndcg@10": 0.3333333333333333
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11575,7 +11575,7 @@
       "targets": [
         "packages/vitest/src/integrations/chai/index.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11616,7 +11616,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11628,7 +11628,7 @@
       "targets": [
         "packages/vitest/src/integrations/vi.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11669,7 +11669,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11681,7 +11681,7 @@
       "targets": [
         "packages/vitest/src/integrations/snapshot/chai.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -11722,7 +11722,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11734,7 +11734,7 @@
       "targets": [
         "packages/vitest/src/node/coverage.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -11775,7 +11775,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11787,7 +11787,7 @@
       "targets": [
         "packages/vitest/src/node/types/config.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -11828,7 +11828,7 @@
         "chunk_ndcg@10": 0.2890648263178879
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11840,7 +11840,7 @@
       "targets": [
         "packages/vitest/src/node/test-run.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -11881,7 +11881,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11894,7 +11894,7 @@
         "packages/vitest/src/node/types/reporter.ts",
         "packages/vitest/src/node/reporters/index.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6131471927654584,
         "hit@1": 1.0,
         "first": 1,
@@ -11935,7 +11935,7 @@
         "chunk_ndcg@10": 0.3065735963827292
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -11947,7 +11947,7 @@
       "targets": [
         "packages/vitest/src/runtime/workers/init.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.3010299956639812,
         "hit@1": 0.0,
         "first": 9,
@@ -11988,7 +11988,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12000,7 +12000,7 @@
       "targets": [
         "packages/vitest/src/runtime/moduleRunner/moduleMocker.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12041,7 +12041,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12053,7 +12053,7 @@
       "targets": [
         "packages/vitest/src/utils/tasks.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.0,
         "hit@1": 0.0,
         "first": null,
@@ -12094,7 +12094,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12106,7 +12106,7 @@
       "targets": [
         "packages/vitest/src/integrations/mock/timers.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12147,7 +12147,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12159,7 +12159,7 @@
       "targets": [
         "packages/vitest/src/node/state.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12200,7 +12200,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12212,7 +12212,7 @@
       "targets": [
         "packages/vitest/src/node/project.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -12253,7 +12253,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12265,7 +12265,7 @@
       "targets": [
         "packages/vitest/src/node/watcher.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12306,7 +12306,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12318,7 +12318,7 @@
       "targets": [
         "packages/vitest/src/node/core.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12359,7 +12359,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12371,7 +12371,7 @@
       "targets": [
         "packages/vitest/src/node/project.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12412,7 +12412,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12424,7 +12424,7 @@
       "targets": [
         "packages/vitest/src/node/state.ts"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12456,7 +12456,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.756,
+        "codaris": 0.756,
         "semble": 0.645
       }
     },
@@ -12468,7 +12468,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Table.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12509,7 +12509,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12521,7 +12521,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Column.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -12562,7 +12562,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12574,7 +12574,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/AbstractQuery.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -12615,7 +12615,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12628,7 +12628,7 @@
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Transaction.kt",
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/transactions/Transactions.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12669,7 +12669,7 @@
         "chunk_ndcg@10": 0.2640681225725909
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12681,7 +12681,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/DatabaseApi.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12722,7 +12722,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12734,7 +12734,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/statements/InsertStatement.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -12775,7 +12775,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12788,7 +12788,7 @@
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/statements/UpdateStatement.kt",
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/statements/DeleteStatement.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6509209298071326,
         "hit@1": 0.0,
         "first": 2,
@@ -12829,7 +12829,7 @@
         "chunk_ndcg@10": 0.6934264036172708
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12841,7 +12841,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Op.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12882,7 +12882,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12894,7 +12894,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Function.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -12935,7 +12935,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -12948,7 +12948,7 @@
         "exposed-jdbc/src/main/kotlin/org/jetbrains/exposed/v1/jdbc/SchemaUtils.kt",
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/SchemaUtilityApi.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.38685280723454163,
         "hit@1": 0.0,
         "first": 2,
@@ -12989,7 +12989,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13001,7 +13001,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Expression.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13042,7 +13042,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13054,7 +13054,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/vendors/DatabaseDialect.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13095,7 +13095,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13107,7 +13107,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/ResultRow.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13148,7 +13148,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13160,7 +13160,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Constraints.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -13201,7 +13201,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13213,7 +13213,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/ColumnType.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13254,7 +13254,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13266,7 +13266,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/statements/UpsertStatement.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13307,7 +13307,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13319,7 +13319,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Exceptions.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13360,7 +13360,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13372,7 +13372,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Table.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13413,7 +13413,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13425,7 +13425,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/Transaction.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13466,7 +13466,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13478,7 +13478,7 @@
       "targets": [
         "exposed-core/src/main/kotlin/org/jetbrains/exposed/v1/core/ResultRow.kt"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13510,7 +13510,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.411,
+        "codaris": 0.411,
         "semble": 0.558
       }
     },
@@ -13522,7 +13522,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Encoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13563,7 +13563,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13575,7 +13575,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Decoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13616,7 +13616,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13628,7 +13628,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Json.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13669,7 +13669,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13681,7 +13681,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Codec.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13722,7 +13722,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13734,7 +13734,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/HCursor.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13775,7 +13775,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13787,7 +13787,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/ACursor.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13828,7 +13828,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13840,7 +13840,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/JsonObject.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13881,7 +13881,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13893,7 +13893,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/JsonNumber.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13934,7 +13934,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13946,7 +13946,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Encoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -13987,7 +13987,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -13999,7 +13999,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Printer.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14040,7 +14040,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14052,7 +14052,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Decoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14093,7 +14093,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14105,7 +14105,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Decoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14146,7 +14146,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14158,7 +14158,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Parser.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -14199,7 +14199,7 @@
         "chunk_ndcg@10": 0.3333333333333333
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14211,7 +14211,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/KeyEncoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14252,7 +14252,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14264,7 +14264,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Error.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14305,7 +14305,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14317,7 +14317,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/HCursor.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -14358,7 +14358,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14370,7 +14370,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Encoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14411,7 +14411,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14423,7 +14423,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Decoder.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14464,7 +14464,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14476,7 +14476,7 @@
       "targets": [
         "modules/core/shared/src/main/scala/io/circe/Json.scala"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14517,7 +14517,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.265,
+        "codaris": 0.265,
         "semble": 0.461
       }
     },
@@ -14529,7 +14529,7 @@
       "targets": [
         "Sources/Vapor/Application.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14570,7 +14570,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14583,7 +14583,7 @@
         "Sources/Vapor/Routing/RoutesBuilder+Method.swift",
         "Sources/Vapor/Routing/RoutesBuilder.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5706417189553201,
         "hit@1": 0.0,
         "first": 3,
@@ -14624,7 +14624,7 @@
         "chunk_ndcg@10": 0.8772153153380493
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14636,7 +14636,7 @@
       "targets": [
         "Sources/Vapor/Request/Request.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14677,7 +14677,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14689,7 +14689,7 @@
       "targets": [
         "Sources/Vapor/Response/Response.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14730,7 +14730,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14742,7 +14742,7 @@
       "targets": [
         "Sources/Vapor/Content/Content.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -14783,7 +14783,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14795,7 +14795,7 @@
       "targets": [
         "Sources/Vapor/Middleware/Middleware.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14836,7 +14836,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14848,7 +14848,7 @@
       "targets": [
         "Sources/Vapor/Utilities/Storage.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -14889,7 +14889,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14901,7 +14901,7 @@
       "targets": [
         "Sources/Vapor/Routing/RoutesBuilder+WebSocket.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -14942,7 +14942,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -14954,7 +14954,7 @@
       "targets": [
         "Sources/Vapor/Error/Abort.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -14995,7 +14995,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15008,7 +15008,7 @@
         "Sources/Vapor/Sessions/Session.swift",
         "Sources/Vapor/Sessions/SessionsMiddleware.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5012658353418871,
         "hit@1": 0.0,
         "first": 4,
@@ -15049,7 +15049,7 @@
         "chunk_ndcg@10": 0.5714285040141098
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15061,7 +15061,7 @@
       "targets": [
         "Sources/Vapor/Validation/Validations.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15102,7 +15102,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15115,7 +15115,7 @@
         "Sources/Vapor/Routing/RoutesBuilder+Group.swift",
         "Sources/Vapor/Routing/RouteCollection.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15156,7 +15156,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15168,7 +15168,7 @@
       "targets": [
         "Sources/Vapor/Middleware/FileMiddleware.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15209,7 +15209,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15222,7 +15222,7 @@
         "Sources/Vapor/Commands/ServeCommand.swift",
         "Sources/Vapor/HTTP/Server/HTTPServer.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -15263,7 +15263,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15275,7 +15275,7 @@
       "targets": [
         "Sources/Vapor/Environment/Environment.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15316,7 +15316,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15328,7 +15328,7 @@
       "targets": [
         "Sources/Vapor/Middleware/CORSMiddleware.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15369,7 +15369,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15382,7 +15382,7 @@
         "Sources/Vapor/HTTP/HTTPStatus.swift",
         "Sources/Vapor/HTTP/Headers/HTTPMediaType.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -15423,7 +15423,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15435,7 +15435,7 @@
       "targets": [
         "Sources/Vapor/Application.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15476,7 +15476,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15488,7 +15488,7 @@
       "targets": [
         "Sources/Vapor/Request/Request.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15529,7 +15529,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15541,7 +15541,7 @@
       "targets": [
         "Sources/Vapor/Middleware/Middleware.swift"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15582,7 +15582,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.287,
+        "codaris": 0.287,
         "semble": 0.628
       }
     },
@@ -15594,7 +15594,7 @@
       "targets": [
         "lib/plug/conn.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15635,7 +15635,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15647,7 +15647,7 @@
       "targets": [
         "lib/plug/builder.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15688,7 +15688,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15700,7 +15700,7 @@
       "targets": [
         "lib/plug/router.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15741,7 +15741,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15753,7 +15753,7 @@
       "targets": [
         "lib/plug/parsers.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15794,7 +15794,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15806,7 +15806,7 @@
       "targets": [
         "lib/plug/parsers/json.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15847,7 +15847,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15859,7 +15859,7 @@
       "targets": [
         "lib/plug/parsers/urlencoded.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -15900,7 +15900,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15912,7 +15912,7 @@
       "targets": [
         "lib/plug/parsers/multipart.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -15953,7 +15953,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -15965,7 +15965,7 @@
       "targets": [
         "lib/plug/session.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16006,7 +16006,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16018,7 +16018,7 @@
       "targets": [
         "lib/plug/session/cookie.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -16059,7 +16059,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16071,7 +16071,7 @@
       "targets": [
         "lib/plug/csrf_protection.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16112,7 +16112,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16124,7 +16124,7 @@
       "targets": [
         "lib/plug/static.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16165,7 +16165,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16177,7 +16177,7 @@
       "targets": [
         "lib/plug/builder.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16218,7 +16218,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16230,7 +16230,7 @@
       "targets": [
         "lib/plug/conn.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16271,7 +16271,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16283,7 +16283,7 @@
       "targets": [
         "lib/plug/conn.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -16324,7 +16324,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16336,7 +16336,7 @@
       "targets": [
         "lib/plug/conn.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16377,7 +16377,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16389,7 +16389,7 @@
       "targets": [
         "lib/plug/ssl.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16430,7 +16430,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16442,7 +16442,7 @@
       "targets": [
         "lib/plug/router/utils.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -16483,7 +16483,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16495,7 +16495,7 @@
       "targets": [
         "lib/plug/conn.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16536,7 +16536,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16548,7 +16548,7 @@
       "targets": [
         "lib/plug/router.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16589,7 +16589,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16601,7 +16601,7 @@
       "targets": [
         "lib/plug/builder.ex"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16642,7 +16642,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.259,
+        "codaris": 0.259,
         "semble": 0.466
       }
     },
@@ -16654,7 +16654,7 @@
       "targets": [
         "src/t_string.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16695,7 +16695,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16707,7 +16707,7 @@
       "targets": [
         "src/expire.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16748,7 +16748,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16760,7 +16760,7 @@
       "targets": [
         "src/rdb.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16801,7 +16801,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16813,7 +16813,7 @@
       "targets": [
         "src/aof.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16854,7 +16854,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16866,7 +16866,7 @@
       "targets": [
         "src/pubsub.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16907,7 +16907,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16919,7 +16919,7 @@
       "targets": [
         "src/replication.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -16960,7 +16960,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -16972,7 +16972,7 @@
       "targets": [
         "src/networking.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17013,7 +17013,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17025,7 +17025,7 @@
       "targets": [
         "src/t_zset.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17066,7 +17066,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17078,7 +17078,7 @@
       "targets": [
         "src/t_hash.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17119,7 +17119,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17131,7 +17131,7 @@
       "targets": [
         "src/t_string.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17172,7 +17172,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17184,7 +17184,7 @@
       "targets": [
         "src/ae.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17225,7 +17225,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17237,7 +17237,7 @@
       "targets": [
         "src/expire.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17278,7 +17278,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17290,7 +17290,7 @@
       "targets": [
         "src/expire.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -17331,7 +17331,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17343,7 +17343,7 @@
       "targets": [
         "src/server.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17384,7 +17384,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17396,7 +17396,7 @@
       "targets": [
         "src/rdb.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17437,7 +17437,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17449,7 +17449,7 @@
       "targets": [
         "src/cluster.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17490,7 +17490,7 @@
         "chunk_ndcg@10": 0.3010299956639812
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17502,7 +17502,7 @@
       "targets": [
         "src/t_list.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17543,7 +17543,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17555,7 +17555,7 @@
       "targets": [
         "src/t_set.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17596,7 +17596,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17608,7 +17608,7 @@
       "targets": [
         "src/db.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17649,7 +17649,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17661,7 +17661,7 @@
       "targets": [
         "src/server.c"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17702,7 +17702,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.587,
+        "codaris": 1.587,
         "semble": 1.984
       }
     },
@@ -17714,7 +17714,7 @@
       "targets": [
         "lua/lazy/core/loader.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17755,7 +17755,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -17767,7 +17767,7 @@
       "targets": [
         "lua/lazy/core/plugin.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17808,7 +17808,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -17820,7 +17820,7 @@
       "targets": [
         "lua/lazy/core/cache.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -17861,7 +17861,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -17874,7 +17874,7 @@
         "lua/lazy/manage/init.lua",
         "lua/lazy/manage/runner.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6052602440527057,
         "hit@1": 0.0,
         "first": 2,
@@ -17915,7 +17915,7 @@
         "chunk_ndcg@10": 0.6052602440527057
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -17928,7 +17928,7 @@
         "lua/lazy/manage/checker.lua",
         "lua/lazy/manage/git.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.46845052016107697,
         "hit@1": 0.0,
         "first": 4,
@@ -17969,7 +17969,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -17981,7 +17981,7 @@
       "targets": [
         "lua/lazy/manage/semver.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18022,7 +18022,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18035,7 +18035,7 @@
         "lua/lazy/view/render.lua",
         "lua/lazy/view/init.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18076,7 +18076,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18088,7 +18088,7 @@
       "targets": [
         "lua/lazy/manage/lock.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -18129,7 +18129,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18141,7 +18141,7 @@
       "targets": [
         "lua/lazy/manage/process.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -18182,7 +18182,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18195,7 +18195,7 @@
         "lua/lazy/core/handler/event.lua",
         "lua/lazy/core/handler/init.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8772153153380493,
         "hit@1": 1.0,
         "first": 1,
@@ -18236,7 +18236,7 @@
         "chunk_ndcg@10": 0.8772153153380493
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18248,7 +18248,7 @@
       "targets": [
         "lua/lazy/core/config.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18289,7 +18289,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18301,7 +18301,7 @@
       "targets": [
         "lua/lazy/core/loader.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18342,7 +18342,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18354,7 +18354,7 @@
       "targets": [
         "lua/lazy/core/fragments.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18395,7 +18395,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18407,7 +18407,7 @@
       "targets": [
         "lua/lazy/manage/reloader.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18448,7 +18448,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18460,7 +18460,7 @@
       "targets": [
         "lua/lazy/state.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18501,7 +18501,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18513,7 +18513,7 @@
       "targets": [
         "lua/lazy/view/float.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18554,7 +18554,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18566,7 +18566,7 @@
       "targets": [
         "lua/lazy/view/sections.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -18607,7 +18607,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18619,7 +18619,7 @@
       "targets": [
         "lua/lazy/view/diff.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18660,7 +18660,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18673,7 +18673,7 @@
         "lua/lazy/core/loader.lua",
         "lua/lazy/init.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18714,7 +18714,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18726,7 +18726,7 @@
       "targets": [
         "lua/lazy/core/util.lua"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18767,7 +18767,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.234,
+        "codaris": 0.234,
         "semble": 0.465
       }
     },
@@ -18779,7 +18779,7 @@
       "targets": [
         "lib/std/hash_map.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18820,7 +18820,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -18832,7 +18832,7 @@
       "targets": [
         "lib/std/array_list.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18873,7 +18873,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -18885,7 +18885,7 @@
       "targets": [
         "lib/std/mem.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18926,7 +18926,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -18938,7 +18938,7 @@
       "targets": [
         "lib/std/fmt.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -18979,7 +18979,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -18991,7 +18991,7 @@
       "targets": [
         "lib/std/json/static.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -19032,7 +19032,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19044,7 +19044,7 @@
       "targets": [
         "lib/std/json/Scanner.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19085,7 +19085,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19097,7 +19097,7 @@
       "targets": [
         "lib/std/Thread.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19138,7 +19138,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19150,7 +19150,7 @@
       "targets": [
         "lib/std/testing.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19191,7 +19191,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19203,7 +19203,7 @@
       "targets": [
         "lib/std/mem.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19244,7 +19244,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19256,7 +19256,7 @@
       "targets": [
         "lib/std/fs.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19297,7 +19297,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19309,7 +19309,7 @@
       "targets": [
         "lib/std/process.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19350,7 +19350,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19362,7 +19362,7 @@
       "targets": [
         "lib/std/hash_map.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -19403,7 +19403,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19415,7 +19415,7 @@
       "targets": [
         "lib/std/fmt.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -19456,7 +19456,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19468,7 +19468,7 @@
       "targets": [
         "lib/std/mem.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19509,7 +19509,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19521,7 +19521,7 @@
       "targets": [
         "lib/std/debug.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19562,7 +19562,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19574,7 +19574,7 @@
       "targets": [
         "lib/std/json/Stringify.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19615,7 +19615,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19627,7 +19627,7 @@
       "targets": [
         "lib/std/mem.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19668,7 +19668,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19680,7 +19680,7 @@
       "targets": [
         "lib/std/testing.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19721,7 +19721,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19733,7 +19733,7 @@
       "targets": [
         "lib/std/mem.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19774,7 +19774,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19786,7 +19786,7 @@
       "targets": [
         "lib/std/json/Scanner.zig"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19827,7 +19827,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 1.183,
+        "codaris": 1.183,
         "semble": 4.116
       }
     },
@@ -19840,7 +19840,7 @@
         "lib/helpers.bash",
         "bash_it.sh"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19881,7 +19881,7 @@
         "chunk_ndcg@10": 0.9197207891481876
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -19893,7 +19893,7 @@
       "targets": [
         "lib/helpers.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -19934,7 +19934,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -19947,7 +19947,7 @@
         "lib/command_duration.bash",
         "lib/preexec.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.7903864795495061,
         "hit@1": 1.0,
         "first": 1,
@@ -19988,7 +19988,7 @@
         "chunk_ndcg@10": 0.6131471927654584
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20000,7 +20000,7 @@
       "targets": [
         "lib/battery.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20041,7 +20041,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20054,7 +20054,7 @@
         "lib/search.bash",
         "lib/helpers.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20095,7 +20095,7 @@
         "chunk_ndcg@10": 0.8772153153380493
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20107,7 +20107,7 @@
       "targets": [
         "lib/log.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20148,7 +20148,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20160,7 +20160,7 @@
       "targets": [
         "lib/colors.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -20201,7 +20201,7 @@
         "chunk_ndcg@10": 0.3010299956639812
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20214,7 +20214,7 @@
         "lib/history.bash",
         "plugins/available/history-eternal.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -20255,7 +20255,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20268,7 +20268,7 @@
         "lib/completion.bash",
         "plugins/available/alias-completion.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.18457569677956817,
         "hit@1": 0.0,
         "first": 9,
@@ -20309,7 +20309,7 @@
         "chunk_ndcg@10": 0.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20322,7 +20322,7 @@
         "lib/preexec.bash",
         "lib/command_duration.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8772153153380493,
         "hit@1": 1.0,
         "first": 1,
@@ -20363,7 +20363,7 @@
         "chunk_ndcg@10": 0.5912352048230277
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20375,7 +20375,7 @@
       "targets": [
         "plugins/available/pyenv.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20416,7 +20416,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20428,7 +20428,7 @@
       "targets": [
         "plugins/available/ssh.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -20469,7 +20469,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20481,7 +20481,7 @@
       "targets": [
         "plugins/available/jump.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20522,7 +20522,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20534,7 +20534,7 @@
       "targets": [
         "plugins/available/node.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.43067655807339306,
         "hit@1": 0.0,
         "first": 4,
@@ -20575,7 +20575,7 @@
         "chunk_ndcg@10": 0.2890648263178879
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20587,7 +20587,7 @@
       "targets": [
         "plugins/available/rvm.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20628,7 +20628,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20640,7 +20640,7 @@
       "targets": [
         "lib/utilities.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.6309297535714575,
         "hit@1": 0.0,
         "first": 2,
@@ -20681,7 +20681,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20693,7 +20693,7 @@
       "targets": [
         "plugins/available/hub.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -20734,7 +20734,7 @@
         "chunk_ndcg@10": 0.3562071871080222
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20746,7 +20746,7 @@
       "targets": [
         "plugins/available/xterm.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20787,7 +20787,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20800,7 +20800,7 @@
         "bash_it.sh",
         "lib/helpers.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20841,7 +20841,7 @@
         "chunk_ndcg@10": 0.8503449055347546
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20853,7 +20853,7 @@
       "targets": [
         "plugins/available/projects.plugin.bash"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20894,7 +20894,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.354,
+        "codaris": 0.354,
         "semble": 0.724
       }
     },
@@ -20906,7 +20906,7 @@
       "targets": [
         "Core.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20941,7 +20941,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -20953,7 +20953,7 @@
       "targets": [
         "StackSet.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -20988,7 +20988,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21000,7 +21000,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -21035,7 +21035,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21047,7 +21047,7 @@
       "targets": [
         "Layout.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21082,7 +21082,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21094,7 +21094,7 @@
       "targets": [
         "ManageHook.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21129,7 +21129,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21141,7 +21141,7 @@
       "targets": [
         "Config.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21176,7 +21176,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21189,7 +21189,7 @@
         "Main.hs",
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.9197207891481876,
         "hit@1": 1.0,
         "first": 1,
@@ -21224,7 +21224,7 @@
         "chunk_ndcg@10": 0.8772153153380493
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21236,7 +21236,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21271,7 +21271,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21283,7 +21283,7 @@
       "targets": [
         "Core.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21318,7 +21318,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21330,7 +21330,7 @@
       "targets": [
         "StackSet.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21365,7 +21365,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21377,7 +21377,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21412,7 +21412,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21424,7 +21424,7 @@
       "targets": [
         "StackSet.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21459,7 +21459,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21471,7 +21471,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21506,7 +21506,7 @@
         "chunk_ndcg@10": 0.5
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21518,7 +21518,7 @@
       "targets": [
         "Core.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21553,7 +21553,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21565,7 +21565,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21600,7 +21600,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21613,7 +21613,7 @@
         "Operations.hs",
         "StackSet.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.8503449055347546,
         "hit@1": 1.0,
         "first": 1,
@@ -21648,7 +21648,7 @@
         "chunk_ndcg@10": 0.5912352048230277
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21660,7 +21660,7 @@
       "targets": [
         "Core.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21695,7 +21695,7 @@
         "chunk_ndcg@10": 0.6309297535714575
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21707,7 +21707,7 @@
       "targets": [
         "Main.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -21742,7 +21742,7 @@
         "chunk_ndcg@10": 0.43067655807339306
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21754,7 +21754,7 @@
       "targets": [
         "Layout.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 1.0,
         "hit@1": 1.0,
         "first": 1,
@@ -21789,7 +21789,7 @@
         "chunk_ndcg@10": 1.0
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     },
@@ -21801,7 +21801,7 @@
       "targets": [
         "Operations.hs"
       ],
-      "findex": {
+      "codaris": {
         "ndcg@10": 0.5,
         "hit@1": 0.0,
         "first": 3,
@@ -21836,7 +21836,7 @@
         "chunk_ndcg@10": 0.38685280723454163
       },
       "index_s": {
-        "findex": 0.213,
+        "codaris": 0.213,
         "semble": 0.415
       }
     }

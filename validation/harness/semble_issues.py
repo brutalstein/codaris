@@ -1,4 +1,4 @@
-"""Findex (with and without its model) and Semble on the frozen issue sets of localization.py.
+"""Codaris (with and without its model) and Semble on the frozen issue sets of localization.py.
 
 A task is a GitHub issue title, asked of the source tree before the fix; the gold files are the
 non-test sources the fix changed. Every system sees the same tree. No task here was used to fit
@@ -20,10 +20,10 @@ import tarfile
 from common import VALIDATION, results_dir, write_json
 from issues import HISTORY
 from localization import freeze_binary
-from semble_bench import HOME, MODELS, run_findex, run_semble
+from semble_bench import HOME, MODELS, run_codaris, run_semble
 
 SETS = {"v1": "issue_localization.jsonl", "v2": "issue_localization_v2.jsonl"}
-SYSTEMS = ("findex-model", "findex-lexical", "semble")
+SYSTEMS = ("codaris-model", "codaris-lexical", "semble")
 KS = (1, 3, 5, 10)
 
 
@@ -54,7 +54,7 @@ def difference(rows: list[dict], system: str, k: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "findex.exe")
+    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "codaris.exe")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--commits", action="store_true", help="the test split of commit_localization.jsonl")
     parser.add_argument("--out", default=None)
@@ -63,14 +63,14 @@ def main() -> int:
     if (out / "semble-issues.json").exists():
         raise ValueError("Preserve attempted measurements; select a new output directory")
     frozen, digest = freeze_binary(args.exe)
-    exes = {name: HOME / "bin" / f"{digest[:12]}{suffix}" / "findex.exe"
-            for name, suffix in (("findex-model", "-model"), ("findex-lexical", "-lexical"))}
+    exes = {name: HOME / "bin" / f"{digest[:12]}{suffix}" / "codaris.exe"
+            for name, suffix in (("codaris-model", "-model"), ("codaris-lexical", "-lexical"))}
     for name, exe in exes.items():
         exe.parent.mkdir(parents=True, exist_ok=True)
         if not exe.exists():
             shutil.copy2(frozen, exe)
-        if name == "findex-model" and not (exe.parent / "findex-model").exists():
-            shutil.copytree(MODELS / "blink-code-16M-int8", exe.parent / "findex-model")
+        if name == "codaris-model" and not (exe.parent / "codaris-model").exists():
+            shutil.copytree(MODELS / "blink-code-16M-int8", exe.parent / "codaris-model")
     sets = {"commits": "commit_localization.jsonl"} if args.commits else SETS
     tasks = [{**json.loads(line), "set": name} for name, file in sets.items()
              for line in (VALIDATION / "golden" / file).read_text(encoding="utf-8").splitlines()]
@@ -79,7 +79,7 @@ def main() -> int:
     def one(task: dict) -> dict:
         tree, row = tree_of(task), {k: task[k] for k in ("id", "set", "corpus")}
         for system in SYSTEMS:
-            got = run_semble(tree, [task["query"]]) if system == "semble" else run_findex(
+            got = run_semble(tree, [task["query"]]) if system == "semble" else run_codaris(
                 exes[system], tree, HOME / "state" / "issues" / system / task["id"], [task["query"]])
             files = [p.replace("\\", "/") for p in got["rows"][0]["files"]]
             row[system] = next((i + 1 for i, p in enumerate(files) if p in task["gold_files"]), None)
@@ -91,7 +91,7 @@ def main() -> int:
     result = {name: {**{s: summary(part, s) for s in SYSTEMS},
                      "against_semble": {s: {f"hit@{k}": difference(part, s, k) for k in KS} for s in SYSTEMS[:2]}}
               for name, part in parts.items()}
-    write_json(out / "semble-issues.json", {"status": "EXECUTED", "findex_sha256": digest, "results": result, "per_task": rows})
+    write_json(out / "semble-issues.json", {"status": "EXECUTED", "codaris_sha256": digest, "results": result, "per_task": rows})
     for name, part in result.items():
         for system in SYSTEMS:
             print(name, system, part[system])

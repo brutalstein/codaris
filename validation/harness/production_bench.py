@@ -1,4 +1,4 @@
-"""Offline cross-platform production benchmark suite for Findex.
+"""Offline cross-platform production benchmark suite for Codaris.
 
 Measures real end-to-end performance and semantic accuracy on the native release
 binary across four suites:
@@ -308,14 +308,14 @@ def generate_polyglot_repo(root: Path, count: int) -> dict[str, int]:
 def bench_cold_indexing(exe: Path, work_root: Path) -> dict:
     results: dict = {}
 
-    # 1. Real findex repository
-    real_state = work_root / "state-real-findex"
+    # 1. Real codaris repository
+    real_state = work_root / "state-real-codaris"
     real_env = isolated_env(real_state)
     proc, cold_ms, peak_rss = run_measured([str(exe), "index"], REPO, real_env)
     assert proc.returncode == 0, proc.stderr
     proc_u, unchanged_ms, _ = run_measured([str(exe), "index"], REPO, real_env)
     assert proc_u.returncode == 0, proc_u.stderr
-    results["real_findex_repo"] = {
+    results["real_codaris_repo"] = {
         "cold_index_ms": cold_ms,
         "unchanged_reconcile_ms": unchanged_ms,
         "peak_rss_mb": peak_rss,
@@ -398,58 +398,58 @@ def bench_warm_mcp(
         "rejects valid tokens whenever retry_budget overflows.\n"
         "Expected: token validation and ledger hash succeed consistently across retries.\n"
     )
-    if label == "real_findex_repo":
+    if label == "real_codaris_repo":
         issue_report = (
             "Bug: architecture queries rebuild the entire import graph from indexed text "
             "on every MCP request, causing 180ms median latency.\n"
-            "In crates/findex-index/src/architecture/mod.rs, architecture_in_db calls "
+            "In crates/codaris-index/src/architecture/mod.rs, architecture_in_db calls "
             "Graph::read and Words::read without checking SQLite data_version.\n"
-            "Also in crates/findex-mcp/src/lib.rs, findex_rank and findex_overview bypass "
+            "Also in crates/codaris-mcp/src/lib.rs, codaris_rank and codaris_overview bypass "
             "the warm watcher session and trigger full synchronize scans.\n"
             "Expected: warm MCP calls reuse cached models and avoid full workspace walks.\n"
         )
         tool_cases = [
-            ("findex_search", {"query": "cached_connect", "limit": 8}),
-            ("findex_find_symbol", {"name": "architecture_in_db", "limit": 8}),
-            ("findex_symbols", {"path": "crates/findex-mcp/src/lib.rs"}),
-            ("findex_context_ident", "findex_context", {"task": "where is cached_connect defined", "budget_tokens": 1500}),
-            ("findex_context_concept", "findex_context", {"task": "how does SQLite connection caching invalidate on database change", "budget_tokens": 1500}),
-            ("findex_context_report", "findex_context", {"task": issue_report, "budget_tokens": 2000}),
-            ("findex_rank", {"query": "SQLite connection cache and watcher reconcile", "limit": 10}),
-            ("findex_benchmark", {"query": "SQLite connection cache", "limit": 10}),
-            ("findex_overview", {}),
-            ("findex_architecture_overview", "findex_architecture", {"budget_tokens": 2000}),
-            ("findex_architecture_word", "findex_architecture", {"about": "how does MCP talk to the index", "budget_tokens": 2000}),
-            ("findex_impact", {"path": "crates/findex-core/src/lib.rs", "depth": 2, "limit": 10}),
-            ("findex_blast_radius", {"path": "crates/findex-core/src/lib.rs", "depth": 2, "limit": 10}),
-            ("findex_graph_symbol", {"symbol": "findex_core::storage_dir", "limit": 10}),
-            ("findex_refresh_semantic", {}),
+            ("codaris_search", {"query": "cached_connect", "limit": 8}),
+            ("codaris_find_symbol", {"name": "architecture_in_db", "limit": 8}),
+            ("codaris_symbols", {"path": "crates/codaris-mcp/src/lib.rs"}),
+            ("codaris_context_ident", "codaris_context", {"task": "where is cached_connect defined", "budget_tokens": 1500}),
+            ("codaris_context_concept", "codaris_context", {"task": "how does SQLite connection caching invalidate on database change", "budget_tokens": 1500}),
+            ("codaris_context_report", "codaris_context", {"task": issue_report, "budget_tokens": 2000}),
+            ("codaris_rank", {"query": "SQLite connection cache and watcher reconcile", "limit": 10}),
+            ("codaris_benchmark", {"query": "SQLite connection cache", "limit": 10}),
+            ("codaris_overview", {}),
+            ("codaris_architecture_overview", "codaris_architecture", {"budget_tokens": 2000}),
+            ("codaris_architecture_word", "codaris_architecture", {"about": "how does MCP talk to the index", "budget_tokens": 2000}),
+            ("codaris_impact", {"path": "crates/codaris-core/src/lib.rs", "depth": 2, "limit": 10}),
+            ("codaris_blast_radius", {"path": "crates/codaris-core/src/lib.rs", "depth": 2, "limit": 10}),
+            ("codaris_graph_symbol", {"symbol": "codaris_core::storage_dir", "limit": 10}),
+            ("codaris_refresh_semantic", {}),
         ]
     else:
         tool_cases = [
-            ("findex_search", {"query": "compute_ledger_hash_00000", "limit": 8}),
-            ("findex_find_symbol", {"name": "compute_ledger_hash_00000", "limit": 8}),
-            ("findex_symbols", {"path": "services/auth/shard_00/unit_00000.rs"}),
-            ("findex_context_ident", "findex_context", {"task": "where is serializeFrame defined", "budget_tokens": 1500}),
-            ("findex_context_concept", "findex_context", {"task": "invoice ledger checksum validation and token retry", "budget_tokens": 1500}),
-            ("findex_context_report", "findex_context", {"task": issue_report, "budget_tokens": 2000}),
-            ("findex_rank", {"query": "validate session token ledger hash retry", "limit": 10}),
-            ("findex_benchmark", {"query": "validate session token ledger hash", "limit": 10}),
-            ("findex_overview", {}),
-            ("findex_architecture_overview", "findex_architecture", {"budget_tokens": 2000}),
-            ("findex_architecture_word", "findex_architecture", {"about": "how does sdk dispatch to ledger", "budget_tokens": 2000}),
-            ("findex_trace_callers", "findex_trace", {"relationship": "callers", "symbol": "serializeFrame", "format": "json"}),
-            ("findex_investigate_ends", "findex_investigate", {"from": "submitOrder", "to": "persistLedger", "budget_tokens": 1500, "format": "json"}),
-            ("findex_investigate_word", "findex_investigate", {"question": "how does submitOrder reach persistLedger", "budget_tokens": 1500, "format": "json"}),
-            ("findex_impact", {"path": "packages/sdk/pipeline.ts", "depth": 2, "limit": 10}),
-            ("findex_blast_radius", {"path": "packages/sdk/pipeline.ts", "depth": 2, "limit": 10}),
-            ("findex_graph_symbol", {"symbol": "serializeFrame", "limit": 10}),
-            ("findex_refresh_semantic", {}),
+            ("codaris_search", {"query": "compute_ledger_hash_00000", "limit": 8}),
+            ("codaris_find_symbol", {"name": "compute_ledger_hash_00000", "limit": 8}),
+            ("codaris_symbols", {"path": "services/auth/shard_00/unit_00000.rs"}),
+            ("codaris_context_ident", "codaris_context", {"task": "where is serializeFrame defined", "budget_tokens": 1500}),
+            ("codaris_context_concept", "codaris_context", {"task": "invoice ledger checksum validation and token retry", "budget_tokens": 1500}),
+            ("codaris_context_report", "codaris_context", {"task": issue_report, "budget_tokens": 2000}),
+            ("codaris_rank", {"query": "validate session token ledger hash retry", "limit": 10}),
+            ("codaris_benchmark", {"query": "validate session token ledger hash", "limit": 10}),
+            ("codaris_overview", {}),
+            ("codaris_architecture_overview", "codaris_architecture", {"budget_tokens": 2000}),
+            ("codaris_architecture_word", "codaris_architecture", {"about": "how does sdk dispatch to ledger", "budget_tokens": 2000}),
+            ("codaris_trace_callers", "codaris_trace", {"relationship": "callers", "symbol": "serializeFrame", "format": "json"}),
+            ("codaris_investigate_ends", "codaris_investigate", {"from": "submitOrder", "to": "persistLedger", "budget_tokens": 1500, "format": "json"}),
+            ("codaris_investigate_word", "codaris_investigate", {"question": "how does submitOrder reach persistLedger", "budget_tokens": 1500, "format": "json"}),
+            ("codaris_impact", {"path": "packages/sdk/pipeline.ts", "depth": 2, "limit": 10}),
+            ("codaris_blast_radius", {"path": "packages/sdk/pipeline.ts", "depth": 2, "limit": 10}),
+            ("codaris_graph_symbol", {"symbol": "serializeFrame", "limit": 10}),
+            ("codaris_refresh_semantic", {}),
         ]
 
     try:
         # Warmup watcher + index
-        _, _, first_s, err = client.call_tool("findex_search", {"query": "warmup_probe", "limit": 1})
+        _, _, first_s, err = client.call_tool("codaris_search", {"query": "warmup_probe", "limit": 1})
         assert not err, "Initial MCP warmup failed"
         time.sleep(0.15)
 
@@ -744,19 +744,19 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
     client = McpProcess(exe, repo, env)
     checks: dict[str, dict] = {}
     try:
-        _, _, _, err = client.call_tool("findex_search", {"query": "warmup", "limit": 1})
+        _, _, _, err = client.call_tool("codaris_search", {"query": "warmup", "limit": 1})
         assert not err
 
         # Timing 1: Cold first TS semantic query (hits scan_ambient!)
         p_cold, _, t_cold_s, e_cold = client.call_tool(
-            "findex_trace",
+            "codaris_trace",
             {"relationship": "callees", "symbol": "launchJob", "format": "json"},
         )
         cold_ts_ms = round(t_cold_s * 1000.0, 2)
 
         # Timing 2: Warm repeat TS semantic query
         _, _, t_warm_s, _ = client.call_tool(
-            "findex_trace",
+            "codaris_trace",
             {"relationship": "callees", "symbol": "launchJob", "format": "json"},
         )
         warm_ts_ms = round(t_warm_s * 1000.0, 2)
@@ -768,7 +768,7 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
         )
         time.sleep(0.35)
         _, _, t_edit_s, _ = client.call_tool(
-            "findex_trace",
+            "codaris_trace",
             {"relationship": "callees", "symbol": "launchJob", "format": "json"},
         )
         after_edit_ts_ms = round(t_edit_s * 1000.0, 2)
@@ -792,7 +792,7 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
 
         # Accuracy Check 2: Unbuilt workspace package (nested dist/esm/types)
         p_ws, _, _, e_ws = client.call_tool(
-            "findex_trace",
+            "codaris_trace",
             {"relationship": "callees", "symbol": "runApp", "format": "json"},
         )
         ws_rows = (p_ws or {}).get("rows", []) if isinstance(p_ws, dict) else []
@@ -806,7 +806,7 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
 
         # Accuracy Check 3: Sibling Python monorepo package
         p_py, _, _, e_py = client.call_tool(
-            "findex_trace",
+            "codaris_trace",
             {"relationship": "callees", "symbol": "execute_job", "format": "json"},
         )
         py_rows = (p_py or {}).get("rows", []) if isinstance(p_py, dict) else []
@@ -826,7 +826,7 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
             ("completeness_clean_negative", "isolatedAlpha", "isolatedBeta", True),
         ):
             p_inv, _, _, e_inv = client.call_tool(
-                "findex_investigate",
+                "codaris_investigate",
                 {"from": src_sym, "to": dst_sym, "budget_tokens": 1500, "format": "json"},
             )
             val = (p_inv or {}).get("searched_every_known_step") if isinstance(p_inv, dict) else None
@@ -844,7 +844,7 @@ def bench_semantic_accuracy_and_speed(exe: Path, work_root: Path) -> dict:
             ("dispatch_py_pyi_stub_twin", "trigger_evict", "py_stub_sink"),
         ):
             p_d, _, t_d_s, e_d = client.call_tool(
-                "findex_investigate",
+                "codaris_investigate",
                 {"from": src_sym, "to": dst_sym, "budget_tokens": 1500, "format": "json"},
             )
             paths = (p_d or {}).get("paths", []) if isinstance(p_d, dict) else []
@@ -927,7 +927,7 @@ def compare_reports(base_path: Path, cand_path: Path, out_path: Path | None) -> 
         }
 
     mcp_cmp = {}
-    for suite_key in ("warm_mcp_real_findex", "warm_mcp_polyglot_5000"):
+    for suite_key in ("warm_mcp_real_codaris", "warm_mcp_polyglot_5000"):
         b_tools = base[suite_key]["tools"]
         c_tools = cand[suite_key]["tools"]
         suite_out = {}
@@ -971,7 +971,7 @@ def compare_reports(base_path: Path, cand_path: Path, out_path: Path | None) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, help="Path to findex release executable")
+    parser.add_argument("--binary", type=Path, help="Path to codaris release executable")
     parser.add_argument("--out", type=Path, help="Output JSON report path")
     parser.add_argument("--reps", type=int, default=12, help="Iterations per warm MCP tool")
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
@@ -987,12 +987,12 @@ def main() -> int:
     ver_proc = subprocess.run([str(exe), "--version"], capture_output=True, text=True, check=True)
     binary_version = ver_proc.stdout.strip()
 
-    with tempfile.TemporaryDirectory(prefix="findex-prodbench-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="codaris-prodbench-") as tmp:
         work_root = Path(tmp)
         cold_results, polyglot_repos = bench_cold_indexing(exe, work_root)
         repo_5k, state_5k = polyglot_repos[5000]
         mcp_real = bench_warm_mcp(
-            exe, REPO, work_root / "state-real-findex", "real_findex_repo", reps=args.reps
+            exe, REPO, work_root / "state-real-codaris", "real_codaris_repo", reps=args.reps
         )
         mcp_5k = bench_warm_mcp(exe, repo_5k, state_5k, "polyglot_5000", reps=args.reps)
         semantic = bench_semantic_accuracy_and_speed(exe, work_root)
@@ -1002,7 +1002,7 @@ def main() -> int:
         "binary_version": binary_version,
         "environment": environment(),
         "cold_indexing": cold_results,
-        "warm_mcp_real_findex": mcp_real,
+        "warm_mcp_real_codaris": mcp_real,
         "warm_mcp_polyglot_5000": mcp_5k,
         "semantic_accuracy_and_speed": semantic,
         "concurrency": concurrency,

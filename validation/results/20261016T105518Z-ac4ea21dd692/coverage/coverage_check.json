@@ -2,7 +2,7 @@
   "status": "EXECUTED",
   "truth": "git grep -n -w -I -F over golden.admitted_files",
   "corpora": {
-    "findex": {
+    "codaris": {
       "names": 40,
       "claims": 40,
       "claims_hold": 40,
@@ -98,15 +98,15 @@
           "holds": true,
           "examples": [
             [
-              "crates/findex-index/src/refresh.rs",
+              "crates/codaris-index/src/refresh.rs",
               1
             ],
             [
-              "crates/findex-index/src/symbols.rs",
+              "crates/codaris-index/src/symbols.rs",
               146
             ],
             [
-              "crates/findex-relations/src/lsp.rs",
+              "crates/codaris-relations/src/lsp.rs",
               66
             ]
           ]
@@ -372,11 +372,11 @@
           "holds": true,
           "examples": [
             [
-              "crates/findex-index/src/refresh.rs",
+              "crates/codaris-index/src/refresh.rs",
               4
             ],
             [
-              "crates/findex-index/src/refresh.rs",
+              "crates/codaris-index/src/refresh.rs",
               30
             ]
           ]

@@ -1,15 +1,15 @@
 {
-  "name": "findex",
+  "name": "codaris",
   "version": "0.3.0",
   "description": "Local-first cross-platform code navigation (Windows, macOS, Linux) with source-verified context, symbols, static TS/JS/Python relationships, and optional SCIP/LSP evidence.",
-  "author": {"name": "Findex contributors"},
+  "author": {"name": "Codaris contributors"},
   "skills": "./skills/",
   "mcpServers": "./.mcp.codex.json",
   "requires_local_executor": true,
   "interface": {
-    "displayName": "Findex",
+    "displayName": "Codaris",
     "shortDescription": "Local, source-verified code navigation",
-    "developerName": "Findex contributors",
+    "developerName": "Codaris contributors",
     "category": "Developer Tools"
   }
 }

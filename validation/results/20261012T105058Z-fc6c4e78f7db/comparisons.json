@@ -3,7 +3,7 @@
     "n1_named_file_lookup": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -136,7 +136,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -269,7 +269,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -402,7 +402,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -535,7 +535,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -712,7 +712,7 @@
     "__all__": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -845,7 +845,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -978,7 +978,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -1111,7 +1111,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -1244,7 +1244,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,

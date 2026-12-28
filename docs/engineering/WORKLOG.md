@@ -1,4 +1,4 @@
-# Findex Engineering Worklog
+# Codaris Engineering Worklog
 
 Append-only chronological record of substantive engineering events. Historical
 entries are never deleted or rewritten; follow-up entries use new IDs.
@@ -26,7 +26,7 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Benchmark impact: None
 - Evidence location: docs/engineering/
 - Commit SHA: 5b75f94
-- GitHub URL: https://github.com/brutalstein/findex/commit/5b75f94
+- GitHub URL: https://github.com/brutalstein/codaris/commit/5b75f94
 - Remaining limitations: CI has not yet run on the cross-platform matrix after the last push.
 - Next action: Begin M1 ranking correctness audit (FTS5 BM25 math).
 
@@ -35,13 +35,13 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: e4d40f9
 - Current implementation commit: 3dfc311
-- Subsystem: crates/findex-core/src/rank.rs, crates/findex-index/src/rank.rs
+- Subsystem: crates/codaris-core/src/rank.rs, crates/codaris-index/src/rank.rs
 - Issue ID: FX-20261029-001 (retrieval accuracy below target)
 - Objective: Fix confirmed ranking correctness defects identified in M1 audit.
-- Files inspected: crates/findex-core/src/rank.rs (rank_file BM25 normalization),
-  crates/findex-index/src/rank.rs (rank_in_db result count)
-- Files modified: crates/findex-core/src/rank.rs, crates/findex-index/src/rank.rs
-- Reproduction command: cargo test --package findex-core rank::tests::bm25_negative_scores_produce_distinct_norms
+- Files inspected: crates/codaris-core/src/rank.rs (rank_file BM25 normalization),
+  crates/codaris-index/src/rank.rs (rank_in_db result count)
+- Files modified: crates/codaris-core/src/rank.rs, crates/codaris-index/src/rank.rs
+- Reproduction command: cargo test --package codaris-core rank::tests::bm25_negative_scores_produce_distinct_norms
 - Observed behavior: FTS5 BM25 returns negative values (more negative = better).
   `bm25_score.max(0.0)` clamped all negatives to 0, collapsing distinct lexical
   relevance into identical bm25_norm = 1.0. `returned = hits.len()` was set
@@ -59,9 +59,9 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Tests executed: cargo test --workspace --all-targets → 220 pass
 - Test outcomes: All pass
 - Benchmark impact: None yet (accuracy re-measurement pending)
-- Evidence location: crates/findex-core/src/rank.rs, crates/findex-index/src/rank.rs
+- Evidence location: crates/codaris-core/src/rank.rs, crates/codaris-index/src/rank.rs
 - Commit SHA: 3dfc311
-- GitHub URL: https://github.com/brutalstein/findex/commit/3dfc311
+- GitHub URL: https://github.com/brutalstein/codaris/commit/3dfc311
 - Remaining limitations: Accuracy not yet re-measured on HEAD; candidate
   generation recall not yet audited; FTS5 query syntax and final sorting
   still to verify under M1.
@@ -73,16 +73,16 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: 5f28972 (before this entry)
 - Current implementation commit: 5f28972
-- Subsystem: crates/findex-index/src/lib.rs
+- Subsystem: crates/codaris-index/src/lib.rs
 - Issue ID: FX-20261029-001 (retrieval accuracy below target), Part 5.3
 - Objective: Add comprehensive FTS5 query syntax safety tests covering
   single/multiple words, camelCase, snake_case, quoted phrases, colons,
   parentheses, operators, asterisk, empty queries, term cap, and real
   SQLite integration.
-- Files inspected: crates/findex-index/src/lib.rs (fts_query, split_query_terms,
+- Files inspected: crates/codaris-index/src/lib.rs (fts_query, split_query_terms,
   search_in_db)
-- Files modified: crates/findex-index/src/lib.rs (+162 lines, 14 new tests)
-- Reproduction command: cargo test --package findex-index fts_query
+- Files modified: crates/codaris-index/src/lib.rs (+162 lines, 14 new tests)
+- Reproduction command: cargo test --package codaris-index fts_query
 - Observed behavior: Existing tests only covered basic operator neutralization
   and term cap. No coverage for camelCase expansion, snake_case, colons,
   parentheses, operator-as-term, asterisk, empty queries, or real SQLite
@@ -98,9 +98,9 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Tests executed: cargo test --workspace --all-targets → 234 pass
 - Test outcomes: All pass
 - Benchmark impact: None
-- Evidence location: crates/findex-index/src/lib.rs (tests 1618-1740 approx)
+- Evidence location: crates/codaris-index/src/lib.rs (tests 1618-1740 approx)
 - Commit SHA: 5f28972
-- GitHub URL: https://github.com/brutalstein/findex/commit/5f28972
+- GitHub URL: https://github.com/brutalstein/codaris/commit/5f28972
 - Remaining limitations: Real retrieval accuracy not yet measured on HEAD;
   final sorting verification still pending under M1.
 - Next action: Run golden dataset against 5f28972; verify final sorting
@@ -111,23 +111,23 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: f3bdd2d
 - Current implementation commit: 0490018
-- Subsystem: crates/findex-cli
+- Subsystem: crates/codaris-cli
 - Issue ID: Part 13 test engineering
 - Objective: Add end-to-end integration tests for all CLI commands (help, version, unknown command, index, search, find-symbol, context text+JSON, status).
-- Files inspected: crates/findex-cli/src/main.rs, crates/findex-cli/Cargo.toml
-- Files modified: crates/findex-cli/Cargo.toml (added tempfile dev-dependency), crates/findex-cli/tests/cli_integration.rs (new)
-- Reproduction command: cargo test --package findex
-- Observed behavior: findex-cli had 0 tests; no coverage of CLI surface.
+- Files inspected: crates/codaris-cli/src/main.rs, crates/codaris-cli/Cargo.toml
+- Files modified: crates/codaris-cli/Cargo.toml (added tempfile dev-dependency), crates/codaris-cli/tests/cli_integration.rs (new)
+- Reproduction command: cargo test --package codaris
+- Observed behavior: codaris-cli had 0 tests; no coverage of CLI surface.
 - Expected behavior: CLI commands verified against real temporary repositories.
 - Error or failure: clippy `expect_used` on test helpers; resolved with `#![allow(clippy::expect_used)]` at test file level.
 - Root cause: Test helpers use `expect()` for binary path resolution and process spawning.
 - Fix implemented: Allowed `expect_used` in test-only file; all 9 tests pass.
-- Tests executed: cargo test --package findex → 9 passed
+- Tests executed: cargo test --package codaris → 9 passed
 - Test outcomes: 9 pass, 0 fail
 - Benchmark impact: None
-- Evidence location: crates/findex-cli/tests/cli_integration.rs
+- Evidence location: crates/codaris-cli/tests/cli_integration.rs
 - Commit SHA: 0490018
-- GitHub URL: https://github.com/brutalstein/findex/commit/0490018
+- GitHub URL: https://github.com/brutalstein/codaris/commit/0490018
 - Remaining limitations: CLI tests require git to be available for project_root; run only where git exists.
 - Next action: Continue with M1 ranking correctness audit.
 
@@ -136,12 +136,12 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: 84fbfbd
 - Current implementation commit: f3bdd2d
-- Subsystem: .github/workflows/ci.yml, crates/findex-core/src/lib.rs
+- Subsystem: .github/workflows/ci.yml, crates/codaris-core/src/lib.rs
 - Issue ID: M10 Portability and integration
 - Objective: Extend CI from Windows-only to Windows/Linux/macOS matrix; make `storage_dir()` cross-platform.
-- Files inspected: .github/workflows/ci.yml, crates/findex-core/src/lib.rs
-- Files modified: .github/workflows/ci.yml (matrix: windows-latest, ubuntu-latest, macos-latest), crates/findex-core/src/lib.rs (LOCALAPPDATA on Windows; XDG_CACHE_HOME/HOME on Unix)
-- Reproduction command: cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --all-targets; cargo build --release -p findex
+- Files inspected: .github/workflows/ci.yml, crates/codaris-core/src/lib.rs
+- Files modified: .github/workflows/ci.yml (matrix: windows-latest, ubuntu-latest, macos-latest), crates/codaris-core/src/lib.rs (LOCALAPPDATA on Windows; XDG_CACHE_HOME/HOME on Unix)
+- Reproduction command: cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --all-targets; cargo build --release -p codaris
 - Observed behavior: CI ran only on Windows; storage_dir() required LOCALAPPDATA (Windows-only).
 - Expected behavior: CI validates all supported platforms; storage directory works on Unix.
 - Error or failure: clippy `needless-character-iteration` on `chars().all(|c| c.is_ascii())`; resolved with `bytes()`/`is_ascii()` checks.
@@ -152,7 +152,7 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Benchmark impact: None
 - Evidence location: .github/workflows/ci.yml
 - Commit SHA: f3bdd2d
-- GitHub URL: https://github.com/brutalstein/findex/commit/f3bdd2d
+- GitHub URL: https://github.com/brutalstein/codaris/commit/f3bdd2d
 - Remaining limitations: CI has not yet executed on the pushed cross-platform matrix (CI_NOT_RUN).
 - Next action: Verify CI passes on Linux/macOS; then M1 ranking audit.
 
@@ -161,11 +161,11 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: 501bbae
 - Current implementation commit: 84fbfbd
-- Subsystem: crates/findex-core, crates/findex-index
+- Subsystem: crates/codaris-core, crates/codaris-index
 - Issue ID: M9 PHASE 9-10 Test Architecture
 - Objective: Add proptest property-based tests for path safety, secret redaction, FTS query safety, term cap.
-- Files inspected: crates/findex-core/src/lib.rs, crates/findex-index/src/lib.rs
-- Files modified: crates/findex-core/Cargo.toml (proptest dev-dep), crates/findex-core/src/lib.rs (4 prop tests), crates/findex-index/Cargo.toml (proptest dev-dep), crates/findex-index/src/lib.rs (2 prop tests)
+- Files inspected: crates/codaris-core/src/lib.rs, crates/codaris-index/src/lib.rs
+- Files modified: crates/codaris-core/Cargo.toml (proptest dev-dep), crates/codaris-core/src/lib.rs (4 prop tests), crates/codaris-index/Cargo.toml (proptest dev-dep), crates/codaris-index/src/lib.rs (2 prop tests)
 - Reproduction command: cargo test --workspace --all-targets; cargo clippy --workspace --all-targets -- -D warnings
 - Observed behavior: proptest `string_regex().unwrap()` triggered clippy `unwrap_used`/`expect_used` denies.
 - Expected behavior: Property tests compile clean under `#![deny(clippy::unwrap_used, clippy::expect_used)]`.
@@ -175,9 +175,9 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Tests executed: 202 pass (before CLI tests); clippy clean; cargo fmt clean; release build passes
 - Test outcomes: All pass
 - Benchmark impact: None
-- Evidence location: crates/findex-core/src/lib.rs, crates/findex-index/src/lib.rs
+- Evidence location: crates/codaris-core/src/lib.rs, crates/codaris-index/src/lib.rs
 - Commit SHA: 84fbfbd
-- GitHub URL: https://github.com/brutalstein/findex/commit/84fbfbd
+- GitHub URL: https://github.com/brutalstein/codaris/commit/84fbfbd
 - Remaining limitations: proptest tests use `any::<String>()` with assume guards rather than bounded regex strategies; coverage of adversarial inputs is narrower than originally intended.
 - Next action: Complete cross-platform CI, then M1 ranking audit.
 
@@ -186,14 +186,14 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Branch: main
 - Starting commit: 3f63d56
 - Current implementation commit: 351a3da
-- Subsystem: crates/findex-index/src/rank.rs
+- Subsystem: crates/codaris-index/src/rank.rs
 - Issue ID: FX-20261029-001 (retrieval accuracy below target), Part 5.4
 - Objective: Add tests verifying final sort happens before truncation,
   `returned` count is accurate, scores are non-increasing, and tie-breaking
   is deterministic.
-- Files inspected: crates/findex-index/src/rank.rs (rank_in_db sort/truncate)
-- Files modified: crates/findex-index/src/rank.rs (+76 lines, 3 new tests)
-- Reproduction command: cargo test --package findex-index rank_in_db
+- Files inspected: crates/codaris-index/src/rank.rs (rank_in_db sort/truncate)
+- Files modified: crates/codaris-index/src/rank.rs (+76 lines, 3 new tests)
+- Reproduction command: cargo test --package codaris-index rank_in_db
 - Observed behavior: `rank_in_db` already sorted by final combined score and
   truncated correctly (fixed in 3dfc311), but had no dedicated tests for
   count accuracy, score ordering, or tie-breaking.
@@ -206,9 +206,9 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 - Tests executed: cargo test --workspace --all-targets → 237 pass
 - Test outcomes: All pass
 - Benchmark impact: None
-- Evidence location: crates/findex-index/src/rank.rs
+- Evidence location: crates/codaris-index/src/rank.rs
 - Commit SHA: 351a3da
-- GitHub URL: https://github.com/brutalstein/findex/commit/351a3da
+- GitHub URL: https://github.com/brutalstein/codaris/commit/351a3da
 - Remaining limitations: Real retrieval accuracy not yet measured on HEAD
   (golden dataset run pending); feature quality audit and candidate recall
   audit still pending under M1.
@@ -218,7 +218,7 @@ Format: `## [UTC timestamp] [Event ID] Short description`
 ## 2026-10-30 — retrieval-integrity continuation from 28842c5
 
 - Recovered the actual R12 state; the earlier handoff's 351a3da baseline was
-  stale. Used Graphify and Findex context/search/symbol tools for investigation.
+  stale. Used Graphify and Codaris context/search/symbol tools for investigation.
 - Reproduced and repaired context JSON rank loss, silent semantic
   stale/truncated results, stale-prefix false negatives and pre-filter watcher
   queue overflow. Isolated hardening fixtures from the parent Git root.
@@ -247,7 +247,7 @@ Format: `## [UTC timestamp] [Event ID] Short description`
   concept search. TDD: the new Rust regression failed first. Paired runs: fresh recall@10 0.706 to 0.761,
   exposed 0.869 to 0.900; hit@1 0.364 to 0.345 and 0.585 unchanged.
 - Rejected on dev, no code kept: term coverage, term proximity, b / filename / symbol / path weight sweeps.
-- Harness: `freeze_binary` shared by the localization scripts after `target/release/findex.exe` returned
+- Harness: `freeze_binary` shared by the localization scripts after `target/release/codaris.exe` returned
   access denied outside the checkout (the content-addressed copy under the validation home works);
   `--dataset` for localization and rivals.
 - Not done: compiler-backed context adapter, bounded dirty-path scheduling, snapshot generations.

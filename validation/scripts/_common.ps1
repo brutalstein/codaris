@@ -14,7 +14,7 @@ if (Test-Path (Join-Path $rustup 'cargo.exe')) {
 }
 if (-not $env:CARGO_TARGET_DIR) {
     # Build outside OneDrive/synced folders: sync clients lock and slow target/.
-    $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA 'findex-build\target'
+    $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA 'codaris-build\target'
 }
 
 function Get-Python {
@@ -30,8 +30,8 @@ function Initialize-Results([string]$OutDir) {
         $OutDir = Join-Path $Repo ("validation\results\{0}-{1}" -f (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ'), $sha)
     }
     New-Item -ItemType Directory -Force $OutDir | Out-Null
-    $env:FINDEX_RESULTS_DIR = (Resolve-Path $OutDir).Path
-    return $env:FINDEX_RESULTS_DIR
+    $env:CODARIS_RESULTS_DIR = (Resolve-Path $OutDir).Path
+    return $env:CODARIS_RESULTS_DIR
 }
 
 function Invoke-Harness([string]$Script, [string[]]$Arguments) {
@@ -45,9 +45,9 @@ function Invoke-Harness([string]$Script, [string[]]$Arguments) {
 }
 
 function Assert-ReleaseBuild {
-    $exe = Join-Path $env:CARGO_TARGET_DIR 'release\findex.exe'
+    $exe = Join-Path $env:CARGO_TARGET_DIR 'release\codaris.exe'
     if (-not (Test-Path $exe)) {
-        cargo build --release --locked -p findex --manifest-path (Join-Path $Repo 'Cargo.toml')
+        cargo build --release --locked -p codaris --manifest-path (Join-Path $Repo 'Cargo.toml')
         if ($LASTEXITCODE -ne 0) { throw 'release build failed' }
     }
 }

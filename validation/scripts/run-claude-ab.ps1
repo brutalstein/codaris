@@ -2,7 +2,7 @@
 .SYNOPSIS  Controlled Claude Code study (see claude_ab.py ARMS) -> tokens.json, comparisons.json
 .DESCRIPTION  Off by default: without -EnableLiveModelTests no Claude session starts and
               tokens.json records NOT_RUN. With it, the harness still requires operator approval
-              (FINDEX_LIVE_MODEL_APPROVAL), a claude.ai subscription sign-in, no API-billing
+              (CODARIS_LIVE_MODEL_APPROVAL), a claude.ai subscription sign-in, no API-billing
               variables, not CI, and at most -MaxSessions new sessions. Spends real subscription
               usage on the operator's existing account; -SessionBudgetUsd/-TotalBudgetUsd are
               client-side estimates, not billing guarantees.

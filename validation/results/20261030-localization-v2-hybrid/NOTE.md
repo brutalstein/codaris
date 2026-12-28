@@ -1,6 +1,6 @@
 # Report-routing candidate vs previous binary, fresh holdout (v2) — 2026-10-30
 
-Paired run on the same 55 frozen tasks: `findex-baseline-context` = release `6528a1423f14`, `findex-context` =
+Paired run on the same 55 frozen tasks: `codaris-baseline-context` = release `6528a1423f14`, `codaris-context` =
 release `b767d40c2b` (commit d4718e9: a task with an identifier plus at least two descriptive words and no
 explicit "where ... defined" also runs the concept search; the identifier evidence stays first).
 

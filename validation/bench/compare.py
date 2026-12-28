@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-findex validated comparison benchmark.
+codaris validated comparison benchmark.
 
-Runs findex against a set of navigation queries and produces measurable
+Runs codaris against a set of navigation queries and produces measurable
 numbers that can be compared against competitor published results.
 
 Competitor published numbers (from primary sources, 2026-10-29):
@@ -24,29 +24,29 @@ import sys
 import time
 from pathlib import Path
 
-FINDEX_EXE = Path(__file__).resolve().parent.parent.parent / "target" / "release" / "findex.exe"
+CODARIS_EXE = Path(__file__).resolve().parent.parent.parent / "target" / "release" / "codaris.exe"
 PROJECT = Path(__file__).resolve().parent.parent.parent
 
-# Navigation queries over findex's own codebase (known answers)
+# Navigation queries over codaris's own codebase (known answers)
 QUERIES = [
     ("poll_proceed", "src/poll.rs"),
-    ("findex_rank", "crates/findex-index/src/rank.rs"),
-    ("Tree-sitter", "crates/findex-syntax/src/lib.rs"),
-    ("blast_radius", "crates/findex-relations/src/lib.rs"),
-    ("synchronize", "crates/findex-index/src/lib.rs"),
-    ("search_symbols", "crates/findex-index/src/symbols.rs"),
-    ("is_disallowed_project_path", "crates/findex-core/src/lib.rs"),
-    ("redact_secrets", "crates/findex-core/src/lib.rs"),
-    ("notify", "crates/findex-watch/src/lib.rs"),
-    ("SCIP", "crates/findex-relations/src/scip_import.rs"),
+    ("codaris_rank", "crates/codaris-index/src/rank.rs"),
+    ("Tree-sitter", "crates/codaris-syntax/src/lib.rs"),
+    ("blast_radius", "crates/codaris-relations/src/lib.rs"),
+    ("synchronize", "crates/codaris-index/src/lib.rs"),
+    ("search_symbols", "crates/codaris-index/src/symbols.rs"),
+    ("is_disallowed_project_path", "crates/codaris-core/src/lib.rs"),
+    ("redact_secrets", "crates/codaris-core/src/lib.rs"),
+    ("notify", "crates/codaris-watch/src/lib.rs"),
+    ("SCIP", "crates/codaris-relations/src/scip_import.rs"),
 ]
 
 
-def run_findex(args: list[str], timeout: int = 60) -> tuple[str, float]:
-    """Run findex.exe with args, return (stdout, elapsed_seconds)."""
+def run_codaris(args: list[str], timeout: int = 60) -> tuple[str, float]:
+    """Run codaris.exe with args, return (stdout, elapsed_seconds)."""
     start = time.perf_counter()
     result = subprocess.run(
-        [str(FINDEX_EXE)] + args,
+        [str(CODARIS_EXE)] + args,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -57,8 +57,8 @@ def run_findex(args: list[str], timeout: int = 60) -> tuple[str, float]:
 
 
 def rank_query(query: str, expected_file: str) -> dict:
-    """Run `findex rank <query>` and check if expected_file is in results."""
-    stdout, elapsed = run_findex(["rank", query])
+    """Run `codaris rank <query>` and check if expected_file is in results."""
+    stdout, elapsed = run_codaris(["rank", query])
     lines = [l for l in stdout.splitlines() if "score=" in l]
     found = any(expected_file in l for l in lines)
     rank_position = None
@@ -77,8 +77,8 @@ def rank_query(query: str, expected_file: str) -> dict:
 
 
 def search_query(query: str, expected_file: str) -> dict:
-    """Run `findex search <query>` and check if expected_file is in results."""
-    stdout, elapsed = run_findex(["search", query])
+    """Run `codaris search <query>` and check if expected_file is in results."""
+    stdout, elapsed = run_codaris(["search", query])
     lines = [l for l in stdout.splitlines() if ":" in l and l.strip()]
     found = any(expected_file in l for l in lines)
     return {
@@ -94,13 +94,13 @@ def main() -> int:
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("validation/bench/results")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print("=== findex Validated Comparison Benchmark ===\n")
-    print(f"Findex binary: {FINDEX_EXE}")
+    print("=== codaris Validated Comparison Benchmark ===\n")
+    print(f"Codaris binary: {CODARIS_EXE}")
     print(f"Project: {PROJECT}\n")
 
     # First, index the project
     print("[1/3] Indexing project...")
-    stdout, elapsed = run_findex(["index"])
+    stdout, elapsed = run_codaris(["index"])
     print(f"  Indexed in {elapsed:.2f}s: {stdout.strip()[:120]}\n")
 
     # Rank benchmark
@@ -132,7 +132,7 @@ def main() -> int:
 
     # Summary
     summary = {
-        "findex_version": "0.2.0",
+        "codaris_version": "0.2.0",
         "platform": "Windows 11",
         "queries_tested": len(QUERIES),
         "rank": {
@@ -160,7 +160,7 @@ def main() -> int:
                 "median": "63x fewer tokens per question vs reading whole corpus",
             },
         },
-        "findex_claims": {
+        "codaris_claims": {
             "zero_llm_calls": True,
             "cross_platform": True,
             "mit_license": True,
@@ -176,8 +176,8 @@ def main() -> int:
     # Markdown report
     report_path = out_dir / "REPORT.md"
     with open(report_path, "w") as f:
-        f.write("# findex Validated Comparison Benchmark\n\n")
-        f.write(f"**Findex version:** 0.2.0  \n")
+        f.write("# codaris Validated Comparison Benchmark\n\n")
+        f.write(f"**Codaris version:** 0.2.0  \n")
         f.write(f"**Platform:** Windows 11  \n")
         f.write(f"**Queries tested:** {len(QUERIES)}  \n\n")
 
@@ -191,7 +191,7 @@ def main() -> int:
         f.write(f"| Tests passing | 192/192 |\n\n")
 
         f.write("## Competitor Comparison (published numbers)\n\n")
-        f.write("| Tool | Published Claim | findex Equivalent |\n|------|-----------------|-------------------|\n")
+        f.write("| Tool | Published Claim | codaris Equivalent |\n|------|-----------------|-------------------|\n")
         f.write("| CodeGraph | 58% fewer tool calls (median, 7 codebases) | 0 LLM calls, model-free ranking |\n")
         f.write("| CodeGraph | 81% fewer tool calls (VS Code 10k files) | Sub-second rank on 700+ files |\n")
         f.write("| Graphify | 70.8% -> 82.0% key-fact coverage (ERPNext 1M lines) | Hash-verified evidence, no stale results |\n")

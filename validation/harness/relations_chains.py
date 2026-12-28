@@ -15,7 +15,7 @@ same code, so only the relationships differ:
   impact     files holding something that uses the changed file within two steps, by calls, references, types and bases.
 
   shipped    with --shipped EXE the tools themselves are asked the same questions, so their own walk is graded too:
-             `findex_trace` callers of depth 3 and paths, rows it calls inferred; `findex_impact` two steps deep, which lists
+             `codaris_trace` callers of depth 3 and paths, rows it calls inferred; `codaris_impact` two steps deep, which lists
              at most 32 files, so its recall is that of the answers it does not call truncated.
 
 Usage: python relations_chains.py --home DIR --split dev|holdout --tool NAME [...] [--out FILE]
@@ -210,8 +210,8 @@ def grade(job: tuple) -> dict:
         state = home / "state" / "impact" / key(name)
         shutil.rmtree(state, ignore_errors=True)
         state.mkdir(parents=True)
-        answers, _ = ask(shipped, clean_tree(home, name), state, lambda _: [("findex_impact", {"path": f, "depth": 2, "limit": 32}) for f in changed])
-        ask_trace = lambda one: ("findex_trace", {"limit": 5000, "format": "json", **one})
+        answers, _ = ask(shipped, clean_tree(home, name), state, lambda _: [("codaris_impact", {"path": f, "depth": 2, "limit": 32}) for f in changed])
+        ask_trace = lambda one: ("codaris_trace", {"limit": 5000, "format": "json", **one})
         named = lambda node: f"{node[0]}:{node[1]}"
         reachable = [(a, b) for a, b in pairs if a[1]]
         shutil.rmtree(state)
@@ -279,7 +279,7 @@ def main() -> int:
     parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
     parser.add_argument("--tool", action="append", required=True)
     parser.add_argument("--against")
-    parser.add_argument("--shipped", type=Path, help="a findex executable to ask `findex_impact`")
+    parser.add_argument("--shipped", type=Path, help="a codaris executable to ask `codaris_impact`")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -301,11 +301,11 @@ def main() -> int:
                 if language in (row["language"], "all"):
                     total.update(row["shipped_impact"])
             got = {"precision": total["good"] / max(total["got"], 1), "recall_of_whole_answers": total["hit"] / max(total["want"], 1), "whole": total["whole"], "asked": total["asked"]}
-            summary[f"{language} shipped findex_impact"] = got
+            summary[f"{language} shipped codaris_impact"] = got
             chained = {"callers_precision": total["callers_good"] / max(total["callers_got"], 1), "callers_recall": total["callers_hit"] / max(total["callers_want"], 1), "path_found": total["path_found"] / max(total["paths"], 1)}
-            summary[f"{language} shipped findex_trace"] = chained
-            print(f"{language:12}shipped findex_trace  callers <=3 {show(chained['callers_precision'], chained['callers_recall'])}   path found {show(chained['path_found'])}")
-            print(f"{language:12}shipped findex_impact {show(got['precision'], got['recall_of_whole_answers'])}   {got['whole']} of {got['asked']} answers whole")
+            summary[f"{language} shipped codaris_trace"] = chained
+            print(f"{language:12}shipped codaris_trace  callers <=3 {show(chained['callers_precision'], chained['callers_recall'])}   path found {show(chained['path_found'])}")
+            print(f"{language:12}shipped codaris_impact {show(got['precision'], got['recall_of_whole_answers'])}   {got['whole']} of {got['asked']} answers whole")
     against = {}
     if args.against:
         rng = random.Random(20261225)

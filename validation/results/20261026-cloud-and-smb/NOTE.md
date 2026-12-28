@@ -7,18 +7,18 @@ No model sessions, no paid calls.
 
 `validation/harness/cloud_placeholders.py` registers a throwaway Cloud Files
 sync root (the API used by OneDrive Files On-Demand), connects a provider that
-serves contents and logs every download request, and runs `findex.exe`.
+serves contents and logs every download request, and runs `codaris.exe`.
 
 | Check | Before the fix (`52d9a8a` binary) | After |
 |---|---|---|
-| `findex index` downloads of 3 cloud-only files | **3** (requested by `findex.exe`) | 0 |
+| `codaris index` downloads of 3 cloud-only files | **3** (requested by `codaris.exe`) | 0 |
 | Files still cloud-only after indexing | no | yes |
 | CLI search/context, MCP search/context/find-symbol downloads | 0 | 0 |
 | File the user opened (made local) is indexed | yes | yes, with no extra download |
 | File sent back to the cloud | re-downloaded (1) and kept | 0 downloads, removed from the index |
 
 Before the fix, indexing a OneDrive folder with Files On-Demand downloaded
-every cloud-only source file up to the 100,000-file budget. Now `findex index`
+every cloud-only source file up to the 100,000-file budget. Now `codaris index`
 prints how many cloud-only files were left out. Limitation: a cloud-only file
 is not searchable until it is made available offline (false negative,
 reported).

@@ -4,7 +4,7 @@
   "semantic_preparation": "not_requested",
   "summary": [
     {
-      "tool": "findex",
+      "tool": "codaris",
       "sessions": 2,
       "valid": 2,
       "correct": 2,
@@ -57,7 +57,7 @@
   ],
   "per_arm": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "model_seconds": 52.538,
       "setup_seconds": 1.557,
       "grader_seconds": 0.508,
@@ -102,7 +102,7 @@
       "total_tokens": 399212
     },
     {
-      "key": "ripgrep-2659:findex",
+      "key": "ripgrep-2659:codaris",
       "model_seconds": 28.413,
       "setup_seconds": 16.271,
       "grader_seconds": 2.689,
@@ -111,9 +111,9 @@
       "total_tokens": 237640
     }
   ],
-  "findex_total_token_change_vs_graphify": -0.3162268238063596,
-  "findex_total_token_change_vs_codebase_memory": 0.1793351743791236,
-  "findex_uncached_input_change_vs_codebase_memory": -0.06804237848476924,
+  "codaris_total_token_change_vs_graphify": -0.3162268238063596,
+  "codaris_total_token_change_vs_codebase_memory": 0.1793351743791236,
+  "codaris_uncached_input_change_vs_codebase_memory": -0.06804237848476924,
   "overall_superiority": "NOT_ESTABLISHED",
   "previous_timeout": "Preserved in previous study; new successful sessions do not explain or replace it",
   "limits": [

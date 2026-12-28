@@ -1,4 +1,4 @@
-"""Fit the ranking weights of crates/findex-index/src/ranker.rs on the dev repositories.
+"""Fit the ranking weights of crates/codaris-index/src/ranker.rs on the dev repositories.
 
 Reads the signals the Rust code computes (examples/rank_signals.rs), so training and serving
 cannot drift apart. Loss: listwise softmax over each task's candidates, L2-regularized, separate
@@ -21,7 +21,7 @@ import torch
 from common import REPO, WORK, isolated_env
 from semble_bench import MODELS, SOURCE, SPLIT, matches, ndcg, tree_for
 
-OUT = REPO / "crates" / "findex-index" / "src" / "ranker_weights.rs"
+OUT = REPO / "crates" / "codaris-index" / "src" / "ranker_weights.rs"
 BUILD = REPO / "target" / "release"
 L2 = 3e-3
 
@@ -31,16 +31,16 @@ def collect(with_model: bool) -> tuple[list[dict], list[str]]:
     home = WORK / "semble" / "fit" / ("model" if with_model else "lexical")
     shutil.rmtree(home, ignore_errors=True)
     home.mkdir(parents=True)
-    for source in (BUILD / "findex.exe", BUILD / "examples" / "rank_signals.exe"):
+    for source in (BUILD / "codaris.exe", BUILD / "examples" / "rank_signals.exe"):
         shutil.copy2(source, home / source.name)
     if with_model:
-        shutil.copytree(MODELS / "blink-code-16M-int8", home / "findex-model")
+        shutil.copytree(MODELS / "blink-code-16M-int8", home / "codaris-model")
     dev = json.loads(SPLIT.read_text(encoding="utf-8"))["dev"]
     specs = [s for s in json.loads((SOURCE / "repos.json").read_text(encoding="utf-8")) if s["name"] in dev]
 
     def signals(name: str, tree: Path, queries: list[str]) -> list[str]:
         state = home / "state" / name
-        subprocess.run([str(home / "findex.exe"), "index"], cwd=tree, env=isolated_env(state), check=True,
+        subprocess.run([str(home / "codaris.exe"), "index"], cwd=tree, env=isolated_env(state), check=True,
                        capture_output=True)
         return subprocess.run([str(home / "rank_signals.exe"), str(next(state.rglob("index.sqlite3")))], check=True,
                               capture_output=True, input="\n".join(queries), text=True,

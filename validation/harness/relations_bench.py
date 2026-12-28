@@ -127,14 +127,14 @@ def locagent(exe: Path, tree: Path, state: Path) -> dict:
     return json.loads((state / "graph.json").read_text())
 
 
-def findex(exe: Path, tree: Path, state: Path) -> dict:
+def codaris(exe: Path, tree: Path, state: Path) -> dict:
     done = subprocess.run([str(exe), str(tree), str(state / "out.json")], check=True, capture_output=True, text=True,
                           env={**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)})
     return {**json.loads((state / "out.json").read_text()), "note": done.stdout[-300:]}
 
 
 def ask(exe: Path, tree: Path, state: Path, questions, scip: Path | None = None) -> tuple[list, list[float]]:
-    """Asks a running `findex mcp` about every definition in its own index; answers as JSON, with the time each took."""
+    """Asks a running `codaris mcp` about every definition in its own index; answers as JSON, with the time each took."""
     sys.path.insert(0, str(HERE))
     from mcp_client import McpProcess
     env = {**os.environ, "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state)}
@@ -160,8 +160,8 @@ DEFINED = "from symbols where kind in ('function', 'method', 'class', 'type') an
 
 
 def product(exe: Path, tree: Path, state: Path, scip: Path | None = None) -> dict:
-    """The shipped tool: `findex_trace callers` for every definition of the index. Only what it calls inferred is a link."""
-    engine = tree.parent.parent / "graphs" / "findex" / (tree.name + ".json")
+    """The shipped tool: `codaris_trace callers` for every definition of the index. Only what it calls inferred is a link."""
+    engine = tree.parent.parent / "graphs" / "codaris" / (tree.name + ".json")
 
     def questions(db):
         # The index names no `const f = (() => …) as F`; the engine's own graph, where it was built, does.
@@ -169,7 +169,7 @@ def product(exe: Path, tree: Path, state: Path, scip: Path | None = None) -> dic
         if engine.exists():
             places |= {(link[6], link[7]) for link in json.loads(engine.read_text())["links"] if link[0] == "call"}
         for path, line in sorted(places):
-            yield "findex_trace", {"symbol": f"{path}:{line}", "relationship": "callers", "limit": 5000, "format": "json", **({"compiled": True} if scip else {})}
+            yield "codaris_trace", {"symbol": f"{path}:{line}", "relationship": "callers", "limit": 5000, "format": "json", **({"compiled": True} if scip else {})}
     answers, times = ask(exe, tree, state, questions, scip)
     links = {}
     for answer in answers:
@@ -187,12 +187,12 @@ def compiled(exe: Path, tree: Path, state: Path) -> dict:
 
 
 def before(exe: Path, tree: Path, state: Path, sure: bool = True) -> dict:
-    """Findex as it was: `findex_context` for every defined name. A call counts for the one definition it lists; what it calls
+    """Codaris as it was: `codaris_context` for every defined name. A call counts for the one definition it lists; what it calls
     possible belongs, by its own words, to any of the definitions."""
     def questions(db):
         for (name,) in db.execute(f"select distinct name {DEFINED} order by name").fetchall():
             if name.replace("_", "").isalnum():
-                yield "findex_context", {"task": f"callers of `{name}`", "budget_tokens": 8000, "format": "json"}
+                yield "codaris_context", {"task": f"callers of `{name}`", "budget_tokens": 8000, "format": "json"}
     answers, times = ask(exe, tree, state, questions)
     links = []
     for answer in answers:
@@ -208,8 +208,8 @@ def before_all(exe: Path, tree: Path, state: Path) -> dict:
     return before(exe, tree, state, sure=False)
 
 
-BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "locagent": locagent, "findex": findex, "product": product, "compiled": compiled, "before": before, "beforeall": before_all}
-CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, "locagent": {"invokes"}, **dict.fromkeys(("findex", "product", "compiled", "before", "beforeall"), {"call"})}
+BUILDERS = {"codegraph": codegraph, "repowise": repowise, "cbm": codebase_memory, "locagent": locagent, "codaris": codaris, "product": product, "compiled": compiled, "before": before, "beforeall": before_all}
+CALLS = {"codegraph": {"call"}, "repowise": {"calls"}, "cbm": {"CALLS", "DECORATES"}, "locagent": {"invokes"}, **dict.fromkeys(("codaris", "product", "compiled", "before", "beforeall"), {"call"})}
 
 
 def build(job: tuple) -> str:
@@ -410,7 +410,7 @@ def grade(job: tuple) -> dict:
         count["edge_" + result] += 1
 
     # References to functions, methods, classes and types; bases; overrides; imports: tools that record positions.
-    if tool.startswith(("codegraph", "findex", "names")):
+    if tool.startswith(("codegraph", "codaris", "names")):
         every = defaultdict(list)
         for link in data["links"]:
             if link[0] not in ("override", "import", "base") and link[1] in truth.files:
@@ -436,7 +436,7 @@ def grade(job: tuple) -> dict:
                 count["ref_" + result] += 1
                 if result in ("wrong", "dispatch") and link[0] != "call":
                     out.setdefault("ref_wrong", []).append([result, *link[:5], link[6:10], [s.get("targets", s["status"]) for s in truth.lines[(file, line)] if s["name"] == link[4]][:1]])
-    base_kinds = {"codegraph": {"impl", "inherit"}, "repowise": {"extends", "implements", "inherits"}, "cbm": {"INHERITS", "IMPLEMENTS"}, "findex": {"base"}}.get(tool.split("-")[0], set())
+    base_kinds = {"codegraph": {"impl", "inherit"}, "repowise": {"extends", "implements", "inherits"}, "cbm": {"INHERITS", "IMPLEMENTS"}, "codaris": {"base"}}.get(tool.split("-")[0], set())
     bases = {}
     for link in data["links"]:
         if link[0] in base_kinds and link[1] in truth.files:
@@ -461,7 +461,7 @@ def grade(job: tuple) -> dict:
             out.setdefault("base_errors", []).append(link)
         else:
             count["base_unjudged"] += 1
-    over_kinds = {"findex": {"override"}, "cbm": {"OVERRIDE"}, "repowise": {"method_overrides", "method_implements"}, "codegraph": set()}.get(tool.split("-")[0], set())
+    over_kinds = {"codaris": {"override"}, "cbm": {"OVERRIDE"}, "repowise": {"method_overrides", "method_implements"}, "codegraph": set()}.get(tool.split("-")[0], set())
     if over_kinds:
         overs = defaultdict(list)
         for link in data["links"]:
@@ -533,7 +533,7 @@ def main() -> int:
     parser.add_argument("command", choices=("run", "score"))
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "holdout", "holdout2", "holdout3"), default="dev")
-    parser.add_argument("--tool", action="append", required=True, help="NAME=PATH for run, NAME for score; codegraph, repowise, cbm or findex (examples/links), product and before (findex mcp), with any -suffix")
+    parser.add_argument("--tool", action="append", required=True, help="NAME=PATH for run, NAME for score; codegraph, repowise, cbm or codaris (examples/links), product and before (codaris mcp), with any -suffix")
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--misses", action="store_true")

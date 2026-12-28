@@ -4,7 +4,7 @@
   "splits": {
     "dev": {
       "n": 37,
-      "findex-context_minus_findex-main": {
+      "codaris-context_minus_codaris-main": {
         "mrr": {
           "mean_difference": 0.08273273273273274,
           "ci95": [
@@ -34,7 +34,7 @@
           ]
         }
       },
-      "findex-context_minus_gitgrep-words": {
+      "codaris-context_minus_gitgrep-words": {
         "mrr": {
           "mean_difference": 0.09679164155887894,
           "ci95": [
@@ -67,7 +67,7 @@
     },
     "test": {
       "n": 28,
-      "findex-context_minus_findex-main": {
+      "codaris-context_minus_codaris-main": {
         "mrr": {
           "mean_difference": 0.16917517006802724,
           "ci95": [
@@ -97,7 +97,7 @@
           ]
         }
       },
-      "findex-context_minus_gitgrep-words": {
+      "codaris-context_minus_gitgrep-words": {
         "mrr": {
           "mean_difference": 0.25239923853645657,
           "ci95": [

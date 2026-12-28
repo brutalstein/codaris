@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "codex:requests:__bool__:exact:findex",
+      "key": "codex:requests:__bool__:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests:__bool__:exact",
       "exit_code": 0,
       "usage": {

@@ -8,7 +8,7 @@
       "--marketplace",
       ".claude-plugin/marketplace.json",
       "--binary",
-      "target/release/findex.exe",
+      "target/release/codaris.exe",
       "--out",
       "validation\\results\\20261028-quality-integration\\plugin.json"
     ],
@@ -18,7 +18,7 @@
     "command": [
       "%USERPROFILE%\\miniconda3\\python.exe",
       "validation/harness/sensitive_paths.py",
-      "target/release/findex.exe",
+      "target/release/codaris.exe",
       "--output",
       "validation\\results\\20261028-quality-integration\\sensitive-paths.json"
     ],
@@ -28,7 +28,7 @@
     "command": [
       "%USERPROFILE%\\miniconda3\\python.exe",
       "validation/harness/hardening_offline.py",
-      "target/release/findex.exe",
+      "target/release/codaris.exe",
       "--output",
       "validation\\results\\20261028-quality-integration\\hardening.json"
     ],
@@ -38,7 +38,7 @@
     "command": [
       "%USERPROFILE%\\miniconda3\\python.exe",
       "validation/harness/project_overview_smoke.py",
-      "target/release/findex.exe",
+      "target/release/codaris.exe",
       "--output",
       "validation\\results\\20261028-quality-integration\\overview.json"
     ],

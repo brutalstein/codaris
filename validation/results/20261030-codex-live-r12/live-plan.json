@@ -6,7 +6,7 @@
     "ripgrep:NoIgnoreMessages:exact"
   ],
   "tools": [
-    "findex",
+    "codaris",
     "graphify",
     "codebase-memory"
   ],

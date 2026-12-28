@@ -13,10 +13,10 @@ from tool_comparison_live import (answer_correct, codex_env, codex_subscription_
 class ComparisonTests(unittest.TestCase):
     def test_usage_summary_keeps_cache_separate_and_counts_failed_attempts(self):
         summary = usage_summary({"sessions": [
-            {"tool": "findex", "valid": True, "correct": True, "mcp_calls": 1,
+            {"tool": "codaris", "valid": True, "correct": True, "mcp_calls": 1,
              "usage": {"input_tokens": 100, "cached_input_tokens": 60, "output_tokens": 10, "reasoning_output_tokens": 2}},
-            {"tool": "findex", "valid": False, "correct": False},
-        ]})["findex"]
+            {"tool": "codaris", "valid": False, "correct": False},
+        ]})["codaris"]
         self.assertEqual((summary["sessions"], summary["valid"], summary["correct"]), (2, 1, 1))
         self.assertEqual((summary["total_tokens"], summary["uncached_input_tokens"]), (110, 40))
 
@@ -88,9 +88,9 @@ class ComparisonTests(unittest.TestCase):
 
     def test_gate_never_turns_a_tie_or_missing_live_evidence_into_a_win(self):
         base = {"hit_at_1": .5, "span_at_1": .4, "mean_tokens": 200}
-        self.assertFalse(superiority({t: dict(base) for t in ("findex", "graphify", "codebase-memory")})["local_pass"])
+        self.assertFalse(superiority({t: dict(base) for t in ("codaris", "graphify", "codebase-memory")})["local_pass"])
         better = {"hit_at_1": .6, "span_at_1": .5, "mean_tokens": 100}
-        result = superiority({"findex": better, "graphify": base, "codebase-memory": base})
+        result = superiority({"codaris": better, "graphify": base, "codebase-memory": base})
         self.assertTrue(result["local_pass"])
         self.assertEqual(result["overall"], "NOT_ESTABLISHED")
 

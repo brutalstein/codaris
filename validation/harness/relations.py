@@ -1,6 +1,6 @@
-"""Semantic relationship precision: SCIP (rust-analyzer) -> findex_impact.
+"""Semantic relationship precision: SCIP (rust-analyzer) -> codaris_impact.
 
-Every direct (depth 1) edge Findex reports is checked against the files on
+Every direct (depth 1) edge Codaris reports is checked against the files on
 disk: the cited reference line and definition line must both contain the
 referenced symbol's name. Indirect edges must be labelled as potential, not
 proven. Recall proxy: for crate-unique function names, files that call
@@ -17,7 +17,7 @@ import subprocess
 import sys
 from collections import Counter
 
-from common import CORPORA, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import CORPORA, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 from golden import admitted_files, definitions
 from mcp_client import McpProcess
 
@@ -49,7 +49,7 @@ def main() -> int:
     scip = WORK / "scip" / f"{args.corpus}.scip"
     scip.parent.mkdir(parents=True, exist_ok=True)
     made = log.run(["rust-analyzer", "scip", ".", "--output", str(scip)], cwd=root, timeout=1800)
-    exe = findex_binary("current")
+    exe = codaris_binary("current")
     env = isolated_env(WORK / "state" / out.name / "relations")
     log.run([str(exe), "index"], cwd=root, env=env)
     imported = log.run([str(exe), "graph-import-scip", str(scip)], cwd=root, env=env)
@@ -73,7 +73,7 @@ def main() -> int:
     checked, invalid, labels, truncated_targets, depth2, module_edges = 0, [], Counter(), 0, Counter(), 0
     direct_by_target: dict[str, set[str]] = {}
     for target in sample:
-        payload, text, _, is_error = client.call_tool("findex_impact", {"path": target, "depth": 2, "limit": 32})
+        payload, text, _, is_error = client.call_tool("codaris_impact", {"path": target, "depth": 2, "limit": 32})
         if is_error or payload is None:
             continue
         truncated_targets += bool(payload.get("truncated"))

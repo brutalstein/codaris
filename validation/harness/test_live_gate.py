@@ -2,7 +2,7 @@
 
 Every Python process started below loads an instrumented `sitecustomize`
 that records each real process spawn (CPython audit events) and blocks any
-spawn of `claude` or `findex claude`. A `claude.cmd`/`claude.bat` shim first
+spawn of `claude` or `codaris claude`. A `claude.cmd`/`claude.bat` shim first
 on PATH records launches from PowerShell. Usage: test_live_gate.py
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from claude_session import (APPROVAL, APPROVAL_ENV, live_model_gate, run_claude,
 
 SITECUSTOMIZE = r'''
 import json, os, sys
-_log = os.environ["FINDEX_SPAWN_LOG"]
+_log = os.environ["CODARIS_SPAWN_LOG"]
 
 def _name(value):
     return os.path.splitext(os.path.basename(str(value)))[0].lower()
@@ -40,7 +40,7 @@ def _hook(event, args):
     else:
         return
     first = _name(words[0]) if words else ""
-    live = first == "claude" or (first == "findex" and len(words) > 1 and words[1] == "claude")
+    live = first == "claude" or (first == "codaris" and len(words) > 1 and words[1] == "claude")
     with open(_log, "a", encoding="utf-8") as f:
         f.write(json.dumps({"event": event, "program": first, "live": live}) + "\n")
     if live:
@@ -99,7 +99,7 @@ class Gate(unittest.TestCase):
 
 class NoLiveSpawn(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="findex-live-gate-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="codaris-live-gate-"))
         site, shim = self.tmp / "site", self.tmp / "shim"
         site.mkdir()
         shim.mkdir()
@@ -113,7 +113,7 @@ class NoLiveSpawn(unittest.TestCase):
             unix_shim.write_text(f"#!/bin/sh\necho shim >> \"{self.shim_log}\"\nexit 97\n", encoding="ascii")
             unix_shim.chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if k != APPROVAL_ENV}
-        self.env.update(PYTHONPATH=str(site), FINDEX_SPAWN_LOG=str(self.spawn_log),
+        self.env.update(PYTHONPATH=str(site), CODARIS_SPAWN_LOG=str(self.spawn_log),
                         PATH=f"{shim}{os.pathsep}{os.environ['PATH']}")
 
     def spawns(self) -> list[dict]:

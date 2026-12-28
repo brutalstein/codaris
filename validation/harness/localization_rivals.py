@@ -55,7 +55,7 @@ def main() -> int:
     parser.add_argument("--dataset", type=Path, default=VALIDATION / "golden" / "issue_localization.jsonl")
     parser.add_argument("--graphify", type=Path, default=Path(os.environ.get("GRAPHIFY_BIN", "graphify")))
     parser.add_argument("--cbm", type=Path, default=Path(os.environ.get("CBM_BIN", "codebase-memory-mcp")))
-    parser.add_argument("--budget-tokens", type=int, default=8000, help="Graphify query budget (as for Findex context)")
+    parser.add_argument("--budget-tokens", type=int, default=8000, help="Graphify query budget (as for Codaris context)")
     args = parser.parse_args()
     out = results_dir(args.out)
     if (out / "localization-rivals.json").exists():

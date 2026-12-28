@@ -23,6 +23,6 @@ learned word pairs. Numbers in the [report](../../validation/results/20261226-fu
 ## Consequences
 
 - On 232 fresh reports hit@1 rose from 45.3% to 50.0% and MRR from 60.1 to 63.5; hit@5 and recall@20 are within chance. The targets of 60%, 85% and 90% are still missed.
-- Region recall of `findex_context` is back at the level before the list existed. At 4,000 tokens the list is shorter than it was.
+- Region recall of `codaris_context` is back at the level before the list existed. At 4,000 tokens the list is shorter than it was.
 - The order no longer needs the static analysis, so other languages lose nothing by not having it. The weights still saw only Python, JavaScript and TypeScript.
 - A changed signal needs new signals from the snapshots (`fit_functions.py mine`, about 20 minutes) and a refit.

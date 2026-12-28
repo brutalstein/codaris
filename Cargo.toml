@@ -1,13 +1,13 @@
 [workspace]
 members = [
-    "crates/findex-core",
-    "crates/findex-syntax",
-    "crates/findex-semantics",
-    "crates/findex-index",
-    "crates/findex-relations",
-    "crates/findex-watch",
-    "crates/findex-mcp",
-    "crates/findex-cli",
+    "crates/codaris-core",
+    "crates/codaris-syntax",
+    "crates/codaris-semantics",
+    "crates/codaris-index",
+    "crates/codaris-relations",
+    "crates/codaris-watch",
+    "crates/codaris-mcp",
+    "crates/codaris-cli",
 ]
 resolver = "2"
 
@@ -17,17 +17,17 @@ edition = "2021"
 license = "MIT"
 publish = false
 rust-version = "1.89"
-repository = "https://github.com/brutalstein/findex"
+repository = "https://github.com/brutalstein/codaris"
 
 [workspace.dependencies]
 # Internal workspace crates
-findex-core = { path = "crates/findex-core" }
-findex-syntax = { path = "crates/findex-syntax" }
-findex-semantics = { path = "crates/findex-semantics" }
-findex-index = { path = "crates/findex-index" }
-findex-relations = { path = "crates/findex-relations" }
-findex-watch = { path = "crates/findex-watch" }
-findex-mcp = { path = "crates/findex-mcp" }
+codaris-core = { path = "crates/codaris-core" }
+codaris-syntax = { path = "crates/codaris-syntax" }
+codaris-semantics = { path = "crates/codaris-semantics" }
+codaris-index = { path = "crates/codaris-index" }
+codaris-relations = { path = "crates/codaris-relations" }
+codaris-watch = { path = "crates/codaris-watch" }
+codaris-mcp = { path = "crates/codaris-mcp" }
 
 # Shared third-party dependencies
 blake3 = "1.8"

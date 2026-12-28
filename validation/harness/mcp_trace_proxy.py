@@ -1,9 +1,9 @@
-"""Transparent stdio proxy: Claude Code <-> findex.exe mcp.
+"""Transparent stdio proxy: Claude Code <-> codaris.exe mcp.
 
 Records only protocol metadata (direction, method, id, protocolVersion,
-tool name, byte size, error code) to FINDEX_TRACE_FILE. Tool arguments and
+tool name, byte size, error code) to CODARIS_TRACE_FILE. Tool arguments and
 results are not stored. Usage (as an MCP server command):
-    python mcp_trace_proxy.py <findex.exe> mcp
+    python mcp_trace_proxy.py <codaris.exe> mcp
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 
-TRACE = os.environ.get("FINDEX_TRACE_FILE")
+TRACE = os.environ.get("CODARIS_TRACE_FILE")
 LOCK = threading.Lock()
 
 

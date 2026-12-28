@@ -1,10 +1,10 @@
 {
   "sessions": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "client": "codex",
       "task": "requests-5223",
-      "tool": "findex",
+      "tool": "codaris",
       "status": "invalid",
       "valid": false,
       "correct": null,

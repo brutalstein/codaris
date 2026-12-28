@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sorts the calls a tool missed and the links it got wrong by the kind of name they are about.
 
-    python validation/harness/relations_kinds.py --home DIR --split dev --tool before --tool findex
+    python validation/harness/relations_kinds.py --home DIR --split dev --tool before --tool codaris
 """
 import argparse
 import re

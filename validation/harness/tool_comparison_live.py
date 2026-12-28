@@ -239,23 +239,23 @@ def main() -> None:
     pending = sum(len(tasks) * len(TOOLS) for reason in (codex_block, claude_block) if reason is None)
     if results["started"] + pending > args.max_sessions and not results["sessions"]:
         raise SystemExit("BLOCKED: planned sessions exceed the cap")
-    findex_state = Path(os.environ.get("FINDEX_LIVE_FINDEX_STATE") or REPO / "target/tool-comparison/state/findex")
-    findex_bin = REPO / "target/release/findex.exe"
+    codaris_state = Path(os.environ.get("CODARIS_LIVE_CODARIS_STATE") or REPO / "target/tool-comparison/state/codaris")
+    codaris_bin = REPO / "target/release/codaris.exe"
 
-    def findex_env(corpus: str) -> dict:
+    def codaris_env(corpus: str) -> dict:
         # The desktop-app sandbox can make the default %TEMP% and index paths unusable for SQLite.
-        root = findex_state / corpus
+        root = codaris_state / corpus
         (root / "tmp").mkdir(parents=True, exist_ok=True)
         return {"LOCALAPPDATA": str(root), "TEMP": str(root / "tmp"), "TMP": str(root / "tmp")}
 
-    if codex_block is None or claude_block is None:  # prove findex answers before spending any session
+    if codex_block is None or claude_block is None:  # prove codaris answers before spending any session
         for query in tasks:
-            probe = subprocess.run([str(findex_bin), "find-symbol", query["query"]],
+            probe = subprocess.run([str(codaris_bin), "find-symbol", query["query"]],
                                    cwd=REPO / "target/tool-comparison/corpora" / query["corpus"],
-                                   env=dict(clean, **findex_env(query["corpus"])), capture_output=True,
+                                   env=dict(clean, **codaris_env(query["corpus"])), capture_output=True,
                                    text=True, encoding="utf-8", errors="replace", timeout=120)
             if probe.returncode or query["expected"][0][0] not in probe.stdout.replace("\\", "/"):
-                raise SystemExit(f"BLOCKED: findex preflight failed for {query['id']}: {probe.stderr.strip()[:200]}")
+                raise SystemExit(f"BLOCKED: codaris preflight failed for {query['id']}: {probe.stderr.strip()[:200]}")
     for client, blocked in (("codex", codex_block), ("claude", claude_block)):
         if blocked:
             print(f"{client}: {blocked}", flush=True)
@@ -265,7 +265,7 @@ def main() -> None:
             repo = REPO / "target/tool-comparison/corpora" / corpus
             graph = REPO / "target/tool-comparison/state/graphify" / corpus / "graphify-out/graph.json"
             servers = {
-                "findex": {"command": str(findex_bin), "args": ["mcp"], "env": findex_env(corpus)},
+                "codaris": {"command": str(codaris_bin), "args": ["mcp"], "env": codaris_env(corpus)},
                 "graphify": {"command": str(args.graphify_python), "args": ["-m", "graphify.serve", str(graph)]},
                 "codebase-memory": {"command": str(args.cbm), "args": [], "env": cbm_environment},
             }
@@ -285,9 +285,9 @@ def main() -> None:
                           "Do not launch agents, subagents or other model sessions. "
                           "Return exactly one JSON object, no list and no prose: "
                           'path (repository-relative) and line (1-based definition), e.g. {"path":"src/a.rs","line":12}. ')
-                if tool == "findex":
-                    prompt += ('findex_context is loaded at session start: call it with the task as a plain sentence. '
-                               'For a lookup tool use format="compact" with findex_find_symbol or findex_search; columns names the fields in each hits row. ')
+                if tool == "codaris":
+                    prompt += ('codaris_context is loaded at session start: call it with the task as a plain sentence. '
+                               'For a lookup tool use format="compact" with codaris_find_symbol or codaris_search; columns names the fields in each hits row. ')
                 if tool == "codebase-memory":
                     prompt += f'Use existing indexed project `{projects[corpus]}`; do not reindex it. Use format="tree" for search_graph; prefer an anchored name_pattern for an exact symbol. '
                 mcp = dest / "mcp.json"
@@ -309,7 +309,7 @@ def main() -> None:
                             else:
                                 argv += ["-c", f"mcp_servers.{tool}.{k}={json.dumps(v)}"]
                         read_tools = {
-                            "findex": ["findex_find_symbol", "findex_context", "findex_search", "findex_symbols"],
+                            "codaris": ["codaris_find_symbol", "codaris_context", "codaris_search", "codaris_symbols"],
                             "graphify": ["query_graph", "get_node", "get_neighbors"],
                             "codebase-memory": ["search_graph", "get_code_snippet", "check_index_coverage", "trace_path"],
                         }[tool]
@@ -330,7 +330,7 @@ def main() -> None:
                         record.update(codex_record(proc.returncode, events, tool, query))
                         record["fatal"] = bool(re.search(r"usage limit|rate limit", proc.stdout + proc.stderr, re.I))
                     else:
-                        tool_names = {"findex": ["findex_find_symbol", "findex_context", "findex_search"],
+                        tool_names = {"codaris": ["codaris_find_symbol", "codaris_context", "codaris_search"],
                                       "graphify": ["query_graph", "get_node"],
                                       "codebase-memory": ["search_graph", "get_code_snippet", "check_index_coverage"]}[tool]
                         session = run_claude(repo, prompt, model="haiku", max_turns=8, budget_usd=1,

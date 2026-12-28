@@ -1,13 +1,13 @@
 # Architecture benchmark: rules fixed before the held-out projects were opened
 
-Written and committed before any system was run on a held-out project. Findex is frozen at the commit that holds this file.
+Written and committed before any system was run on a held-out project. Codaris is frozen at the commit that holds this file.
 
 ## Data
 
 - **Fresh projects** (`corpus.json`): 71 GitHub projects whose own maintainers map paths to components in
   `.github/labeler.yml`. Drawn by `arch_corpus.py`: at least 100 stars, a licence, 40 to 6,000 source files, at least 4
   components that cover at least 40 % of the files, none over 70 %, at most 2 projects of an owner, none used in an
-  earlier Findex benchmark. A hash of the name puts 24 in `dev` and 47 in `held`. `labeler.yml` and `CODEOWNERS` are
+  earlier Codaris benchmark. A hash of the name puts 24 in `dev` and 47 in `held`. `labeler.yml` and `CODEOWNERS` are
   not in the snapshots any system sees. Labels are what maintainers call an area of the code; they often follow folders.
 - **Academic systems**: file dependencies and expert groupings published with StructSAR. Six were used in development
   (ant, argouml, sweetHome, lucene, libxml, commons). Ten are held out: archstudio, bash, chromium, hadoop, hdc, hdf,
@@ -22,16 +22,16 @@ Written and committed before any system was run on a held-out project. Findex is
 
 ## Systems
 
-- **Findex**, no model beyond its own index, no setting per project.
+- **Codaris**, no model beyond its own index, no setting per project.
 - **Graphify** v8 at `93060102` (0.9.133), its primary, code-only pipeline (`graphify update`), no LLM. Questions go to
   its `query` with default settings; depth 1 and 3 and depth-first were tried on `dev` and were no better. `whole` gets
   its `GRAPH_REPORT.md`. Its published answer accuracy comes from an LLM that writes answers and is not compared.
-- **Graphify's clustering on Findex's graph**, and **Leiden** alone on it, so that grouping is compared on equal input.
+- **Graphify's clustering on Codaris's graph**, and **Leiden** alone on it, so that grouping is compared on equal input.
 - **Folders** at depth 1 and 2, and **declared packages**.
 - **SARIF** (FSE 2023): its published output, for the seven held-out systems it covers. It also reads the text of the
   source. Scored on the files its output holds. Other published numbers (GAER, Table 2) are quoted, not compared: their
   files and metrics may differ.
-- **Findex before this phase** (`findex context`, `findex overview`) on the questions.
+- **Codaris before this phase** (`codaris context`, `codaris overview`) on the questions.
 
 A file no system places counts as a group of its own. Graphify's communities hold symbols: a file goes to the one with
 most of its symbols, the lower number on a tie. Its file dependencies are its import relations; with every relation

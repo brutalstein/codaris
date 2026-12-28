@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument("--codex-home", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="findex-codex-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="codaris-codex-") as tmp:
         root = Path(tmp)
         repo = root / "Project with spaces"
         repo.mkdir()
@@ -75,7 +75,7 @@ def main() -> None:
             raise TimeoutError(method)
 
         try:
-            request("initialize", {"clientInfo": {"name": "findex-codex-check", "version": "1"},
+            request("initialize", {"clientInfo": {"name": "codaris-codex-check", "version": "1"},
                                    "capabilities": {"experimentalApi": True}})
             proc.stdin.write('{"jsonrpc":"2.0","method":"initialized"}\n')
             proc.stdin.flush()
@@ -84,16 +84,16 @@ def main() -> None:
             thread_id = thread["thread"]["id"]
             inventory = request("mcpServerStatus/list", {"threadId": thread_id})
             servers = inventory["data"]
-            findex = next(s for s in servers if "findex" in s["name"])
-            assert findex.get("pluginId") == "findex@findex-local", findex
-            tools = set(findex["tools"])
-            assert tools == EXPECTED_TOOLS, (findex, errors[-12:])
-            result = request("mcpServer/tool/call", {"threadId": thread_id, "server": findex["name"],
-                             "tool": "findex_context", "arguments": {
+            codaris = next(s for s in servers if "codaris" in s["name"])
+            assert codaris.get("pluginId") == "codaris@codaris-local", codaris
+            tools = set(codaris["tools"])
+            assert tools == EXPECTED_TOOLS, (codaris, errors[-12:])
+            result = request("mcpServer/tool/call", {"threadId": thread_id, "server": codaris["name"],
+                             "tool": "codaris_context", "arguments": {
                                  "task": "where is `codex_plugin_fixture` defined", "budget_tokens": 1000}})
             assert fixture_evidence(result), result
-            compact = request("mcpServer/tool/call", {"threadId": thread_id, "server": findex["name"],
-                              "tool": "findex_find_symbol", "arguments": {
+            compact = request("mcpServer/tool/call", {"threadId": thread_id, "server": codaris["name"],
+                              "tool": "codaris_find_symbol", "arguments": {
                                   "name": "codex_plugin_fixture", "format": "compact"}})
             assert compact.get("isError") is False, compact
             payload = json.loads(compact["content"][0]["text"])
@@ -101,7 +101,7 @@ def main() -> None:
             hit, = [dict(zip(payload["columns"], row)) for row in payload["hits"]]
             assert hit["path"] == "fixture.rs" and hit["start_line"] == 1, hit
             assert hit["name"] == "codex_plugin_fixture" and hit["has_syntax_errors"] is False, hit
-            report = {"status": "PASS", "client": "Codex app-server", "server": findex["name"],
+            report = {"status": "PASS", "client": "Codex app-server", "server": codaris["name"],
                                  "tools": sorted(tools), "source_evidence": "PASS", "model_sessions": 0,
                                  "compact_source_evidence": "PASS", "compact_idle_sync": "PASS", "paid_api_calls": 0, "result": result}
         finally:

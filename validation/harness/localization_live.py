@@ -1,7 +1,7 @@
 """Subscription-only live bug-localization study; at most 32 sequential Claude Haiku sessions.
 
 Each session gets one issue title in a checkout of the fix's parent commit and must name the
-source files to change. Arms: Findex, Graphify, codebase-memory, and no tool (Read/Grep/Glob).
+source files to change. Arms: Codaris, Graphify, codebase-memory, and no tool (Read/Grep/Glob).
 Test-split tasks only, two per corpus. Scored against the gold files of the closing commit.
 Off by default; an invalid session counts as a failure and the study continues; only a plan
 or sign-in limit stops it. No API keys, no fallback model. Raw transcripts stay in raw/.
@@ -26,9 +26,9 @@ from mcp_client import McpProcess
 from tool_comparison import invoke
 from tool_comparison_live import claude_record, codex_env, load_results, trial_attempt
 
-ARMS = ("findex", "graphify", "codebase-memory", "none")
+ARMS = ("codaris", "graphify", "codebase-memory", "none")
 CAP = 32
-TOOL_NAMES = {"findex": ["findex_find_symbol", "findex_context", "findex_search"],
+TOOL_NAMES = {"codaris": ["codaris_find_symbol", "codaris_context", "codaris_search"],
               "graphify": ["query_graph", "get_node"],
               "codebase-memory": ["search_graph", "get_code_snippet", "check_index_coverage"]}
 
@@ -70,7 +70,7 @@ def main() -> None:
     parser.add_argument("--graphify-python", type=Path, required=True)
     parser.add_argument("--per-corpus", type=int, default=2)
     parser.add_argument("--max-sessions", type=int, default=CAP)
-    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS), help="run a subset, e.g. a Findex-only re-run")
+    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS), help="run a subset, e.g. a Codaris-only re-run")
     args = parser.parse_args()
     arms = tuple(args.arms)
     args.out = args.out.resolve()  # the client runs with the task checkout as cwd
@@ -100,8 +100,8 @@ def main() -> None:
     registered = tomllib.loads((home / "config.toml").read_text(encoding="utf-8")).get(
         "mcp_servers", {}).get("codebase-memory", {})
     cbm_env = {k: v for k, v in registered.get("env", {}).items() if k in ("CBM_RUNTIME_DIR", "CBM_CACHE_DIR")}
-    findex_bin = REPO / "target/release/findex.exe"
-    findex_state = Path(os.environ.get("FINDEX_LIVE_FINDEX_STATE") or REPO / "target/live-state")
+    codaris_bin = REPO / "target/release/codaris.exe"
+    codaris_state = Path(os.environ.get("CODARIS_LIVE_CODARIS_STATE") or REPO / "target/live-state")
     write_json(args.out / "live-plan.json", {"tasks": [t["id"] for t in tasks], "arms": list(arms),
                                              "max_sessions": args.max_sessions, "claude_model": "haiku", "max_turns": 20})
     scratch = (WORK / "localization-live" / args.out.name).resolve()
@@ -119,13 +119,13 @@ def main() -> None:
         subprocess.run(["git", "-C", str(history), "worktree", "prune"], capture_output=True)
         subprocess.run(["git", "-C", str(history), "worktree", "add", "-q", "--detach", str(tree), task["base_commit"]],
                        check=True, capture_output=True)
-        root = findex_state / task["id"]
+        root = codaris_state / task["id"]
         (root / "tmp").mkdir(parents=True, exist_ok=True)
-        findex_env = {"LOCALAPPDATA": str(root), "TEMP": str(root / "tmp"), "TMP": str(root / "tmp")}
-        indexed = subprocess.run([str(findex_bin), "index"], cwd=tree, env=dict(clean, **findex_env),
+        codaris_env = {"LOCALAPPDATA": str(root), "TEMP": str(root / "tmp"), "TMP": str(root / "tmp")}
+        indexed = subprocess.run([str(codaris_bin), "index"], cwd=tree, env=dict(clean, **codaris_env),
                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         if indexed.returncode:
-            raise SystemExit(f"BLOCKED: findex index failed for {task['id']}: {indexed.stderr.strip()[:200]}")
+            raise SystemExit(f"BLOCKED: codaris index failed for {task['id']}: {indexed.stderr.strip()[:200]}")
         if "graphify" in arms:
             invoke([str(args.graphify), "extract", str(tree), "--code-only", "--max-workers", "2",
                     "--out", str(graph_out)], REPO)
@@ -140,7 +140,7 @@ def main() -> None:
             if error:
                 raise SystemExit(f"BLOCKED: codebase-memory index failed for {task['id']}: {text[:200]}")
         servers = {
-            "findex": {"command": str(findex_bin), "args": ["mcp"], "env": findex_env},
+            "codaris": {"command": str(codaris_bin), "args": ["mcp"], "env": codaris_env},
             "graphify": {"command": str(args.graphify_python),
                          "args": ["-m", "graphify.serve", str(graph_out / "graphify-out/graph.json")]},
             "codebase-memory": {"command": str(args.cbm), "args": [], "env": cbm_env}}
@@ -148,7 +148,7 @@ def main() -> None:
             key = f"{task['id']}:{arm}"
             if any(s["key"] == key for s in results["sessions"]):
                 continue
-            hint = {"findex": "findex_context is loaded at session start: call it with the issue title as a plain sentence. ",
+            hint = {"codaris": "codaris_context is loaded at session start: call it with the issue title as a plain sentence. ",
                     "graphify": "Start with the supplied graphify MCP server, then read source only if needed. ",
                     "codebase-memory": f"Start with the supplied codebase-memory MCP server (indexed project `{project}`; "
                                        'do not reindex it; use format="tree" for search_graph), then read source only if needed. ',

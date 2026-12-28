@@ -1,8 +1,8 @@
 """Makes a SCIP index of a Python project from `ty server`, to measure what imported compiler evidence adds.
 
-The answers that grade Findex come from pyright. Importing pyright's own (scip-python) would grade a compiler by itself, so the
+The answers that grade Codaris come from pyright. Importing pyright's own (scip-python) would grade a compiler by itself, so the
 imported ones come from another checker with its own code base. Every name that is called or used as a decorator is looked up by
-`textDocument/definition`; what it finds inside the project is written as SCIP occurrences for `findex graph-import-scip`.
+`textDocument/definition`; what it finds inside the project is written as SCIP occurrences for `codaris graph-import-scip`.
 
 Usage: python relations_assist.py --home DIR --split dev|holdout --ty EXE [--workers N]
 """
@@ -102,7 +102,7 @@ def build(job: tuple) -> str:
     if out.exists():
         return f"{name}: kept"
     began, server, documents, looked = time.perf_counter(), Server(exe, root), {}, 0
-    # Findex leaves hidden folders out, and refuses an index that speaks of files it does not have.
+    # Codaris leaves hidden folders out, and refuses an index that speaks of files it does not have.
     listed = (home / "truth" / (key(name) + ".list")).read_text().split()
     files = [file for file in listed if not any(part.startswith(".") for part in file.split("/"))]
     for file in files:

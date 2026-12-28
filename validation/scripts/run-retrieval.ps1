@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  Golden-set retrieval benchmark: git grep vs baseline Findex vs current Findex -> retrieval.json
+.SYNOPSIS  Golden-set retrieval benchmark: git grep vs baseline Codaris vs current Codaris -> retrieval.json
 #>
 param([string]$OutDir, [switch]$Quick, [ValidateSet('all', 'dev', 'heldout')][string]$Split = 'all')
 . (Join-Path $PSScriptRoot '_common.ps1')

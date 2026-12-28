@@ -1,6 +1,6 @@
 """Paired bootstrap confidence intervals for localization.json differences.
 
-For each split, the per-task difference findex-context minus another system
+For each split, the per-task difference codaris-context minus another system
 is resampled with replacement (10,000 draws, fixed seed) and the 2.5/97.5
 percentiles are reported. Reads and writes next to the given localization.json.
 Usage: bootstrap.py <results-dir>
@@ -44,9 +44,9 @@ def main() -> int:
     for split in ("dev", "test"):
         rows = [r for r in data["per_task"] if r["split"] == split]
         result["splits"][split] = {"n": len(rows), **{
-            f"findex-context_minus_{other}": {name: interval([f(r["findex-context"]) - f(r[other]) for r in rows], rng)
+            f"codaris-context_minus_{other}": {name: interval([f(r["codaris-context"]) - f(r[other]) for r in rows], rng)
                                               for name, f in METRICS.items()}
-            for other in ("findex-main", "gitgrep-words")}}
+            for other in ("codaris-main", "gitgrep-words")}}
     write_json(out / "localization_bootstrap.json", result)
     return 0
 

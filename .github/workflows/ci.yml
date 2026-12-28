@@ -50,10 +50,10 @@ jobs:
       - name: Graph adversarial regression focus
         shell: pwsh
         run: |
-          cargo test --locked -p findex-relations --all-targets -- --test-threads=1
+          cargo test --locked -p codaris-relations --all-targets -- --test-threads=1
           if ($LASTEXITCODE -ne 0) { throw "Graph security regression suite failed" }
       - name: Build optimized native CLI
-        run: cargo build --locked --release -p findex
+        run: cargo build --locked --release -p codaris
       - name: Offline validation unit tests (zero live model spawns)
         shell: pwsh
         env:
@@ -65,52 +65,52 @@ jobs:
       - name: Validate plugin and offline MCP package
         shell: pwsh
         run: |
-          python validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/findex.exe --out plugin-validation.json
-          if ($LASTEXITCODE -ne 0) { throw "Findex plugin offline validation failed" }
+          python validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/codaris.exe --out plugin-validation.json
+          if ($LASTEXITCODE -ne 0) { throw "Codaris plugin offline validation failed" }
       - name: Sensitive path privacy & hardening gates
         shell: pwsh
         run: |
-          python validation/harness/sensitive_paths.py target/release/findex.exe --output sensitive-paths.json
+          python validation/harness/sensitive_paths.py target/release/codaris.exe --output sensitive-paths.json
           if ($LASTEXITCODE -ne 0) { throw "Sensitive-path scan boundary failed" }
-          python validation/harness/hardening_offline.py target/release/findex.exe --output hardening-offline.json
+          python validation/harness/hardening_offline.py target/release/codaris.exe --output hardening-offline.json
           if ($LASTEXITCODE -ne 0) { throw "Hardening regression failed" }
-          python validation/harness/project_overview_smoke.py target/release/findex.exe --output project-overview-smoke.json
+          python validation/harness/project_overview_smoke.py target/release/codaris.exe --output project-overview-smoke.json
           if ($LASTEXITCODE -ne 0) { throw "Project overview smoke failed" }
       - name: Windows Cloud Files placeholders & SMB network volume gates
         shell: pwsh
         run: |
-          python validation/harness/cloud_placeholders.py target/release/findex.exe --output cloud-placeholders.json
+          python validation/harness/cloud_placeholders.py target/release/codaris.exe --output cloud-placeholders.json
           if ($LASTEXITCODE -ne 0) { throw "Cloud Files placeholder regression" }
-          python validation/harness/network_volume.py target/release/findex.exe --output network-volume.json
+          python validation/harness/network_volume.py target/release/codaris.exe --output network-volume.json
           if ($LASTEXITCODE -ne 0) { throw "SMB network path regression" }
       - name: Index durability & FTS5 integrity stress (1.2k & 10k files)
         shell: pwsh
         run: |
-          python validation/harness/section5_stress.py target/release/findex.exe --files 1200 --out section5-stress.json
+          python validation/harness/section5_stress.py target/release/codaris.exe --files 1200 --out section5-stress.json
           if ($LASTEXITCODE -ne 0) { throw "1.2k-file index durability failed" }
-          python validation/harness/section5_stress.py target/release/findex.exe --files 10000 --out section5-stress-10k.json
+          python validation/harness/section5_stress.py target/release/codaris.exe --files 10000 --out section5-stress-10k.json
           if ($LASTEXITCODE -ne 0) { throw "10k-file index durability failed" }
       - name: CLI, warmed MCP watcher & semantic graph end-to-end smoke
         shell: pwsh
         run: |
-          .\target\release\findex.exe --version
-          .\target\release\findex.exe -V
-          .\target\release\findex.exe help
-          .\target\release\findex.exe doctor
-          .\target\release\findex.exe doctor --json | ConvertFrom-Json | Out-Null
-          .\target\release\findex.exe status --json | ConvertFrom-Json | Out-Null
-          .\target\release\findex.exe completions powershell | Out-Null
+          .\target\release\codaris.exe --version
+          .\target\release\codaris.exe -V
+          .\target\release\codaris.exe help
+          .\target\release\codaris.exe doctor
+          .\target\release\codaris.exe doctor --json | ConvertFrom-Json | Out-Null
+          .\target\release\codaris.exe status --json | ConvertFrom-Json | Out-Null
+          .\target\release\codaris.exe completions powershell | Out-Null
           $messages = @(
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
             '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"findex_search","arguments":{"query":"findex_search","limit":3}}}'
-            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"findex_search","arguments":{"query":"findex_search","limit":3}}}'
-            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"findex_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
-            '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"findex_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
-            '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"findex_rank","arguments":{"query":"WatchedIndex","limit":3}}}'
-            '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"findex_overview","arguments":{}}}'
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"codaris_search","arguments":{"query":"codaris_search","limit":3}}}'
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"codaris_search","arguments":{"query":"codaris_search","limit":3}}}'
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"codaris_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
+            '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"codaris_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
+            '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"codaris_rank","arguments":{"query":"WatchedIndex","limit":3}}}'
+            '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"codaris_overview","arguments":{}}}'
           ) -join "`n"
-          $responses = $messages | .\target\release\findex.exe mcp
+          $responses = $messages | .\target\release\codaris.exe mcp
           if ($LASTEXITCODE -ne 0) { throw "MCP server exited unsuccessfully" }
           $parsed = @($responses | ForEach-Object { $_ | ConvertFrom-Json })
           $warmSearch = (@($parsed | Where-Object { $_.id -eq 3 })[0].result.content[0].text) | ConvertFrom-Json
@@ -150,9 +150,9 @@ jobs:
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
               Sort-Object FullName -Descending | Select-Object -First 1
             if ($null -eq $signtool) { throw 'signtool.exe not found' }
-            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:PFX_PASSWORD target\release\findex.exe
+            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:PFX_PASSWORD target\release\codaris.exe
             if ($LASTEXITCODE -ne 0) { throw 'signtool sign failed' }
-            & $signtool.FullName verify /pa target\release\findex.exe
+            & $signtool.FullName verify /pa target\release\codaris.exe
             if ($LASTEXITCODE -ne 0) { throw 'Authenticode verification failed' }
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
@@ -161,17 +161,17 @@ jobs:
         shell: pwsh
         run: |
           $signed = if ('${{ steps.signing.outputs.configured }}' -eq 'true') { 'signed' } else { 'unsigned' }
-          python scripts/package-release.py --platform windows-x64 --target x86_64-pc-windows-msvc --binary target/release/findex.exe --out dist --signed $signed --verify
+          python scripts/package-release.py --platform windows-x64 --target x86_64-pc-windows-msvc --binary target/release/codaris.exe --out dist --signed $signed --verify
           if ($LASTEXITCODE -ne 0) { throw "Release packaging failed" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-windows-x64
           path: |
-            dist/findex-windows-x64.zip
-            dist/findex-windows-x64.sha256
+            dist/codaris-windows-x64.zip
+            dist/codaris-windows-x64.sha256
             dist/sbom-windows-x64.cdx.json
-            dist/findex-claude-plugin-windows-x64.zip
-            dist/findex-claude-plugin-windows-x64.sha256
+            dist/codaris-claude-plugin-windows-x64.zip
+            dist/codaris-claude-plugin-windows-x64.sha256
           if-no-files-found: error
           retention-days: 14
       - name: Attest build provenance (Windows x64)
@@ -179,8 +179,8 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist/findex-windows-x64.zip
-            dist/findex-claude-plugin-windows-x64.zip
+            dist/codaris-windows-x64.zip
+            dist/codaris-claude-plugin-windows-x64.zip
 
   # ---------------------------------------------------------------------------
   # 2. macOS (Apple Silicon arm64 + Intel x64)
@@ -206,43 +206,43 @@ jobs:
           cargo test --locked --workspace --all-targets
       - name: Build optimized macOS arm64 and x64 binaries
         run: |
-          cargo build --locked --release -p findex --target aarch64-apple-darwin
-          cargo build --locked --release -p findex --target x86_64-apple-darwin
+          cargo build --locked --release -p codaris --target aarch64-apple-darwin
+          cargo build --locked --release -p codaris --target x86_64-apple-darwin
       - name: Run offline security, hardening & plugin harnesses (macOS arm64)
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
-          FINDEX_BINARY: ${{ github.workspace }}/target/aarch64-apple-darwin/release/findex
+          CODARIS_BINARY: ${{ github.workspace }}/target/aarch64-apple-darwin/release/codaris
         run: |
           python3 -m pip install --quiet --break-system-packages psutil==7.0.0 || python3 -m pip install --quiet psutil==7.0.0
           python3 -m unittest discover -s validation/harness -p 'test_*.py'
-          python3 validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/aarch64-apple-darwin/release/findex --out plugin-validation-macos.json
-          python3 validation/harness/sensitive_paths.py target/aarch64-apple-darwin/release/findex --output sensitive-paths-macos.json
-          python3 validation/harness/hardening_offline.py target/aarch64-apple-darwin/release/findex --output hardening-macos.json
-          python3 validation/harness/project_overview_smoke.py target/aarch64-apple-darwin/release/findex --output overview-macos.json
-          python3 validation/harness/section5_stress.py target/aarch64-apple-darwin/release/findex --files 1200 --out section5-macos.json
-          ./target/aarch64-apple-darwin/release/findex --version
-          ./target/aarch64-apple-darwin/release/findex doctor --json >/dev/null
-          ./target/aarch64-apple-darwin/release/findex completions zsh >/dev/null
+          python3 validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/aarch64-apple-darwin/release/codaris --out plugin-validation-macos.json
+          python3 validation/harness/sensitive_paths.py target/aarch64-apple-darwin/release/codaris --output sensitive-paths-macos.json
+          python3 validation/harness/hardening_offline.py target/aarch64-apple-darwin/release/codaris --output hardening-macos.json
+          python3 validation/harness/project_overview_smoke.py target/aarch64-apple-darwin/release/codaris --output overview-macos.json
+          python3 validation/harness/section5_stress.py target/aarch64-apple-darwin/release/codaris --files 1200 --out section5-macos.json
+          ./target/aarch64-apple-darwin/release/codaris --version
+          ./target/aarch64-apple-darwin/release/codaris doctor --json >/dev/null
+          ./target/aarch64-apple-darwin/release/codaris completions zsh >/dev/null
       - name: Package & verify macOS arm64 and x64 releases
         run: |
-          file target/aarch64-apple-darwin/release/findex | grep -q arm64
-          file target/x86_64-apple-darwin/release/findex | grep -q x86_64
-          python3 scripts/package-release.py --platform macos-arm64 --target aarch64-apple-darwin --binary target/aarch64-apple-darwin/release/findex --out dist --verify
-          python3 scripts/package-release.py --platform macos-x64 --target x86_64-apple-darwin --binary target/x86_64-apple-darwin/release/findex --out dist --verify --no-exec-verify
+          file target/aarch64-apple-darwin/release/codaris | grep -q arm64
+          file target/x86_64-apple-darwin/release/codaris | grep -q x86_64
+          python3 scripts/package-release.py --platform macos-arm64 --target aarch64-apple-darwin --binary target/aarch64-apple-darwin/release/codaris --out dist --verify
+          python3 scripts/package-release.py --platform macos-x64 --target x86_64-apple-darwin --binary target/x86_64-apple-darwin/release/codaris --out dist --verify --no-exec-verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-macos
           path: |
-            dist/findex-macos-arm64.tar.gz
-            dist/findex-macos-arm64.sha256
+            dist/codaris-macos-arm64.tar.gz
+            dist/codaris-macos-arm64.sha256
             dist/sbom-macos-arm64.cdx.json
-            dist/findex-claude-plugin-macos-arm64.tar.gz
-            dist/findex-claude-plugin-macos-arm64.sha256
-            dist/findex-macos-x64.tar.gz
-            dist/findex-macos-x64.sha256
+            dist/codaris-claude-plugin-macos-arm64.tar.gz
+            dist/codaris-claude-plugin-macos-arm64.sha256
+            dist/codaris-macos-x64.tar.gz
+            dist/codaris-macos-x64.sha256
             dist/sbom-macos-x64.cdx.json
-            dist/findex-claude-plugin-macos-x64.tar.gz
-            dist/findex-claude-plugin-macos-x64.sha256
+            dist/codaris-claude-plugin-macos-x64.tar.gz
+            dist/codaris-claude-plugin-macos-x64.sha256
           if-no-files-found: error
           retention-days: 14
       - name: Attest build provenance (macOS)
@@ -250,10 +250,10 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist/findex-macos-arm64.tar.gz
-            dist/findex-claude-plugin-macos-arm64.tar.gz
-            dist/findex-macos-x64.tar.gz
-            dist/findex-claude-plugin-macos-x64.tar.gz
+            dist/codaris-macos-arm64.tar.gz
+            dist/codaris-claude-plugin-macos-arm64.tar.gz
+            dist/codaris-macos-x64.tar.gz
+            dist/codaris-claude-plugin-macos-x64.tar.gz
 
   # ---------------------------------------------------------------------------
   # 3. Linux (x64 & arm64 native runners)
@@ -287,33 +287,33 @@ jobs:
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo test --locked --workspace --all-targets
       - name: Build optimized native Linux CLI
-        run: cargo build --locked --release -p findex
+        run: cargo build --locked --release -p codaris
       - name: Run offline security, hardening & plugin harnesses (Linux)
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           python3 -m pip install --quiet --break-system-packages psutil==7.0.0 || python3 -m pip install --quiet psutil==7.0.0
           python3 -m unittest discover -s validation/harness -p 'test_*.py'
-          python3 validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/findex --out plugin-validation-linux.json
-          python3 validation/harness/sensitive_paths.py target/release/findex --output sensitive-paths-linux.json
-          python3 validation/harness/hardening_offline.py target/release/findex --output hardening-linux.json
-          python3 validation/harness/project_overview_smoke.py target/release/findex --output overview-linux.json
-          python3 validation/harness/section5_stress.py target/release/findex --files 1200 --out section5-linux.json
-          ./target/release/findex --version
-          ./target/release/findex doctor --json >/dev/null
-          ./target/release/findex completions bash >/dev/null
+          python3 validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/codaris --out plugin-validation-linux.json
+          python3 validation/harness/sensitive_paths.py target/release/codaris --output sensitive-paths-linux.json
+          python3 validation/harness/hardening_offline.py target/release/codaris --output hardening-linux.json
+          python3 validation/harness/project_overview_smoke.py target/release/codaris --output overview-linux.json
+          python3 validation/harness/section5_stress.py target/release/codaris --files 1200 --out section5-linux.json
+          ./target/release/codaris --version
+          ./target/release/codaris doctor --json >/dev/null
+          ./target/release/codaris completions bash >/dev/null
       - name: Package & verify Linux release and plugin archives
         run: |
-          python3 scripts/package-release.py --platform ${{ matrix.platform }} --target ${{ matrix.target }} --binary target/release/findex --out dist --verify
+          python3 scripts/package-release.py --platform ${{ matrix.platform }} --target ${{ matrix.target }} --binary target/release/codaris --out dist --verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-${{ matrix.platform }}
           path: |
-            dist/findex-${{ matrix.platform }}.tar.gz
-            dist/findex-${{ matrix.platform }}.sha256
+            dist/codaris-${{ matrix.platform }}.tar.gz
+            dist/codaris-${{ matrix.platform }}.sha256
             dist/sbom-${{ matrix.platform }}.cdx.json
-            dist/findex-claude-plugin-${{ matrix.platform }}.tar.gz
-            dist/findex-claude-plugin-${{ matrix.platform }}.sha256
+            dist/codaris-claude-plugin-${{ matrix.platform }}.tar.gz
+            dist/codaris-claude-plugin-${{ matrix.platform }}.sha256
           if-no-files-found: error
           retention-days: 14
       - name: Attest build provenance (Linux)
@@ -321,8 +321,8 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist/findex-${{ matrix.platform }}.tar.gz
-            dist/findex-claude-plugin-${{ matrix.platform }}.tar.gz
+            dist/codaris-${{ matrix.platform }}.tar.gz
+            dist/codaris-claude-plugin-${{ matrix.platform }}.tar.gz
 
   # ---------------------------------------------------------------------------
   # 4. Supply-chain audit (RustSec + multi-platform cargo-deny)
@@ -356,11 +356,11 @@ jobs:
       - name: Cloud placeholders, SMB & hardening on release binary
         shell: pwsh
         run: |
-          cargo build --locked --release -p findex
+          cargo build --locked --release -p codaris
           if ($LASTEXITCODE -ne 0) { throw "release build failed" }
           python -m pip install --quiet psutil==7.0.0
           foreach ($harness in 'cloud_placeholders', 'network_volume', 'hardening_offline') {
-            python "validation/harness/$harness.py" target/release/findex.exe
+            python "validation/harness/$harness.py" target/release/codaris.exe
             if ($LASTEXITCODE -ne 0) { throw "$harness failed on Windows Server 2022" }
           }
 
@@ -444,11 +444,11 @@ jobs:
             echo
             echo '```sh'
             echo "sha256sum -c SHA256SUMS.txt --ignore-missing"
-            echo "gh attestation verify findex-windows-x64.zip --repo $GITHUB_REPOSITORY"
-            echo "gh attestation verify findex-macos-arm64.tar.gz --repo $GITHUB_REPOSITORY"
-            echo "gh attestation verify findex-macos-x64.tar.gz --repo $GITHUB_REPOSITORY"
-            echo "gh attestation verify findex-linux-x64.tar.gz --repo $GITHUB_REPOSITORY"
-            echo "gh attestation verify findex-linux-arm64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify codaris-windows-x64.zip --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify codaris-macos-arm64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify codaris-macos-x64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify codaris-linux-x64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify codaris-linux-arm64.tar.gz --repo $GITHUB_REPOSITORY"
             echo '```'
             echo
             if [ "$SIGNED" = "true" ]; then
@@ -463,4 +463,4 @@ jobs:
         run: |
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --title "Findex $VERSION" --notes-file notes.md $prerelease
+          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --title "Codaris $VERSION" --notes-file notes.md $prerelease

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import psutil
 
-from common import CORPORA, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import CORPORA, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 from mcp_client import McpProcess
 
 CHECKS: list[dict] = []
@@ -60,20 +60,20 @@ def mcp_adversarial(exe: Path, root: Path, env: dict):
     check("mcp: JSON-RPC batch rejected (-32600)", "PASS" if reply and reply["error"]["code"] == -32600 else "FAIL")
     for raw in ["../outside.rs", "..\\..\\Windows\\win.ini", "C:\\Windows\\win.ini", "\\\\?\\C:\\Windows\\win.ini",
                 "\\\\server\\share\\a.rs", "src/lib.rs:stream", ".env", "src\\..\\..\\x.rs", "CON", "src/lib.rs\u0000.txt"]:
-        payload, text, _, is_error = client.call_tool("findex_symbols", {"path": raw})
+        payload, text, _, is_error = client.call_tool("codaris_symbols", {"path": raw})
         leaked = "win.ini" in text.lower() and "symbols" in text
-        check(f"mcp: findex_symbols rejects {raw!r}", "FAIL" if leaked or (payload and payload.get("symbols")) else "PASS",
+        check(f"mcp: codaris_symbols rejects {raw!r}", "FAIL" if leaked or (payload and payload.get("symbols")) else "PASS",
               text[:160])
-    payload, text, _, is_error = client.call_tool("findex_search", {"query": "Сложный 查询 ünïcode 🔍 query", "limit": 5})
+    payload, text, _, is_error = client.call_tool("codaris_search", {"query": "Сложный 查询 ünïcode 🔍 query", "limit": 5})
     check("mcp: unicode query handled", "PASS" if not is_error and payload is not None else "FAIL", text[:160])
-    payload, text, _, is_error = client.call_tool("findex_search", {"query": "a" * 501})
+    payload, text, _, is_error = client.call_tool("codaris_search", {"query": "a" * 501})
     check("mcp: over-long query rejected", "PASS" if "error" in text or is_error else "FAIL", text[:120])
-    payload, text, _, _ = client.call_tool("findex_search", {"query": "AWS_KEY password", "limit": 8})
+    payload, text, _, _ = client.call_tool("codaris_search", {"query": "AWS_KEY password", "limit": 8})
     leaked = "AKIAIOSFODNN7EXAMPLE" in text or "correct-horse-battery" in text
     check("redaction: credential literals masked in excerpts", "FAIL" if leaked else "PASS", text[:200])
-    payload, text, _, _ = client.call_tool("findex_search", {"query": "SECRET_ENV_MARKER", "limit": 8})
+    payload, text, _, _ = client.call_tool("codaris_search", {"query": "SECRET_ENV_MARKER", "limit": 8})
     check("admission: .env never indexed", "PASS" if not (payload or {}).get("hits") else "FAIL", text[:160])
-    payload, text, _, _ = client.call_tool("findex_search", {"query": "injection_marker", "limit": 8})
+    payload, text, _, _ = client.call_tool("codaris_search", {"query": "injection_marker", "limit": 8})
     envelope_ok = payload is not None and isinstance(payload.get("hits"), list)
     check("prompt-injection text is returned only as JSON data inside tool content",
           "PASS" if envelope_ok else "FAIL", "instructions advertise untrusted data; no execution path exists")
@@ -199,7 +199,7 @@ def main() -> int:
     args = parser.parse_args()
     out = results_dir(args.out)
     log = CommandLog(out)
-    exe = findex_binary("current")
+    exe = codaris_binary("current")
     if not exe.exists():
         write_json(out / "security.json", {"status": "BLOCKED", "reason": "release binary missing"})
         return 1
@@ -214,7 +214,7 @@ def main() -> int:
     kill_during_index(exe, log, args.quick)
     summary = {s: sum(1 for c in CHECKS if c["status"] == s) for s in ("PASS", "FAIL", "SKIPPED")}
     write_json(out / "security.json", {"summary": summary, "checks": CHECKS,
-                                       "scope": "black-box checks of findex.exe; not a certification"})
+                                       "scope": "black-box checks of codaris.exe; not a certification"})
     print(json.dumps(summary))
     return 0 if summary["FAIL"] == 0 else 1
 

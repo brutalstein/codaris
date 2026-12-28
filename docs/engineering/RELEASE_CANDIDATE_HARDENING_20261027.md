@@ -1,4 +1,4 @@
-# Findex 0.2.0 preview candidate — 2026-10-27
+# Codaris 0.2.0 preview candidate — 2026-10-27
 
 Prepared locally on `codex/token-efficiency-hardening`, from 88fd423. No new
 subagents, paid API calls, published tag or public release were used in this
@@ -7,7 +7,7 @@ enterprise certification or a claim of superiority on all coding tasks.
 
 ## Changes and preserved behavior
 
-- MCP `findex_search` and `findex_find_symbol` now accept optional compact JSON.
+- MCP `codaris_search` and `codaris_find_symbol` now accept optional compact JSON.
   Hit columns are named once; all-zero per-lookup synchronization counters use
   `sync: 0`. Nonzero work retains the full object. Default JSON is unchanged
   except the additive exact-symbol `truncated` diagnostic. Source strings,
@@ -60,7 +60,7 @@ optimization; it is retained with its original identities and counts.
 | Quick native black-box security/recovery/fuzz | 29 PASS, 0 FAIL, 0 skipped; 40 random SCIP + 40 mutated LSP inputs |
 | Sensitive-path privacy | 17 secret-path shapes excluded; normal source still found |
 | Corrupt-cache preservation, explicit recovery, project-scoped forget, private MCP errors | PASS |
-| Cloud Files provider | No Findex-triggered downloads; local/cloud transitions verified |
+| Cloud Files provider | No Codaris-triggered downloads; local/cloud transitions verified |
 | Loopback SMB | CLI and MCP edit/delete/create freshness PASS |
 | 10k-file stress | 130 edits, 80 deletes, 60 renames, two concurrent reconciles; integrity PASS |
 | Claude official plugin validator and bundled MCP launcher | PASS; Windows-system-only PATH |
@@ -76,10 +76,10 @@ attempts remain labelled as intermediate evidence, not passing release gates.
 
 [`20261027-performance-comparison`](../../validation/results/20261027-performance-comparison/NOTE.md):
 55 queries new relative to the historical comparison plus 60 regression controls.
-All 115: Findex compact averages 263.83 raw output tokens, codebase tree 266.37,
+All 115: Codaris compact averages 263.83 raw output tokens, codebase tree 266.37,
 Graphify code-only MCP 2274.87. File hit@1 is 112/115, 85/115 and 87/115.
 The 55-query subset is 222.07 / 240.31 / 2663.47 tokens and 54/55 / 47/55 /
-48/55 correct files. Findex's own JSON shrinks 28.5% overall without changing
+48/55 correct files. Codaris's own JSON shrinks 28.5% overall without changing
 source-hit lists or losing diagnostics.
 
 The raw-token advantage over codebase is narrow overall and **does not hold on
@@ -90,7 +90,7 @@ gates. No competitor cold-speed, RAM, idle-CPU or disk superiority was measured.
 
 [`20261027-codex-live`](../../validation/results/20261027-codex-live/NOTE.md):
 six real sequential Codex subscription sessions, two navigation tasks per tool,
-all answers correct. Client-reported input+output tokens: Findex 149527,
+all answers correct. Client-reported input+output tokens: Codaris 149527,
 Graphify 217280, codebase 592385. Cache differences are separate. The pilot
 used the earlier matrix-only GNU build; it is not re-labelled as a live study
 of the final MSVC executable. Final installed-client and source-hit equivalence
@@ -174,7 +174,7 @@ $env:PATH = "$(Split-Path -Parent $env:RUSTC);$env:PATH"
 rustc -vV # must say host: x86_64-pc-windows-msvc
 python validation/harness/unit.py --out validation/results/NEW-RELEASE-CHECK
 python -m unittest discover -s validation/harness -p 'test_*.py'
-python validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/findex.exe
+python validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/codaris.exe
 ```
 
 For MSRV, select `1.85.0` for both cargo/rustc (not a standalone compiler still

@@ -6,12 +6,12 @@ Full rationale and evidence: `validation/research/ENGINEERING_DECISIONS.md`.
 
 | Component | Crate / file | Boundary kept |
 |---|---|---|
-| Context engine (`context`, `context_in_db`, `ContextReport`, `Evidence`) | `findex-index/src/context.rs` | Reads only the project's own index and files; every cited file is re-hashed |
-| Enclosing-symbol lookup (`containing`), `DefinitionRow.end_line` | `findex-index/src/symbols.rs` | Filtered by extractor revision and file hash |
-| `findex_context` MCP tool | `findex-mcp/src/lib.rs` | Appended last in `tools/list`; stdout stays JSON-RPC only |
-| Watcher-backed context | `findex-watch/src/lib.rs` (`SearchBackend::context`, `WatchedIndex::context`) | Falls back to a full scan if the watcher fails |
-| CLI | `findex context [--budget N] [--json] <task>` | — |
-| Relations DB open retry | `findex-relations/src/lib.rs` | Same retry rule as the lexical index |
+| Context engine (`context`, `context_in_db`, `ContextReport`, `Evidence`) | `codaris-index/src/context.rs` | Reads only the project's own index and files; every cited file is re-hashed |
+| Enclosing-symbol lookup (`containing`), `DefinitionRow.end_line` | `codaris-index/src/symbols.rs` | Filtered by extractor revision and file hash |
+| `codaris_context` MCP tool | `codaris-mcp/src/lib.rs` | Appended last in `tools/list`; stdout stays JSON-RPC only |
+| Watcher-backed context | `codaris-watch/src/lib.rs` (`SearchBackend::context`, `WatchedIndex::context`) | Falls back to a full scan if the watcher fails |
+| CLI | `codaris context [--budget N] [--json] <task>` | — |
+| Relations DB open retry | `codaris-relations/src/lib.rs` | Same retry rule as the lexical index |
 
 ## Summary of decisions
 

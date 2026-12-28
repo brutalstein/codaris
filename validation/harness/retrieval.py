@@ -1,4 +1,4 @@
-"""Retrieval benchmark: git-grep baseline vs. frozen Findex vs. current Findex.
+"""Retrieval benchmark: git-grep baseline vs. frozen Codaris vs. current Codaris.
 
 Usage: retrieval.py [--systems a,b] [--split all|dev|heldout] [--corpora x,y] [--limit 10]
 Writes retrieval.json into the shared results directory.
@@ -16,11 +16,11 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from common import CORPORA, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, percentiles, results_dir, write_json
+from common import CORPORA, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, percentiles, results_dir, write_json
 from golden import admitted_files
 from mcp_client import McpProcess
 
-SYSTEMS = ["gitgrep", "findex-baseline", "findex-current", "findex-current-symbol"]
+SYSTEMS = ["gitgrep", "codaris-baseline", "codaris-current", "codaris-current-symbol"]
 
 
 def load_queries(split: str, corpora: list[str] | None) -> list[dict]:
@@ -96,8 +96,8 @@ def evidence_valid(root: Path, hit: dict, cache: dict) -> bool | None:
     return hit["excerpt"] == actual or "[REDACTED" in hit["excerpt"]
 
 
-def run_findex(system: str, corpus: str, queries: list[dict], limit: int, log: CommandLog, run_tag: str):
-    exe = findex_binary("baseline" if "baseline" in system else "current")
+def run_codaris(system: str, corpus: str, queries: list[dict], limit: int, log: CommandLog, run_tag: str):
+    exe = codaris_binary("baseline" if "baseline" in system else "current")
     root = CORPORA / corpus
     state = WORK / "state" / run_tag / system.replace("-symbol", "") / corpus
     if state.exists():
@@ -105,12 +105,12 @@ def run_findex(system: str, corpus: str, queries: list[dict], limit: int, log: C
     env = isolated_env(state)
     started = time.perf_counter()
     client = McpProcess(exe, root, env)
-    tool = "findex_find_symbol" if system.endswith("symbol") else "findex_search"
-    warm_args = {"name": "warmup_marker", "limit": 1} if tool == "findex_find_symbol" else {"query": "warmup_marker", "limit": 1}
+    tool = "codaris_find_symbol" if system.endswith("symbol") else "codaris_search"
+    warm_args = {"name": "warmup_marker", "limit": 1} if tool == "codaris_find_symbol" else {"query": "warmup_marker", "limit": 1}
     _, _, cold_seconds, cold_error = client.call_tool(tool, warm_args)
     outputs = []
     for query in queries:
-        if tool == "findex_find_symbol":
+        if tool == "codaris_find_symbol":
             if query["type"] != "symbol_exact":
                 continue
             payload, text, seconds, is_error = client.call_tool(tool, {"name": query["query"], "limit": limit})
@@ -176,7 +176,7 @@ def main() -> int:
               "line_tolerance": 1, "systems": {}}
     run_tag = out.name
     for system in args.systems.split(","):
-        missing = system.startswith("findex") and not findex_binary("baseline" if "baseline" in system else "current").exists()
+        missing = system.startswith("codaris") and not codaris_binary("baseline" if "baseline" in system else "current").exists()
         if missing:
             report["systems"][system] = {"status": "BLOCKED", "reason": "binary missing"}
             continue
@@ -191,7 +191,7 @@ def main() -> int:
                     outputs.append({"query": q, "hits": hits, "bytes": size, "seconds": seconds, "is_error": False})
                 info = {}
             else:
-                outputs, info = run_findex(system, corpus, items, args.limit, log, run_tag)
+                outputs, info = run_codaris(system, corpus, items, args.limit, log, run_tag)
             per_corpus[corpus] = {**info, **summarize(outputs, roots)["all"]}
             all_outputs.extend(outputs)
         report["systems"][system] = {"status": "EXECUTED", "overall": summarize(all_outputs, roots),

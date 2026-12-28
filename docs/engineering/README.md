@@ -1,7 +1,7 @@
-# Findex Engineering Audit Trail
+# Codaris Engineering Audit Trail
 
-This directory is the permanent, GitHub-visible engineering record for Findex
-(https://github.com/brutalstein/findex). Its purpose is to allow any reviewer —
+This directory is the permanent, GitHub-visible engineering record for Codaris
+(https://github.com/brutalstein/codaris). Its purpose is to allow any reviewer —
 including another AI assistant with read-only access to the public repository —
 to understand what was changed, why, which version was tested, which commands
 were run, which errors occurred, how they were resolved, which tests passed or
@@ -48,7 +48,7 @@ On Windows (native-first platform):
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
-cargo build --release -p findex
+cargo build --release -p codaris
 ```
 
 ## How to resume development

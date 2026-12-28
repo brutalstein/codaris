@@ -1,8 +1,8 @@
-"""Controlled A/B study: official Claude Code without vs. with Findex.
+"""Controlled A/B study: official Claude Code without vs. with Codaris.
 
 Same model, effort, prompt, corpus commit, turn/budget caps and built-in
-tool permissions in both arms; only the Findex MCP server differs. Every
-session runs in a fresh git-initialised copy with its own Findex state.
+tool permissions in both arms; only the Codaris MCP server differs. Every
+session runs in a fresh git-initialised copy with its own Codaris state.
 Order is counterbalanced (ABBA per task and repetition). Correctness is
 judged by scripts and predefined acceptance criteria, never by the model.
 
@@ -27,37 +27,37 @@ from claude_session import LIVE_FLAG, fresh_workspace, live_model_gate, mcp_conf
 from common import CORPORA, VALIDATION, WORK, results_dir, write_json
 
 BASE_TOOLS = ["Read", "Grep", "Glob", "Edit"]
-FINDEX_TOOLS = ["mcp__findex__findex_search", "mcp__findex__findex_find_symbol",
-                "mcp__findex__findex_symbols", "mcp__findex__findex_impact"]
-CONTEXT_TOOL = "mcp__findex__findex_context"
+CODARIS_TOOLS = ["mcp__codaris__codaris_search", "mcp__codaris__codaris_find_symbol",
+                "mcp__codaris__codaris_symbols", "mcp__codaris__codaris_impact"]
+CONTEXT_TOOL = "mcp__codaris__codaris_context"
 # Skill is denied so the operator's personal skills cannot steer any arm.
 DENY = ["Bash", "WebFetch", "WebSearch", "Agent", "Task", "NotebookEdit", "Write", "Skill"]
-GUIDANCE = ("This repository has Findex MCP tools for code navigation. To locate code, prefer them over Grep/Glob: "
-            "mcp__findex__findex_find_symbol finds where a named symbol is defined; mcp__findex__findex_search "
+GUIDANCE = ("This repository has Codaris MCP tools for code navigation. To locate code, prefer them over Grep/Glob: "
+            "mcp__codaris__codaris_find_symbol finds where a named symbol is defined; mcp__codaris__codaris_search "
             "finds identifiers or code terms and returns file:line evidence. Load them with ToolSearch once. "
             "Read files only to confirm details or to edit.")
-# The trust rule of the Findex MCP instructions, repeated as a system prompt (arm F).
-POLICY = ("Use Findex for code navigation. Call mcp__findex__findex_context first to find definitions, callers, "
+# The trust rule of the Codaris MCP instructions, repeated as a system prompt (arm F).
+POLICY = ("Use Codaris for code navigation. Call mcp__codaris__codaris_context first to find definitions, callers, "
           "references or tests. When its report is not TRUNCATED and has a coverage line for a name, it already lists "
           "every code occurrence of that name: use it and do not repeat the search with Grep or Glob. If the report is "
-          "TRUNCATED, says missing, or does not answer the question, call findex_context again with a narrower task or a "
+          "TRUNCATED, says missing, or does not answer the question, call codaris_context again with a narrower task or a "
           "larger budget_tokens; use Grep only if that still fails. Read files to edit them or to check a result; if a "
           "file contradicts the report, trust the file.")
-# A: built-ins only. B: Findex as on main (caf33fa). C: B + concise guidance.
-# D: this build, findex_context loaded upfront, no extra guidance.
-# E: diagnostic only - D without Grep/Glob, so search must go through Findex.
+# A: built-ins only. B: Codaris as on main (caf33fa). C: B + concise guidance.
+# D: this build, codaris_context loaded upfront, no extra guidance.
+# E: diagnostic only - D without Grep/Glob, so search must go through Codaris.
 ARMS = {
     "A": {"binary": None, "tools": BASE_TOOLS},
-    "B": {"binary": "main", "tools": BASE_TOOLS + FINDEX_TOOLS},
-    "C": {"binary": "main", "tools": BASE_TOOLS + FINDEX_TOOLS, "extra": ["--append-system-prompt", GUIDANCE]},
-    "D": {"binary": "current", "tools": BASE_TOOLS + FINDEX_TOOLS + [CONTEXT_TOOL]},
-    "E": {"binary": "current", "tools": ["Read", "Edit"] + FINDEX_TOOLS + [CONTEXT_TOOL],
+    "B": {"binary": "main", "tools": BASE_TOOLS + CODARIS_TOOLS},
+    "C": {"binary": "main", "tools": BASE_TOOLS + CODARIS_TOOLS, "extra": ["--append-system-prompt", GUIDANCE]},
+    "D": {"binary": "current", "tools": BASE_TOOLS + CODARIS_TOOLS + [CONTEXT_TOOL]},
+    "E": {"binary": "current", "tools": ["Read", "Edit"] + CODARIS_TOOLS + [CONTEXT_TOOL],
           "deny": ["Grep", "Glob"]},
     # F: D + the trust rule as a system prompt.
-    "F": {"binary": "current", "tools": BASE_TOOLS + FINDEX_TOOLS + [CONTEXT_TOOL],
+    "F": {"binary": "current", "tools": BASE_TOOLS + CODARIS_TOOLS + [CONTEXT_TOOL],
           "extra": ["--append-system-prompt", POLICY]},
 }
-# Held-out tasks (h*): chosen by fixed rules before any Findex run on them.
+# Held-out tasks (h*): chosen by fixed rules before any Codaris run on them.
 #   callers: a function defined once, called from >= 4 code files, not a C++
 #            standard-library name, first alphabetically (fmt: scan of
 #            include/fmt; requests: held-out golden symbol with most callers).
@@ -82,7 +82,7 @@ def callers_truth() -> set[str]:
 
 def cargo_check(repo: Path, test_filter: str, target: Path) -> tuple[bool, str]:
     env = dict(os.environ, CARGO_TARGET_DIR=str(target))
-    proc = subprocess.run(["cargo", "test", "--locked", "-q", "-p", "findex-core", "--lib", test_filter], cwd=repo,
+    proc = subprocess.run(["cargo", "test", "--locked", "-q", "-p", "codaris-core", "--lib", test_filter], cwd=repo,
                           capture_output=True, text=True, env=env, timeout=900)
     return proc.returncode == 0 and "test result: ok" in proc.stdout and " 0 passed" not in proc.stdout, proc.stdout[-300:] + proc.stderr[-300:]
 
@@ -145,10 +145,10 @@ def make_tasks() -> dict:
 
     def judge_trace(text, repo, target):
         ok = "search_in_db" in text and ("WatchedIndex" in text or "SearchBackend" in text)
-        return ok, "expects SearchBackend/WatchedIndex::search -> findex_index::search_in_db"
+        return ok, "expects SearchBackend/WatchedIndex::search -> codaris_index::search_in_db"
 
     def prepare_bug(repo: Path):
-        path = repo / "crates" / "findex-core" / "src" / "lib.rs"
+        path = repo / "crates" / "codaris-core" / "src" / "lib.rs"
         text = path.read_text(encoding="utf-8")
         path.write_text(text.replace('        || name.ends_with(".pem")\n', ""), encoding="utf-8", newline="\n")
 
@@ -163,7 +163,7 @@ def make_tasks() -> dict:
         return ok, "expects dyn / dynamic dispatch / vtable"
 
     def judge_feature(text, repo, target):
-        path = repo / "crates" / "findex-core" / "src" / "lib.rs"
+        path = repo / "crates" / "codaris-core" / "src" / "lib.rs"
         source = path.read_text(encoding="utf-8")
         if "kdbx" not in source.split("#[cfg(test)]")[-1].lower():  # the task says case-insensitive
             return False, "agent did not add a test assertion for .kdbx"
@@ -176,12 +176,12 @@ def make_tasks() -> dict:
         return ok_hidden and ok_all, f"hidden={ok_hidden} suite={ok_all} {out_hidden[-120:]}"
 
     return {
-        "n1_named_file_lookup": {"corpus": "findex", "judge": judge_rust_version, "max_turns": 6,
-                                 "markers": ("rust-version",), "needs_findex": False,
+        "n1_named_file_lookup": {"corpus": "codaris", "judge": judge_rust_version, "max_turns": 6,
+                                 "markers": ("rust-version",), "needs_codaris": False,
                                  "prompt": "What is the value of rust-version in the [workspace.package] table of the "
                                            "Cargo.toml file at the repository root? Answer with the value only."},
         "n2_no_repository_needed": {"corpus": "ripgrep", "judge": judge_trait_object, "max_turns": 4,
-                                    "markers": (), "needs_findex": False,
+                                    "markers": (), "needs_codaris": False,
                                     "prompt": "Without looking at any files, explain in one sentence what a Rust "
                                               "trait object is."},
         "t1_find_function": {"corpus": "ripgrep", "judge": judge_find, "max_turns": 12,
@@ -197,17 +197,17 @@ def make_tasks() -> dict:
                                "markers": ("should_strip_auth",),
                                "prompt": "When requests follows a redirect, which method decides whether the Authorization "
                                          "header must be removed? Give the method name and its file, and explain the rule in two sentences."},
-        "t4_cross_file_trace": {"corpus": "findex", "judge": judge_trace, "max_turns": 15,
+        "t4_cross_file_trace": {"corpus": "codaris", "judge": judge_trace, "max_turns": 15,
                                 "markers": ("search_in_db",),
-                                "prompt": "Trace what happens when the MCP server receives a findex_search tool call: name the "
-                                          "function in the findex-watch crate that handles it and the findex-index function that finally "
+                                "prompt": "Trace what happens when the MCP server receives a codaris_search tool call: name the "
+                                          "function in the codaris-watch crate that handles it and the codaris-index function that finally "
                                           "runs the SQLite FTS query. Be concise."},
-        "t5_fix_bug": {"corpus": "findex", "judge": judge_bug, "max_turns": 20, "prepare": prepare_bug,
+        "t5_fix_bug": {"corpus": "codaris", "judge": judge_bug, "max_turns": 20, "prepare": prepare_bug,
                        "markers": ("is_sensitive_filename",),
-                       "prompt": "Bug report: Findex now indexes TLS private key files such as server.pem even though they "
+                       "prompt": "Bug report: Codaris now indexes TLS private key files such as server.pem even though they "
                                  "must be excluded as sensitive. Find the root cause and fix it with a minimal edit. "
                                  "You cannot run commands."},
-        "t6_feature_with_test": {"corpus": "findex", "judge": judge_feature, "max_turns": 20,
+        "t6_feature_with_test": {"corpus": "codaris", "judge": judge_feature, "max_turns": 20,
                                  "markers": ("is_sensitive_filename",),
                                  "prompt": "Treat KeePass databases (*.kdbx, case-insensitive) as sensitive files that are never "
                                            "indexed, and add an assertion for it to the existing unit test of that rule. "
@@ -311,15 +311,15 @@ def main() -> int:
                 summary = summarize_session(session, task.get("markers", ()))
                 correct, reason = task["judge"](summary["final_text"], repo, target)
                 spent += summary["total_cost_usd_estimate"] or 0.0
-                connected = any(s.get("name") == "findex" and s.get("status") == "connected"
+                connected = any(s.get("name") == "codaris" and s.get("status") == "connected"
                                 for s in summary["init_mcp_servers"] or [])
-                # A Findex arm whose server failed to start silently measures A twice.
+                # A Codaris arm whose server failed to start silently measures A twice.
                 status = "EXECUTED" if connected or not config else "INVALID"
                 if summary["limit_hit"]:
                     # Never retry around a plan limit or sign-in failure: record it and stop scheduling sessions.
                     status, blocked = "BLOCKED", "Claude plan limit or sign-in failure: " + summary["final_text"][:120]
-                record = {"task": name, "arm": arm, "rep": rep, "status": status, "findex_connected": connected,
-                          "needs_findex": task.get("needs_findex", True),
+                record = {"task": name, "arm": arm, "rep": rep, "status": status, "codaris_connected": connected,
+                          "needs_codaris": task.get("needs_codaris", True),
                           "correct": correct,
                           "judge_detail": reason, **{k: v for k, v in summary.items() if k != "final_text"}}
                 record["answer_excerpt"] = summary["final_text"][:600]
@@ -361,7 +361,7 @@ def compare(sessions: list[dict], arms: list[str]) -> dict:
             rows = [s for s in executed if s["arm"] == arm and (task == "__all__" or s["task"] == task)]
             evidence = [r["first_evidence_tool_call"] for r in rows if r.get("first_evidence_tool_call")]
             entry[arm] = {"success_rate": (sum(r["correct"] for r in rows) / len(rows)) if rows else None,
-                          "findex_used_rate": (sum(1 for r in rows if r.get("mcp_call_count")) / len(rows)) if rows else None,
+                          "codaris_used_rate": (sum(1 for r in rows if r.get("mcp_call_count")) / len(rows)) if rows else None,
                           "evidence_found_rate": (len(evidence) / len(rows)) if rows else None,
                           "first_evidence_tool_call": describe([float(v) for v in evidence]),
                           **{m: describe([float(r.get(m) or 0) for r in rows]) for m in metrics}}

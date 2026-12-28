@@ -7,5 +7,5 @@ bug, then passed after standard-library `shlex.split` replaced the split logic.
 
 This partial attempt is not a quality result. The completed run is
 `../20261027-payload-cost-v2/`, with the same frozen query set and binaries.
-No Findex behavior was changed between attempts. Original partial records and
+No Codaris behavior was changed between attempts. Original partial records and
 raw responses are preserved.

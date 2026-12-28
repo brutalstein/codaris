@@ -1,4 +1,4 @@
-# Findex Roadmap and Acceptance Criteria
+# Codaris Roadmap and Acceptance Criteria
 
 Status means *evidence*, not aspiration. No milestone is considered complete merely because source files exist.
 
@@ -12,7 +12,7 @@ Status means *evidence*, not aspiration. No milestone is considered complete mer
   including concurrent calls to the same tool and native result envelopes.
 - [x] Frozen 65-task comparison: hit@1 40.0% -> 44.62%, gold recall@10
   79.23% -> 80.77%; test aggregate also improves, with individual losses.
-- [x] Six renewed live starts: all tools 2/2 public host regressions. Findex
+- [x] Six renewed live starts: all tools 2/2 public host regressions. Codaris
   total tokens beat Graphify but lose to codebase-memory; model time loses to
   both. No timeout occurs; earlier failures remain historical evidence.
 - [ ] Targets 60%/90%, general call precision/coverage, broad live superiority,
@@ -32,7 +32,7 @@ Status means *evidence*, not aspiration. No milestone is considered complete mer
   115 unchanged navigation controls and six real rust-analyzer fixture cases.
 - [x] Six primary subscription bugfix starts plus one separately approved
   diagnostic: published patches, source-only guards and native host grading.
-- [ ] Live reliability/quality superiority: primary Findex 1/2 (one timeout),
+- [ ] Live reliability/quality superiority: primary Codaris 1/2 (one timeout),
   alternatives 2/2; the successful diagnostic does not replace the timeout.
 - [ ] Complete runtime call graph, all-language/all-size semantics and broad
   competitor superiority remain unproven.
@@ -157,7 +157,7 @@ the dated evidence sections; unchecked future goals are not release promises.
 Evidence: `validation/FINAL_VALIDATION_REPORT.md` and `validation/results/`.
 
 - [x] Real Claude Code plugin validation and MCP tool invocation (`--mcp-config`,
-  `--plugin-dir`, `findex claude`) on Claude Code 2.1.281 — closes the F0/F1
+  `--plugin-dir`, `codaris claude`) on Claude Code 2.1.281 — closes the F0/F1
   integration items for that version.
 - [x] Real-data recall@k / line recall vs a lexical (`git grep`) baseline and
   the previous build on 642 golden queries over 7 pinned corpora (F3).
@@ -220,7 +220,7 @@ Evidence: `validation/results/20261226-architecture/NOTE.md`. Accuracy and speed
 - [ ] A single large package cut the way its maintainers see it, and flat folders cut at all.
 - [ ] Plain modularity instead of the chosen settings, tried on fresh projects; `held` is used up.
 - [ ] The right place first for a question in words in more than half of them (39.2%).
-- [x] Imports of sibling Python libraries by their installed name (`v0.3.0`: nested `pyproject.toml`/`setup.cfg`/`setup.py` package root discovery in `findex-semantics::project`; verified in `links.rs` and `20261228-production-benchmarks`).
+- [x] Imports of sibling Python libraries by their installed name (`v0.3.0`: nested `pyproject.toml`/`setup.cfg`/`setup.py` package root discovery in `codaris-semantics::project`; verified in `links.rs` and `20261228-production-benchmarks`).
 - [ ] Whether agents work better with it.
 
 ## Multi-hop investigation milestone (2026-12-26)

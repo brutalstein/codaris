@@ -2,7 +2,7 @@
 
 The user authorized six new Codex subscription sessions after coding, with no
 paid APIs and no subagents. Five starts were recorded: four completed with usage,
-one was interrupted, and `ripgrep-2659:findex` never started. All completed sessions
+one was interrupted, and `ripgrep-2659:codaris` never started. All completed sessions
 reported read-only execution policy, made no source changes and ran no regression
 test. **Zero trials are evaluable as bugfix successes or failures.**
 

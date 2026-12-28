@@ -3,7 +3,7 @@
     "n1_named_file_lookup": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -136,7 +136,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -269,7 +269,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -402,7 +402,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -535,7 +535,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -710,7 +710,7 @@
     "n2_no_repository_needed": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -838,7 +838,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -966,7 +966,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -1094,7 +1094,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -1222,7 +1222,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -1392,7 +1392,7 @@
     "t1_find_function": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -1520,7 +1520,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -1653,7 +1653,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -1786,7 +1786,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -1919,7 +1919,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2094,7 +2094,7 @@
     "t2_identify_callers": {
       "A": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0
@@ -2147,7 +2147,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2280,7 +2280,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2413,7 +2413,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2546,7 +2546,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 1.0,
+        "codaris_used_rate": 1.0,
         "evidence_found_rate": 1.0,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2683,7 +2683,7 @@
     "__all__": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.3333333333333333,
         "first_evidence_tool_call": {
           "n": 1,
@@ -2816,7 +2816,7 @@
       },
       "B": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.75,
         "first_evidence_tool_call": {
           "n": 3,
@@ -2949,7 +2949,7 @@
       },
       "C": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.75,
         "first_evidence_tool_call": {
           "n": 3,
@@ -3082,7 +3082,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.75,
         "first_evidence_tool_call": {
           "n": 3,
@@ -3215,7 +3215,7 @@
       },
       "E": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.75,
         "first_evidence_tool_call": {
           "n": 3,

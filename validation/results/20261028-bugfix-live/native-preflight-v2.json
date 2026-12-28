@@ -1,14 +1,14 @@
 {
   "checks": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "status": "PASS",
       "model": "gpt-6.1-sol",
       "tools": [
-        "findex_context",
-        "findex_symbols",
-        "findex_find_symbol",
-        "findex_search"
+        "codaris_context",
+        "codaris_symbols",
+        "codaris_find_symbol",
+        "codaris_search"
       ],
       "effective_sandbox": {
         "type": "workspaceWrite",
@@ -94,14 +94,14 @@
       "write_exec_boundary": "PASS"
     },
     {
-      "key": "ripgrep-2659:findex",
+      "key": "ripgrep-2659:codaris",
       "status": "PASS",
       "model": "gpt-6.1-sol",
       "tools": [
-        "findex_search",
-        "findex_symbols",
-        "findex_context",
-        "findex_find_symbol"
+        "codaris_search",
+        "codaris_symbols",
+        "codaris_context",
+        "codaris_find_symbol"
       ],
       "effective_sandbox": {
         "type": "workspaceWrite",

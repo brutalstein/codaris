@@ -1,4 +1,4 @@
-# Findex hardening: fail-closed failures and compatibility evidence
+# Codaris hardening: fail-closed failures and compatibility evidence
 
 Scope: source-backed error handling, index corruption safety, operator health
 checks, and an optional static MCP capability contract. This is a security
@@ -10,13 +10,13 @@ hardening stage **not** a claim of universal zero-risk operation.
    username, raw SQLite errors and credentials from lower-level errors are
    not interpolated into content returned to Claude. The tool returns
    `isError=true` and instructs Claude to use built-in navigation.
-2. Corrupt `index.sqlite3` is not silently deleted. Findex fails closed,
+2. Corrupt `index.sqlite3` is not silently deleted. Codaris fails closed,
    leaving source files and the corrupt cache untouched for explicit operator
    investigation. This intentionally changes earlier auto-repair behavior.
-3. Operator `findex index-check` now uses full SQLite `integrity_check`
+3. Operator `codaris index-check` now uses full SQLite `integrity_check`
    instead of `quick_check`, followed by FTS5 consistency and source-to-FTS
    rowid agreement. It is intentionally not part of normal queries.
-4. Optional `findex_capabilities` MCP tool exposes supported language
+4. Optional `codaris_capabilities` MCP tool exposes supported language
    syntax, project scan limits and absence of a complete resolved call graph.
    The contract is static and requires no scan, network or model call.
    Retrieval/indexing run locally, but selected excerpts returned to Claude
@@ -29,7 +29,7 @@ hardening stage **not** a claim of universal zero-risk operation.
 ## Deliberately not promised
 
 - Encryption at rest, perfect secret detection, audited Windows DACL isolation.
-- Automatic safe recovery or rotating snapshots while another Findex instance
+- Automatic safe recovery or rotating snapshots while another Codaris instance
   has a SQLite WAL open. Recovery is an explicit operator task after backup.
 - Perfect graph type resolution in Rust, C++, Python, TS; every possible
   filesystem / OneDrive / SMB condition; fixed memory limits at 100k-file scale.

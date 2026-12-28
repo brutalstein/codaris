@@ -1,4 +1,4 @@
-"""Zero-model fault and compatibility tests against the native Windows Findex binary.
+"""Zero-model fault and compatibility tests against the native Windows Codaris binary.
 
 The fixture uses a disposable LOCALAPPDATA. It never alters a user's existing
 indexes, providers, credentials or global Claude settings.
@@ -34,7 +34,7 @@ def main() -> None:
         "checks": {},
     }
     checks: dict[str, str] = results["checks"]  # type: ignore[assignment]
-    with tempfile.TemporaryDirectory(prefix="findex-hardening-offline-") as temp:
+    with tempfile.TemporaryDirectory(prefix="codaris-hardening-offline-") as temp:
         root = Path(temp)
         project = root / "isolated source with spaces"
         project.mkdir()
@@ -44,7 +44,7 @@ def main() -> None:
         env = os.environ.copy()
         state_dir = root / "isolated state"
         state_dir.mkdir()
-        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+        env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         initial = execute(exe, project, env, "index")
         assert initial.returncode == 0, initial.stderr
         health = execute(exe, project, env, "index-check")
@@ -54,7 +54,7 @@ def main() -> None:
         dbs = list((state_dir / "indexes").glob("*/index.sqlite3"))
         assert len(dbs) == 1, dbs
         db = dbs[0]
-        # No Findex process holds a connection at this point. Tamper with
+        # No Codaris process holds a connection at this point. Tamper with
         # the derived cache only; preserve the original bytes as evidence.
         original = b"NOT_SQLITE_PRIVATE_MARKER_" * 512
         for extra in ["-wal", "-shm", "-journal"]:
@@ -74,10 +74,10 @@ def main() -> None:
             {"jsonrpc": "2.0", "id": 1, "method": "initialize",
              "params": {"protocolVersion": "2025-11-25"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-             "params": {"name": "findex_context",
+             "params": {"name": "codaris_context",
                         "arguments": {"task": "who calls `safe_marker`"}}},
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-             "params": {"name": "findex_capabilities", "arguments": {}}},
+             "params": {"name": "codaris_capabilities", "arguments": {}}},
         ]
         proc = execute(
             exe, project, env, "mcp",
@@ -101,7 +101,7 @@ def main() -> None:
         checks["capability_contract_works_with_corrupt_cache"] = "PASS"
 
         invalid = execute(exe, project, env, "forget", "unexpected")
-        assert invalid.returncode != 0 and "usage: findex forget" in invalid.stderr, invalid
+        assert invalid.returncode != 0 and "usage: codaris forget" in invalid.stderr, invalid
         assert db.read_bytes() == original, "invalid forget removed the cache"
         checks["forget_rejects_arguments_without_deleting"] = "PASS"
 

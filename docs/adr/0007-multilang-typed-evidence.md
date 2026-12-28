@@ -6,7 +6,7 @@ semantics or the official Claude Code launcher.
 
 ## Evidence contract
 
-Findex accepts explicit SCIP protobuf indexes from *any language indexer*
+Codaris accepts explicit SCIP protobuf indexes from *any language indexer*
 and normalized captured-LSP reference snapshots. It does **not** invoke,
 install, or silently trust remote indexer processes.
 
@@ -19,7 +19,7 @@ to an exact normalized definition anchor; those are **not** calls.
 
 Supported imported document labels include Rust, C++, Python and TypeScript
 (and any bounded SCIP language ID). Labels describe the source language;
-they do not imply that Findex has typechecked a project.
+they do not imply that Codaris has typechecked a project.
 
 No occurrence is promoted to `CALLS_RESOLVED` on the basis of spelling,
 syntax shape, file imports or ordinary references. Missing semantic evidence
@@ -46,13 +46,13 @@ previous typed evidence. Failure to import cannot publish partial evidence.
 
 ## API
 
-`findex graph-import-scip index.scip` or
-`findex graph-import-lsp captured.json`
+`codaris graph-import-scip index.scip` or
+`codaris graph-import-lsp captured.json`
 
-`findex graph-symbol "<exact opaque symbol ID>"`
+`codaris graph-symbol "<exact opaque symbol ID>"`
 
-MCP `findex_graph_symbol(symbol, limit)` returns the typed evidence as JSON.
-`findex_impact` keeps its original file-level reference semantics.
+MCP `codaris_graph_symbol(symbol, limit)` returns the typed evidence as JSON.
+`codaris_impact` keeps its original file-level reference semantics.
 
 ## Boundaries and pending quality evidence
 

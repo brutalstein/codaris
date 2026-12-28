@@ -1,5 +1,5 @@
 {
-  "rule": "issues of the test repositories of explore_split.json that it left out, by sha256('findex-explore-1:'+name), at most 20 per repository",
+  "rule": "issues of the test repositories of explore_split.json that it left out, by sha256('codaris-explore-1:'+name), at most 20 per repository",
   "dataset": "SWE-Explore-Bench/SWE-Explore-Bench@bdb0ae45d7c337d9e1dc3ebfe2a0af6bc7c1fbd9",
   "fresh": {
     "ansible/ansible": [

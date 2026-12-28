@@ -44,7 +44,7 @@ def main():
             (project / filename).write_text("fn changed() {}\n", encoding="utf-8")
         client = McpProcess(binary, project, env)
         try:
-            report, text, seconds, error = client.call_tool("findex_graph_symbol", {"symbol": "lsp:c.rs:0:3", "limit": 1})
+            report, text, seconds, error = client.call_tool("codaris_graph_symbol", {"symbol": "lsp:c.rs:0:3", "limit": 1})
             assert not error, text
             passed = ([site["path"] for site in report["sites"]] == ["c.rs"]
                       and report["stale_evidence_discarded"] == 2 and not report["truncated"])

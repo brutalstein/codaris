@@ -8,10 +8,10 @@ Implementation follows [the recorded plan](../superpowers/plans/2026-10-28-conte
 |---|---|---|
 | Issue localization | 40.0% hit@1; 79.23% gold recall@10 on 65 public issues | Weight exact filename words and choose a five-line window covering distinct query terms. Compare against a frozen binary at 1,200 tokens; require no aggregate dev regression, then freeze before test aggregate. Longer-term targets remain 60%/90%. |
 | Live completion reliability | 1/2 primary passes; one unexplained 300-second timeout; successful diagnostic excluded from primary | Retain partial streams, pending MCP call IDs, completed/error counts, last observed phase and final-usage availability. Same timeout and no automatic retry. A successful new run cannot explain or erase the old timeout. |
-| Preparation cost | Findex 42.09 seconds total; Rust SCIP contributes about 40.7 seconds, but the diagnostic uses context only | Make compiler snapshot setup explicit and opt-in. Record the mode in the frozen manifest; report preparation separately. This trades away imported semantics for ordinary lexical/syntax task navigation, not free equivalent semantics. |
+| Preparation cost | Codaris 42.09 seconds total; Rust SCIP contributes about 40.7 seconds, but the diagnostic uses context only | Make compiler snapshot setup explicit and opt-in. Record the mode in the frozen manifest; report preparation separately. This trades away imported semantics for ordinary lexical/syntax task navigation, not free equivalent semantics. |
 | Semantics and call precision | Six real compiler fixtures pass; ordinary context is lexical/syntactic. Prior Tokio conditional precision 88.1%, with abstention reducing coverage | Retain explicit compiler identity lookup and uncertainty. Next: evaluate a compiler-backed context adapter outside the index crate to avoid a dependency cycle, with precision AND recall/coverage on independently labelled cases. This adapter is not implemented or claimed here. |
 | Structural summary token size | codebase-memory tree output is smaller on three earlier corpora | Keep lossless compact search/symbol output and unchanged navigation controls. Next: compare equal-content summaries including scope and missing-coverage facts, not a shorter response that silently drops evidence. No new tree compression win is claimed here. |
-| Follow-up work during bugfixes | New pilot: Findex 16 native commands, alternatives 10 each; model wall time and total tokens lose to codebase-memory | Next: evaluate bounded enclosing-function bodies in the existing context response so source-reading follow-ups can decrease while verification remains. Gate on both end-to-end tokens/time and the existing localization/budget controls. Counts mix reads, edits and verification, so they do not prove every extra command is unnecessary. No product code is changed after freezing the live candidate. |
+| Follow-up work during bugfixes | New pilot: Codaris 16 native commands, alternatives 10 each; model wall time and total tokens lose to codebase-memory | Next: evaluate bounded enclosing-function bodies in the existing context response so source-reading follow-ups can decrease while verification remains. Gate on both end-to-end tokens/time and the existing localization/budget controls. Counts mix reads, edits and verification, so they do not prove every extra command is unnecessary. No product code is changed after freezing the live candidate. |
 | All languages and project sizes | Nine syntax languages; explicit imported snapshots; 100k synthetic-file tests on earlier executables | Keep ingestion/query caps explicit. Next: partitioned snapshots and bounded update work, then native scale/branch-switch/SMB/cloud tests on that binary. No all-language semantics or arbitrary-size guarantee. |
 | Release assurance | Native source gates; earlier packages use older binaries; no Authenticode signing | Repackage only after gates, validate that artifact and identify signing status. Source integration and evidence publication are separate from a signed public release. |
 
@@ -51,7 +51,7 @@ the full 65-task run at the same 1,200-token budget gives:
 There are individual ranking losses. This test split was exposed by earlier
 work and is not a fresh blind holdout. Timing overlaps other deterministic
 checks and is not a controlled speed claim. Neither retrieval acceptance target
-is met. The baseline is Findex itself; these localization results do not score
+is met. The baseline is Codaris itself; these localization results do not score
 Graphify or codebase-memory.
 
 Native stable/MSRV pass 188 Rust tests; 49 offline Python tests, 29 security
@@ -84,11 +84,11 @@ usage prevents whole-study token ranking. No retry or model start above the cap.
 ## Renewed live outcome
 
 All three tools pass both supplied native host regressions in exactly six starts.
-No timeout occurs. Findex uses 494,954 total tokens versus Graphify 723,857
-(31.6% fewer) and codebase-memory 419,689 (17.9% more). Findex uncached input is
+No timeout occurs. Codaris uses 494,954 total tokens versus Graphify 723,857
+(31.6% fewer) and codebase-memory 419,689 (17.9% more). Codaris uncached input is
 60,608 versus codebase-memory 65,033 (6.8% fewer); cache weighting and monetary
 cost cannot be inferred. Model wall time is 80.951 / 71.073 / 70.904 seconds for
-Findex / Graphify / codebase-memory. Setup is 17.828 / 29.736 / 29.708 seconds,
+Codaris / Graphify / codebase-memory. Setup is 17.828 / 29.736 / 29.708 seconds,
 with no SCIP preparation. Preparation + model + grading totals are close;
 the two-task pilot is not a controlled universal speed result.
 

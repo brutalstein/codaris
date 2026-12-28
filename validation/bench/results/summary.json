@@ -1,5 +1,5 @@
 {
-  "findex_version": "0.2.0",
+  "codaris_version": "0.2.0",
   "platform": "Windows 11",
   "queries_tested": 10,
   "rank": {
@@ -27,7 +27,7 @@
       "median": "63x fewer tokens per question vs reading whole corpus"
     }
   },
-  "findex_claims": {
+  "codaris_claims": {
     "zero_llm_calls": true,
     "cross_platform": true,
     "mit_license": true,

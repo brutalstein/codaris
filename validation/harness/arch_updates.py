@@ -1,4 +1,4 @@
-"""Is an index that followed a project the same as a new one? arch_updates.py FINDEX REPOSITORY WORK [COMMITS]
+"""Is an index that followed a project the same as a new one? arch_updates.py CODARIS REPOSITORY WORK [COMMITS]
 
 Walks a clone of REPOSITORY back and forth through its history (checkouts, as in switching branches), kills some of the updates
 half way, and compares the whole answer with that of a new index of the same commit."""

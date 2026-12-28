@@ -3,8 +3,8 @@
 For each task the repository is checked out at the fix's parent commit and
 each system receives only the issue title. Systems:
   gitgrep-words   files ranked by distinct title words found (git grep -i -w)
-  findex-main     `findex search` from the frozen main build (caf33fa)
-  findex-context  `findex context` from this checkout's release build
+  codaris-main     `codaris search` from the frozen main build (caf33fa)
+  codaris-context  `codaris context` from this checkout's release build
 Metrics: hit@k (any gold file in the top k), MRR of the first gold file,
 gold-file recall@10, empty-result rate, output bytes.
 Usage: localization.py [--out DIR] [--limit N] [--split dev|test]
@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-from common import VALIDATION, WORK, CommandLog, findex_binary, isolated_env, percentiles, results_dir, write_json
+from common import VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, percentiles, results_dir, write_json
 from issues import HISTORY
 
 STOP = set("""a an and any are as at be but by can cannot do does doesn't for from has have how if in into is it its
@@ -41,7 +41,7 @@ def gitgrep_rank(repo: Path, query: str) -> list[str]:
     return [p for p, _ in sorted(score.items(), key=lambda kv: (-kv[1], kv[0]))]
 
 
-def findex_rank(log: CommandLog, exe: Path, repo: Path, state: Path, argv: list[str]) -> tuple[list[str], int, float]:
+def codaris_rank(log: CommandLog, exe: Path, repo: Path, state: Path, argv: list[str]) -> tuple[list[str], int, float]:
     started = time.perf_counter()
     proc = log.run([str(exe), *argv], cwd=repo, env=isolated_env(state), timeout=600)
     elapsed = time.perf_counter() - started
@@ -71,7 +71,7 @@ def freeze_binary(source: Path) -> tuple[Path, str]:
     """Run a content-addressed copy, so the measured executable is the recorded one."""
     source = source.resolve(strict=True)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    frozen = WORK / "bin" / "localization" / digest / "findex.exe"
+    frozen = WORK / "bin" / "localization" / digest / "codaris.exe"
     frozen.parent.mkdir(parents=True, exist_ok=True)
     if not frozen.exists():
         shutil.copy2(source, frozen)
@@ -119,8 +119,8 @@ def main() -> int:
     tasks = [json.loads(line) for line in args.dataset.open(encoding="utf-8")]
     tasks = [t for t in tasks if args.split in (None, split(t))]
     tasks = tasks[: args.limit] if args.limit else tasks
-    systems = {"findex-baseline-context" if args.baseline_context else "findex-main":
-               args.baseline_context or findex_binary("main"), "findex-context": findex_binary("current")}
+    systems = {"codaris-baseline-context" if args.baseline_context else "codaris-main":
+               args.baseline_context or codaris_binary("main"), "codaris-context": codaris_binary("current")}
     identities = {}
     for name, source in list(systems.items()):
         systems[name], identities[name] = freeze_binary(source)
@@ -152,7 +152,7 @@ def main() -> int:
             if indexed.returncode:
                 raise RuntimeError(f"Index initialization failed for {task['id']}; no score recorded")
             argv = ["context", "--json", "--budget", str(args.budget_tokens), task["query"]] if name.endswith("context") else ["search", task["query"]]
-            results[name] = findex_rank(log, exe, tree, state, argv)
+            results[name] = codaris_rank(log, exe, tree, state, argv)
         gold = set(task["gold_files"])
         row = {"id": task["id"], "corpus": task["corpus"], "split": split(task), "query": task["query"],
                "gold_files": task["gold_files"]}

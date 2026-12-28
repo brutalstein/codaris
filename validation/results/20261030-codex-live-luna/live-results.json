@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "codex:fmt:parse_arg_id:exact:findex",
+      "key": "codex:fmt:parse_arg_id:exact:codaris",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "fmt:parse_arg_id:exact",
       "status": "invalid",
       "valid": false,

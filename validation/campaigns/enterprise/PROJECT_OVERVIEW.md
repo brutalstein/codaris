@@ -1,6 +1,6 @@
 # Source-verified project overview — experimental, on-demand
 
-`findex overview` and optional MCP `findex_overview` build a bounded
+`codaris overview` and optional MCP `codaris_overview` build a bounded
 file inventory for a new or unfamiliar project. They perform a full safe
 reconciliation *only when invoked*, then inspect the current lexical index.
 
@@ -20,7 +20,7 @@ read chosen manifests and source before using them to make conclusions.
 ### Why it matters
 
 A Claude coding agent can begin with a small deterministic module map
-instead of recursively reading every file. It can then query `findex_context`
+instead of recursively reading every file. It can then query `codaris_context`
 for targeted semantic evidence, only explicitly import SCIP/LSP when asked,
 and fall back to built-in Read/Grep/Glob for gaps. This is an
 incremental improvement to first-contact discovery, not verified persistent

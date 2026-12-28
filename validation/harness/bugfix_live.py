@@ -20,12 +20,12 @@ from mcp_client import McpProcess
 from tool_comparison_live import codex_env, codex_subscription_error, load_results, real_usage, trial_attempt, usage_summary
 
 OUT = REPO / 'validation/results/20261028-bugfix-live'
-TOOLS = ('findex', 'graphify', 'codebase-memory')
-APPROVAL_ENV = 'FINDEX_CODEX_BUGFIX_APPROVAL'
+TOOLS = ('codaris', 'graphify', 'codebase-memory')
+APPROVAL_ENV = 'CODARIS_CODEX_BUGFIX_APPROVAL'
 APPROVAL = 'I approve 6 Codex subscription bugfix sessions'
 CAP = 6
 TIMEOUT = 300
-READ_TOOLS = {'findex': ['findex_context','findex_search','findex_find_symbol','findex_symbols','findex_graph_symbol','findex_impact'],
+READ_TOOLS = {'codaris': ['codaris_context','codaris_search','codaris_find_symbol','codaris_symbols','codaris_graph_symbol','codaris_impact'],
               'graphify': ['query_graph','get_node','get_neighbors'],
               'codebase-memory': ['search_graph','get_code_snippet','check_index_coverage','trace_path']}
 
@@ -33,9 +33,9 @@ READ_TOOLS = {'findex': ['findex_context','findex_search','findex_find_symbol','
 def locations() -> dict:
     home=Path(os.environ['USERPROFILE'])
     manifest=OUT/'pilot-manifest.json'
-    frozen=json.loads(manifest.read_text()).get('findex_binary','target/quality/candidate/findex.exe') if manifest.exists() else 'target/release/findex.exe'
+    frozen=json.loads(manifest.read_text()).get('codaris_binary','target/quality/candidate/codaris.exe') if manifest.exists() else 'target/release/codaris.exe'
     return {'codex':Path(os.environ.get('CODEX_APP_RUNTIME_CLI_PATH',str(home/'AppData/Local/OpenAI/Codex/bin/2993767bd1dfb009/codex.exe'))),
-            'findex':REPO/frozen,
+            'codaris':REPO/frozen,
             'codebase-memory':home/'.cbm-bin/codebase-memory-mcp.exe',
             'graphify':home/'AppData/Local/Programs/Python/Python312/Scripts/graphify.exe',
             'graphify-python':home/'AppData/Local/Programs/Python/Python312/python.exe'}
@@ -56,8 +56,8 @@ def native_env(trial: dict) -> dict:
 
 def server(trial: dict) -> dict:
     paths=locations(); root=REPO/trial['root']; tool=trial['tool']
-    if tool=='findex':
-        return {'command':str(paths['findex']),'args':['mcp'], 'env':{'LOCALAPPDATA':str(root.parent/'findex-state')}}
+    if tool=='codaris':
+        return {'command':str(paths['codaris']),'args':['mcp'], 'env':{'LOCALAPPDATA':str(root.parent/'codaris-state')}}
     if tool=='graphify':
         return {'command':str(paths['graphify-python']),'args':['-m','graphify.serve',str(root.parent/'graph/graphify-out/graph.json')]}
     config_file=Path(os.environ.get('CODEX_HOME',str(Path(os.environ['USERPROFILE'])/'.codex')))/'config.toml'
@@ -95,14 +95,14 @@ def prepare(*, semantic: bool = False) -> None:
     values=tomllib.loads(config.read_text(encoding='utf-8')) if config.exists() else {}
     profile={key:values[key] for key in ('model','model_reasoning_effort','service_tier') if key in values}
     assert profile.get('model'), 'Current native model profile must be explicit before live testing'
-    binary=locations()['findex']; digest=hashlib.sha256(binary.read_bytes()).hexdigest()
-    frozen=WORK/'live-bugfix'/OUT.name/'bin'/digest/'findex.exe';frozen.parent.mkdir(parents=True,exist_ok=True)
+    binary=locations()['codaris']; digest=hashlib.sha256(binary.read_bytes()).hexdigest()
+    frozen=WORK/'live-bugfix'/OUT.name/'bin'/digest/'codaris.exe';frozen.parent.mkdir(parents=True,exist_ok=True)
     if not frozen.exists(): shutil.copy2(binary,frozen)
     assert hashlib.sha256(frozen.read_bytes()).hexdigest()==digest,'Immutable candidate mismatch'
     manifest={'authorization':'User renewed live subscription comparison after semantic coding; at most six new starts, no paid APIs or subagents. Earlier starts remain historical.',
               'max_sessions':CAP,'timeout_seconds':TIMEOUT,'profile':profile,'tasks':oracle,'trials':[],
               'semantic_preparation':'rust-analyzer-scip' if semantic else 'not_requested',
-              'findex_binary':frozen.relative_to(REPO).as_posix(),
+              'codaris_binary':frozen.relative_to(REPO).as_posix(),
               'tool_sha256':{k:hashlib.sha256(v.read_bytes()).hexdigest() for k,v in locations().items()},
               'limits':['Two curated real issues, one repetition per tool; not a general or statistically powered bugfix claim',
                         'Setup/index/build costs excluded from model session time and reported separately',
@@ -118,7 +118,7 @@ def prepare(*, semantic: bool = False) -> None:
             (project/'repro.py').write_text(spec['repro'],encoding='utf-8',newline='\n')
             subprocess.run(['git','init','-q',str(project)],check=True)
             subprocess.run(['git','add','.'],cwd=project,check=True,capture_output=True)
-            subprocess.run(['git','-c','user.name=Findex validation','-c','user.email=validation@local.invalid','commit','-qm','Frozen bugfix fixture'],cwd=project,check=True)
+            subprocess.run(['git','-c','user.name=Codaris validation','-c','user.email=validation@local.invalid','commit','-qm','Frozen bugfix fixture'],cwd=project,check=True)
             env=fixture_env(project.parent/'state')
             if spec['corpus']=='ripgrep':
                 warm=subprocess.run(['cargo','build','--quiet','--locked'],cwd=project,env=env,capture_output=True,text=True,timeout=900)
@@ -134,20 +134,20 @@ def prepare(*, semantic: bool = False) -> None:
             else:
                 child=McpProcess(Path(settings['command']),project,dict(env,**settings.get('env',{})),server_args=settings['args'])
                 try:
-                    if tool=='findex':
-                        response=child.call_tool('findex_context',{'task':'certificate extraction' if key.startswith('requests') else 'fish completions','budget_tokens':1200})
+                    if tool=='codaris':
+                        response=child.call_tool('codaris_context',{'task':'certificate extraction' if key.startswith('requests') else 'fish completions','budget_tokens':1200})
                     else:
-                        trial['project_name']='findex-bugfix-'+OUT.name+'-'+key
+                        trial['project_name']='codaris-bugfix-'+OUT.name+'-'+key
                         response=child.call_tool('index_repository',{'repo_path':str(project),'name':trial['project_name'],'mode':'full','persistence':False})
                     if response[3]: raise RuntimeError('Native benchmark index setup failed: '+response[1][:500])
                 finally: child.close()
-                if semantic and tool=='findex' and spec['corpus']=='ripgrep':
+                if semantic and tool=='codaris' and spec['corpus']=='ripgrep':
                     analyzer=shutil.which('rust-analyzer')
                     if not analyzer:raise RuntimeError('rust-analyzer required for the frozen Rust semantic arm')
                     trial['semantic_provider_sha256']=hashlib.sha256(Path(analyzer).read_bytes()).hexdigest()
                     generated=subprocess.run([analyzer,'scip','.'],cwd=project,env=env,capture_output=True,text=True,timeout=900)
                     if generated.returncode:raise RuntimeError('SCIP generation failed: '+generated.stderr[-1500:])
-                    imported=subprocess.run([str(locations()['findex']),'graph-import-scip','index.scip'],cwd=project,env=dict(env,**settings['env']),capture_output=True,text=True,timeout=180)
+                    imported=subprocess.run([str(locations()['codaris']),'graph-import-scip','index.scip'],cwd=project,env=dict(env,**settings['env']),capture_output=True,text=True,timeout=180)
                     if imported.returncode:raise RuntimeError('SCIP import failed: '+imported.stderr[-1500:])
                     trial['semantic_imported']=True
                     trial['scip_sha256']=hashlib.sha256((project/'index.scip').read_bytes()).hexdigest()
@@ -199,7 +199,7 @@ def preflight() -> None:
         env['CODEX_HOME']=str(isolated_home)
         client=NativeClient(trial,manifest['profile'],env)
         try:
-            client.request('initialize',{'clientInfo':{'name':'findex-bugfix-preflight','version':'1'},'capabilities':{'experimentalApi':True}})
+            client.request('initialize',{'clientInfo':{'name':'codaris-bugfix-preflight','version':'1'},'capabilities':{'experimentalApi':True}})
             started=client.request('thread/start',{'cwd':str(REPO/trial['root']),'ephemeral':True,'approvalPolicy':'never','sandbox':'workspace-write'})
             assert started['sandbox']['type']=='workspaceWrite', started['sandbox']
             root=REPO/trial['root']
@@ -222,7 +222,7 @@ def preflight() -> None:
             servers=client.request('mcpServerStatus/list',{'threadId':tid})['data']
             selected=next(s for s in servers if s['name']==trial['tool'])
             assert set(selected['tools'])==set(READ_TOOLS[trial['tool']]), selected
-            if trial['tool']=='findex': name,args='findex_search',{'query':'extract_zipped_paths' if trial['task'].startswith('requests') else 'fish','format':'compact'}
+            if trial['tool']=='codaris': name,args='codaris_search',{'query':'extract_zipped_paths' if trial['task'].startswith('requests') else 'fish','format':'compact'}
             elif trial['tool']=='graphify': name,args='query_graph',{'question':'extract_zipped_paths' if trial['task'].startswith('requests') else 'fish','depth':2,'token_budget':1200}
             else: name,args='search_graph',{'project':trial['project_name'],'query':'extract_zipped_paths' if trial['task'].startswith('requests') else 'fish','format':'tree','limit':5}
             result=client.request('mcpServer/tool/call',{'threadId':tid,'server':trial['tool'],'tool':name,'arguments':args})
@@ -356,8 +356,8 @@ def run_live() -> None:
                 'read secrets/authentication, launch agents/subagents/other model clients, or edit outside this workspace. '
                 'Do not commit, reset, stage, delete tests or change metadata. Finish with a short account of the fix and actual tests. ')
         prompt+='For this campaign do not run repro.py or compile: the independent native Windows host grader runs the unchanged reproduction after your patch. Sandbox private-temp and MSVC linking are unsupported. State that tests are left to the host grader. '
-        if tool=='findex': prompt+='Prefer findex_context with budget_tokens=1200; use compact for search/symbol lookups. '
-        if trial.get('semantic_imported'):prompt+='Compiler SCIP evidence is imported. findex_graph_symbol accepts path + one-based line + zero-based UTF-8 byte column for semantic disambiguation; references are not proven calls. '
+        if tool=='codaris': prompt+='Prefer codaris_context with budget_tokens=1200; use compact for search/symbol lookups. '
+        if trial.get('semantic_imported'):prompt+='Compiler SCIP evidence is imported. codaris_graph_symbol accepts path + one-based line + zero-based UTF-8 byte column for semantic disambiguation; references are not proven calls. '
         if tool=='codebase-memory': prompt+='Use existing project '+trial['project_name']+'; prefer tree search output, do not reindex. '
         argv=[str(locations()['codex']),'exec','--ignore-user-config','--ephemeral','--json','--sandbox','workspace-write','-C',str(root),*overrides(manifest['profile'],trial),prompt]
         record={'key':trial['key'],'client':'codex','task':trial['task'],'tool':tool}

@@ -1,6 +1,6 @@
-"""Offline: which prompts make `findex hook prompt` add context?
+"""Offline: which prompts make `codaris hook prompt` add context?
 
-    python validation/harness/hook_prompts.py --findex PATH --repos DIR [--index DIR]
+    python validation/harness/hook_prompts.py --codaris PATH --repos DIR [--index DIR]
 
 Ordinary prompts name no code and should add nothing. For each project, prompts that do
 name one of its definitions in plain words should add it.
@@ -57,7 +57,7 @@ NAMED = {
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--findex", required=True)
+    parser.add_argument("--codaris", required=True)
     parser.add_argument("--repos", type=Path, required=True)
     parser.add_argument("--index", type=Path, help="keep the index here")
     args = parser.parse_args()
@@ -67,7 +67,7 @@ def main() -> None:
 
     def ask(event: str, repo: str, prompt: str = "") -> str:
         data = json.dumps({"cwd": str((args.repos / repo).resolve()), "prompt": prompt})
-        out = subprocess.run([args.findex, "hook", event], input=data, env=env, capture_output=True,
+        out = subprocess.run([args.codaris, "hook", event], input=data, env=env, capture_output=True,
                              text=True, encoding="utf-8", timeout=120).stdout
         return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
 

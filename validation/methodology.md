@@ -1,24 +1,24 @@
 # Methodology
 
 All measurements drive the real release binary (`cargo build --release -p
-findex`) or the official `claude` CLI as subprocesses. Each Findex process
+codaris`) or the official `claude` CLI as subprocesses. Each Codaris process
 gets its own `LOCALAPPDATA` so no run shares index state with another, with
-the operator's real Findex data, or with another system under test.
+the operator's real Codaris data, or with another system under test.
 
 ## Systems compared
 
 | Label | What it is |
 |---|---|
-| `gitgrep` | Scripted lexical baseline: `git grep -n -I -i -F` with every query term, restricted to the same admitted files as Findex. Files ranked by best single-line term coverage, then matching-line count, then path. Approximates a careful agent using grep. |
-| `findex-baseline` | `findex.exe` built from `44f1a38` (start of this work), `findex_search` over MCP |
-| `findex-current` | This branch's `findex.exe`, `findex_search` over MCP |
-| `findex-current-symbol` | This branch, `findex_find_symbol` (exact-symbol queries only) |
+| `gitgrep` | Scripted lexical baseline: `git grep -n -I -i -F` with every query term, restricted to the same admitted files as Codaris. Files ranked by best single-line term coverage, then matching-line count, then path. Approximates a careful agent using grep. |
+| `codaris-baseline` | `codaris.exe` built from `44f1a38` (start of this work), `codaris_search` over MCP |
+| `codaris-current` | This branch's `codaris.exe`, `codaris_search` over MCP |
+| `codaris-current-symbol` | This branch, `codaris_find_symbol` (exact-symbol queries only) |
 
 ## Retrieval benchmark
 
 * **Dataset.** `harness/golden.py` builds `golden/symbol_navigation.jsonl`
   (642 queries over 7 pinned corpora) with regular-expression definition
-  finders that do not share code with Findex's Tree-sitter extractor, so the
+  finders that do not share code with Codaris's Tree-sitter extractor, so the
   labels are not produced by the system under test. Query types:
   * `symbol_exact` (280): a defined name with at most two definitions; expected
     answers are the definition locations.
@@ -40,12 +40,12 @@ the operator's real Findex data, or with another system under test.
 
 ## Performance
 
-* Cold index: fresh state directory, `findex index`, repeated `--reps` times
+* Cold index: fresh state directory, `codaris index`, repeated `--reps` times
   (default 3). Peak working set, CPU time and I/O bytes are sampled from the
-  process every 20 ms with `psutil`. A second `findex index` measures no-op
+  process every 20 ms with `psutil`. A second `codaris index` measures no-op
   reconciliation.
-* Warm MCP latency: one long-lived `findex mcp` process answers up to 120
-  golden queries per corpus through `findex_search` and `findex_find_symbol`.
+* Warm MCP latency: one long-lived `codaris mcp` process answers up to 120
+  golden queries per corpus through `codaris_search` and `codaris_find_symbol`.
   Idle CPU is sampled over 10 s after the last request.
 * Watcher workload (ripgrep copy): real filesystem edits, creates, atomic
   renames and deletes; each is followed by a search that must reflect it.
@@ -70,25 +70,25 @@ mid-run followed by recovery and `PRAGMA integrity_check`.
 
 `harness/claude_integration.py` starts real non-interactive `claude -p`
 sessions (Haiku, small `--max-budget-usd`) in a fresh git-initialised copy of
-the findex corpus:
+the codaris corpus:
 1. explicit `--mcp-config` through `harness/mcp_trace_proxy.py`, which logs
    protocol metadata only (method, id, versions, tool name, sizes, error
    code), never arguments or results;
-2. `--plugin-dir` with `findex.exe` on `PATH`;
-3. the `findex claude` launcher.
+2. `--plugin-dir` with `codaris.exe` on `PATH`;
+3. the `codaris claude` launcher.
 Each run checks connection, tool discovery, a real `tools/call`, and that the
 answer matches the known definition location.
 
 ## Claude Code A/B token study
 
-* **Arms.** A: built-in tools only. B: the same tools plus the Findex MCP
+* **Arms.** A: built-in tools only. B: the same tools plus the Codaris MCP
   server (current build). Nothing else differs.
 * **Controls held equal:** model and effort, prompt text, corpus commit,
   `--max-turns`, `--max-budget-usd`, allowed built-in tools
   (`Read, Grep, Glob, Edit`), denied tools (`Bash, WebFetch, WebSearch, Agent,
   Task, NotebookEdit, Write`), `--setting-sources project,local` (the
   operator's user hooks, plugins and memory are excluded),
-  `--no-session-persistence`, fresh workspace and Findex state per session.
+  `--no-session-persistence`, fresh workspace and Codaris state per session.
 * **Order.** Counterbalanced: ABBA across tasks and repetitions.
 * **Correctness** is judged by scripts, never by the model: definition
   location within ±1 line; caller file set recall and precision >= 0.8 vs

@@ -1,15 +1,15 @@
-"""Recall at fixed token budgets: Semble's own benchmark, with Findex added.
+"""Recall at fixed token budgets: Semble's own benchmark, with Codaris added.
 
 Queries, labels, repository pins, tokenizer (cl100k_base), curve and recall functions are imported from
 MinishLab/semble's `benchmarks` package, never copied, so both systems are scored by the same code. Both read the
 same copy of each benchmark directory. Semble returns one ranked list of 50 chunks, cut at each budget, as in the
-official script. Findex is asked once per budget, because a budget is an argument of `findex_context`; its answer is
+official script. Codaris is asked once per budget, because a budget is an argument of `codaris_context`; its answer is
 then cut at the same budget by the same function.
 
 Three readings of every answer:
   content    the official rule: only the source text of a unit costs tokens
   located    each unit also pays for its own `path:first-last` line, the same way for every system
-  delivered  Findex pays for its whole rendered answer: if that exceeds the budget it scores zero. Semble pays for
+  delivered  Codaris pays for its whole rendered answer: if that exceeds the budget it scores zero. Semble pays for
              its own JSON result, entry by entry
 
 The labels are whole files for 1,462 of 1,496 targets, so a system gains recall by showing less of each file. The
@@ -105,10 +105,10 @@ def one(job: tuple) -> list[dict]:
                 got = {k: {} for k in (*KINDS, "units", "files", "lines", "answer_tokens", "ms")}
                 for budget in BUDGETS:
                     call = {"task": task.query, "budget_tokens": budget}
-                    payload, text, seconds, error = server.call_tool("findex_context", {**call, "format": "json"})
+                    payload, text, seconds, error = server.call_tool("codaris_context", {**call, "format": "json"})
                     if error or payload is None:
-                        raise RuntimeError(f"findex_context failed on {task.query!r}: {text[:300]}")
-                    _, answer, _, _ = server.call_tool("findex_context", call)
+                        raise RuntimeError(f"codaris_context failed on {task.query!r}: {text[:300]}")
+                    _, answer, _, _ = server.call_tool("codaris_context", call)
                     units = [Chunk(content=e["text"], file_path=e["path"], start_line=e["line"],
                                    # A long definition names its whole span but shows its first lines.
                                    end_line=min(e["end_line"], e["line"] + e["text"].count("\n")))
@@ -182,7 +182,7 @@ def main() -> int:
         from common import sha256_file, write_json
         args.out.parent.mkdir(parents=True, exist_ok=True)
         write_json(args.out, {"split": args.split, "semble_commit": frozen["semble_commit"], "queries": len(rows),
-                              "tokenizer": "cl100k_base", "findex_sha256": {n: sha256_file(p) for n, p in args.systems.items()},
+                              "tokenizer": "cl100k_base", "codaris_sha256": {n: sha256_file(p) for n, p in args.systems.items()},
                               "summary": summary, "against_semble": against, "per_query": rows})
     return 0
 

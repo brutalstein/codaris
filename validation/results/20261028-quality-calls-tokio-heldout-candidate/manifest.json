@@ -86,5 +86,5 @@
     "rust-analyzer cargo tokio 1.40.0 sync/once_cell/impl#[`OnceCell<T>`]set()."
   ],
   "budget_tokens": 8000,
-  "oracle_imported_into_findex": false
+  "oracle_imported_into_codaris": false
 }

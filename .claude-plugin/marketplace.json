@@ -1,10 +1,10 @@
 {
-  "name": "findex-marketplace",
-  "description": "Findex native cross-platform code intelligence for Claude Code (Windows, macOS, Linux)",
-  "owner": {"name": "Findex contributors"},
+  "name": "codaris-marketplace",
+  "description": "Codaris native cross-platform code intelligence for Claude Code (Windows, macOS, Linux)",
+  "owner": {"name": "Codaris contributors"},
   "plugins": [
     {
-      "name": "findex",
+      "name": "codaris",
       "source": "./plugin",
       "description": "Local-first, evidence-backed code navigation and context orchestration for Claude Code"
     }

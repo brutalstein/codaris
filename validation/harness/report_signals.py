@@ -33,9 +33,9 @@ def tools():
         (home / name).mkdir(parents=True, exist_ok=True)
         for example in ("rank_signals.exe", "context_at.exe"):
             shutil.copy2(BUILD / "examples" / example, home / name / example)
-        shutil.copy2(BUILD / "findex.exe", home / name / "findex.exe")
-    if not (home / "model" / "findex-model").exists():
-        shutil.copytree(MODELS / "blink-code-16M-int8", home / "model" / "findex-model")
+        shutil.copy2(BUILD / "codaris.exe", home / name / "codaris.exe")
+    if not (home / "model" / "codaris-model").exists():
+        shutil.copytree(MODELS / "blink-code-16M-int8", home / "model" / "codaris-model")
     return home
 
 
@@ -67,7 +67,7 @@ def index_of(home, repo: str, name: str, commit: str):
         shutil.rmtree(place, ignore_errors=True)
         try:
             materialize(repo, commit, place / "t")
-            subprocess.run([str(home / "model" / "findex.exe"), "index"], cwd=place / "t", check=True, capture_output=True,
+            subprocess.run([str(home / "model" / "codaris.exe"), "index"], cwd=place / "t", check=True, capture_output=True,
                            env=isolated_env(place / "s"), timeout=900)
             found = next((place / "s").rglob("index.sqlite3"))
             database.parent.mkdir(exist_ok=True)
@@ -189,7 +189,7 @@ def main() -> int:
     if args.regions:
         regions(args.workers, args.regions)
         return 0
-    source = (REPO / "crates" / "findex-index" / "src" / "ranker.rs").read_text(encoding="utf-8")
+    source = (REPO / "crates" / "codaris-index" / "src" / "ranker.rs").read_text(encoding="utf-8")
     names = re.findall(r'"(\w+)"', source.split("pub const SIGNALS")[1].split("];")[0])
     rows = collect(args.workers)
     text = OUT.read_text(encoding="utf-8")

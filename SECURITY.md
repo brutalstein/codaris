@@ -1,6 +1,6 @@
 # Security Policy
 
-Findex (version 0.3.0) is local-first developer tooling. **Do not assume that the 0.3.x release has undergone an independent third-party security audit.**
+Codaris (version 0.3.0) is local-first developer tooling. **Do not assume that the 0.3.x release has undergone an independent third-party security audit.**
 
 ## Reporting Vulnerabilities
 
@@ -12,9 +12,9 @@ Only the latest release receives security fixes (currently `0.3.x`). Release arc
 
 ```sh
 sha256sum -c SHA256SUMS.txt --ignore-missing
-gh attestation verify findex-windows-x64.zip --repo brutalstein/findex
-gh attestation verify findex-macos-arm64.tar.gz --repo brutalstein/findex
-gh attestation verify findex-linux-x64.tar.gz --repo brutalstein/findex
+gh attestation verify codaris-windows-x64.zip --repo brutalstein/codaris
+gh attestation verify codaris-macos-arm64.tar.gz --repo brutalstein/codaris
+gh attestation verify codaris-linux-x64.tar.gz --repo brutalstein/codaris
 ```
 
 `BUILD-INFO.txt` inside each archive records the platform, Rust target triple, Git commit, compiler versions, and code-signing status. Dependencies are constrained by `deny.toml` (permissive licenses, crates.io only, checked across all 6 platform target triples) and audited against RustSec in CI (`cargo audit --deny warnings`).
@@ -22,15 +22,15 @@ gh attestation verify findex-linux-x64.tar.gz --repo brutalstein/findex
 ## Local-First Security Boundaries
 
 - **Zero background network listeners or telemetry**: Indexing and search run strictly locally. No HTTP server is opened.
-- **User-private index storage**: Per-user index directories are created outside source trees (`%LOCALAPPDATA%\Findex` on Windows with inherited user ACLs; `~/Library/Application Support/Findex` on macOS and `~/.local/share/Findex` on Linux with `0700` directory permissions and `0600` SQLite file permissions).
+- **User-private index storage**: Per-user index directories are created outside source trees (`%LOCALAPPDATA%\Codaris` on Windows with inherited user ACLs; `~/Library/Application Support/Codaris` on macOS and `~/.local/share/Codaris` on Linux with `0700` directory permissions and `0600` SQLite file permissions).
 - **Zero `unsafe` Rust code**: `#![forbid(unsafe_code)]` is enforced workspace-wide, along with `#![deny(clippy::unwrap_used)]` and `#![deny(clippy::expect_used)]`.
 - **Hooks are opt-in**: The plugin registers no hooks. Once explicitly registered by the user, hooks index the Git repository Claude Code opens in and pass bounded maps/excerpts to Claude.
-- **Explicit network boundary (`findex look`)**: `findex look <owner/name>` is the only command that accesses the network, and only when explicitly invoked. It runs the user's installed `git` over HTTPS against `github.com` (other protocols, hooks, fsmonitor, credential prompts, submodules, and LFS smudge are disabled). Nothing in the cloned copy is built or executed.
-- **Read-only MCP access to saved repos**: MCP tool calls can query a repository saved via `findex look` through `repo`, but can never fetch, update, or delete one.
-- **Official AI clients untouched**: Claude Code and Codex remain the original native executables; Findex never collects credentials, proxies API requests, or alters client authentication.
+- **Explicit network boundary (`codaris look`)**: `codaris look <owner/name>` is the only command that accesses the network, and only when explicitly invoked. It runs the user's installed `git` over HTTPS against `github.com` (other protocols, hooks, fsmonitor, credential prompts, submodules, and LFS smudge are disabled). Nothing in the cloned copy is built or executed.
+- **Read-only MCP access to saved repos**: MCP tool calls can query a repository saved via `codaris look` through `repo`, but can never fetch, update, or delete one.
+- **Official AI clients untouched**: Claude Code and Codex remain the original native executables; Codaris never collects credentials, proxies API requests, or alters client authentication.
 - **External AI transmission notice**: Excerpts returned by MCP tools or hooks are sent to the user's configured AI provider under the client's existing settings and enterprise policies. Local indexing does not prevent the AI client from transmitting returned snippets.
-- **Pinned optional local model**: The optional embedding table (`findex-model/`) is loaded only if file sizes and BLAKE3 digests match the pinned release. Findex never downloads models automatically.
-- **Sensitive filenames & excerpt redaction**: Findex skips common credential/key filenames (`.env*`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.ppk`, `*.tfstate`, etc.), sensitive directories (`.ssh`, `.aws`, `.kube`, `.docker`, `.gnupg`, etc.), and masks common secret shapes (including multiline private key bodies) before returning excerpts. **This is defense-in-depth, not a complete secret scanner.**
+- **Pinned optional local model**: The optional embedding table (`codaris-model/`) is loaded only if file sizes and BLAKE3 digests match the pinned release. Codaris never downloads models automatically.
+- **Sensitive filenames & excerpt redaction**: Codaris skips common credential/key filenames (`.env*`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.ppk`, `*.tfstate`, etc.), sensitive directories (`.ssh`, `.aws`, `.kube`, `.docker`, `.gnupg`, etc.), and masks common secret shapes (including multiline private key bodies) before returning excerpts. **This is defense-in-depth, not a complete secret scanner.**
 - **Cloud-only placeholder safety**: OneDrive/Cloud Files placeholders on Windows (`OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS`) and APFS `SF_DATALESS` / `.icloud` placeholders on macOS are skipped without reading or downloading them.
 - **Untrusted source data**: All text read from indexed repositories is marked and treated as untrusted data, never instructions.
 
@@ -39,6 +39,6 @@ gh attestation verify findex-linux-x64.tar.gz --repo brutalstein/findex
 - Standalone CLI queries reconcile the workspace before answering; the long-lived MCP server uses native OS filesystem notifications (`ReadDirectoryChangesW` on Windows, `FSEvents` on macOS, excluded-dir-aware `inotify` on Linux).
 - Filesystem permission errors may produce partial indexes (unreadable folders are skipped and counted, and previously cached text from revoked paths is removed).
 - SQLite index databases contain source text and should be protected as sensitive local data. Freed pages are zeroed (`PRAGMA secure_delete = ON`, FTS5 `secure-delete`), though WAL frames written prior to deletion can persist until the final connection closes.
-- An index written by a newer Findex schema version is refused rather than mutated.
+- An index written by a newer Codaris schema version is refused rather than mutated.
 - Release binaries are not Authenticode-signed or Apple-notarized unless signing secrets are configured in CI; verify SHA-256 checksums, CycloneDX SBOMs, and GitHub build-provenance attestations.
 - Validation never spawns a live Claude/Codex session unless `--enable-live-model-tests` and an explicit approval token are provided and subscription checks pass (see `validation/README.md`).

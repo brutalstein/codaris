@@ -1,4 +1,4 @@
-"""`findex look` against real GitHub repositories, in a throwaway state directory.
+"""`codaris look` against real GitHub repositories, in a throwaway state directory.
 
 Uses the network, so it is never part of the offline runs or CI. Default repositories: a small one for every
 sub-command, then any named with --also, timed only.
@@ -24,13 +24,13 @@ DEAD = "http://127.0.0.1:9"  # a proxy nothing listens on
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "findex.exe")
+    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "codaris.exe")
     parser.add_argument("--also", nargs="*", default=[])
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    state = Path(tempfile.mkdtemp(prefix="findex-look-"))
+    state = Path(tempfile.mkdtemp(prefix="codaris-look-"))
     env = dict(os.environ, LOCALAPPDATA=str(state))
-    env.pop("FINDEX_STATE_DIR", None)
+    env.pop("CODARIS_STATE_DIR", None)
     exe = str(args.exe.resolve())
     checks: dict[str, bool] = {}
     times: dict[str, dict] = {}
@@ -43,9 +43,9 @@ def main() -> int:
         return done.returncode, done.stdout + done.stderr, round(time.perf_counter() - started, 2)
 
     def indexes() -> int:
-        return len([f for f in (state / "Findex" / "indexes").glob("*") if f.is_dir()])
+        return len([f for f in (state / "Codaris" / "indexes").glob("*") if f.is_dir()])
 
-    copy = state / "Findex" / "repos" / Path(SMALL)
+    copy = state / "Codaris" / "repos" / Path(SMALL)
     try:
         for name in ("one-word", "../../x", "https://example.com/a/b", "--upload-pack=x"):
             checks[f"refuses {name}"] = look(name, offline=True)[0] != 0 and not copy.parent.parent.exists()
@@ -63,13 +63,13 @@ def main() -> int:
         server = McpProcess(args.exe.resolve(), state, env)
         try:
             tools = server.request("tools/list")[0]["result"]["tools"]
-            context = next(t for t in tools if t["name"] == "findex_context")
+            context = next(t for t in tools if t["name"] == "codaris_context")
             checks["the server offers it"] = context["inputSchema"]["properties"]["repo"]["enum"] == [SMALL]
             call = {"task": "where is the border style chosen", "repo": SMALL, "format": "json"}
-            payload, raw, _, error = server.call_tool("findex_context", call)
+            payload, raw, _, error = server.call_tool("codaris_context", call)
             checks["the server answers from it"] = not error and "src/lib.rs" in raw
-            _, raw, _, error = server.call_tool("findex_context", {**call, "repo": "a/b"})
-            checks["the server never fetches"] = bool(error) and "findex look a/b" in raw
+            _, raw, _, error = server.call_tool("codaris_context", {**call, "repo": "a/b"})
+            checks["the server never fetches"] = bool(error) and "codaris look a/b" in raw
             code, _, _ = look("--remove", SMALL, offline=True)
             checks["a copy in use is kept whole"] = code != 0 and copy.is_dir() and look(SMALL, offline=True)[0] == 0
         finally:
@@ -95,7 +95,7 @@ def main() -> int:
             code, text, seconds = look(name)
             again = look(name, offline=True)[2]
             question = look(name, "where are errors reported to the user", offline=True)[2]
-            index = sum(f.stat().st_size for f in (state / "Findex" / "indexes").rglob("*") if f.is_file())
+            index = sum(f.stat().st_size for f in (state / "Codaris" / "indexes").rglob("*") if f.is_file())
             times[name] = {"first": seconds, "again, offline": again, "one question": question, "index_mb": round(index / 1e6),
                            "size": next((row for row in text.splitlines() if row.startswith("- Size:")), None),
                            "map_bytes": len(text)}

@@ -30,11 +30,11 @@ def warm_queries(binary: Path, project: Path, env: dict, size: int) -> dict:
     client = McpProcess(binary, project, env)
     records = []
     try:
-        _, _, first_s, error = client.call_tool("findex_search", {"query": "warmup_marker", "limit": 1})
+        _, _, first_s, error = client.call_tool("codaris_search", {"query": "warmup_marker", "limit": 1})
         assert not error, "initial MCP reconciliation failed"
         for rep in range(5):
             for number in (0, size // 2, size - 1):
-                for tool, field in (("findex_find_symbol", "name"), ("findex_search", "query")):
+                for tool, field in (("codaris_find_symbol", "name"), ("codaris_search", "query")):
                     payload, text, seconds, error = client.call_tool(tool, {field: f"scale_marker_{number:06}", "limit": 1, "format": "compact"})
                     expanded = expand_hits(payload or {})
                     assert not error and len(expanded.get("hits", [])) == 1, (tool, number)
@@ -42,7 +42,7 @@ def warm_queries(binary: Path, project: Path, env: dict, size: int) -> dict:
                     assert hit["path"] == f"pkg/{number:06}.rs" and hit.get("line", hit.get("start_line")) == 1, hit
                     assert expanded["sync"]["examined"] == 0, "warm query unexpectedly traversed the project"
                     records.append({"kind": tool, "number": number, "rep": rep, "seconds": seconds, "chars": len(text), "hits": expanded["hits"]})
-            payload, text, seconds, error = client.call_tool("findex_search", {"query": "pub", "limit": 8, "format": "compact"})
+            payload, text, seconds, error = client.call_tool("codaris_search", {"query": "pub", "limit": 8, "format": "compact"})
             expanded = expand_hits(payload or {})
             assert not error and len(expanded.get("hits", [])) == 8, "common term lost evidence"
             assert expanded["sync"]["examined"] == 0
@@ -52,7 +52,7 @@ def warm_queries(binary: Path, project: Path, env: dict, size: int) -> dict:
         time.sleep(5)
         return {"first_query_incl_watch_sync_s": first_s, "records": records,
                 "latency_s": {kind: percentiles([r["seconds"] for r in records if r["kind"] == kind])
-                              for kind in ("findex_find_symbol", "findex_search", "common-term")},
+                              for kind in ("codaris_find_symbol", "codaris_search", "common-term")},
                 "idle_cpu_seconds_per_5s": client.cpu_seconds() - cpu_before,
                 "memory_after_queries": client.memory(), "threads_after_queries": client.ps.num_threads()}
     finally:
@@ -89,7 +89,7 @@ def cap_rollback(binary: Path, project: Path, state: Path, env: dict, log: Comma
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--candidate", type=Path, default=REPO / "target/release/findex.exe")
+    parser.add_argument("--candidate", type=Path, default=REPO / "target/release/codaris.exe")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.out = args.out.resolve()
@@ -105,10 +105,10 @@ def main() -> None:
         "model_sessions": 0, "api_calls": 0, "conditions": "Separate identical source directories and fresh databases per build/repetition; OS and antivirus caches not flushed; order alternates"})
     log = CommandLog(args.out)
     report = {"sizes": {}}
-    with tempfile.TemporaryDirectory(prefix="findex-scale-") as folder:
+    with tempfile.TemporaryDirectory(prefix="codaris-scale-") as folder:
         root = Path(folder)
         for role, source in list(binaries.items()):
-            frozen = root / "bin" / role / "findex.exe"
+            frozen = root / "bin" / role / "codaris.exe"
             frozen.parent.mkdir(parents=True)
             shutil.copy2(source, frozen)
             assert hashlib.sha256(frozen.read_bytes()).hexdigest() == hashes[role], "binary changed during freezing"

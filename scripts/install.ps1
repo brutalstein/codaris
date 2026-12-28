@@ -1,19 +1,19 @@
-# Findex installer for Windows (x64 and ARM64).
+# Codaris installer for Windows (x64 and ARM64).
 # Downloads a verified GitHub Release ZIP, validates its SHA-256 checksum
-# before extraction, and installs findex.exe plus its bundled plugin locally.
+# before extraction, and installs codaris.exe plus its bundled plugin locally.
 #
 # Usage:
-#   irm https://raw.githubusercontent.com/brutalstein/findex/main/scripts/install.ps1 | iex
-#   .\scripts\install.ps1 [-Version v0.2.0] [-InstallDir "$env:LOCALAPPDATA\Programs\Findex"] [-NoPathUpdate]
+#   irm https://raw.githubusercontent.com/brutalstein/codaris/main/scripts/install.ps1 | iex
+#   .\scripts\install.ps1 [-Version v0.2.0] [-InstallDir "$env:LOCALAPPDATA\Programs\Codaris"] [-NoPathUpdate]
 param(
     [string]$Version = 'latest',
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Findex'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Codaris'),
     [switch]$NoPathUpdate
 )
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$Repo = 'brutalstein/findex'
+$Repo = 'brutalstein/codaris'
 
 $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
     'X64'   { 'x64' }
@@ -37,8 +37,8 @@ function Invoke-FetchWithRetry {
     }
 }
 
-$archiveName = "findex-windows-$arch.zip"
-$checksumName = "findex-windows-$arch.sha256"
+$archiveName = "codaris-windows-$arch.zip"
+$checksumName = "codaris-windows-$arch.sha256"
 
 if ($Version -eq 'latest') {
     $baseUrl = "https://github.com/$Repo/releases/latest/download"
@@ -47,7 +47,7 @@ if ($Version -eq 'latest') {
     $baseUrl = "https://github.com/$Repo/releases/download/$Version"
 }
 
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("findex-install-" + [Guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("codaris-install-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 try {
@@ -68,22 +68,22 @@ try {
     $extractDir = Join-Path $tmp 'extracted'
     Expand-Archive -LiteralPath $archivePath -DestinationPath $extractDir -Force
 
-    $sourceRoot = Join-Path $extractDir 'findex'
-    if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'findex.exe'))) {
-        throw 'Release archive layout invalid: findex/findex.exe not found.'
+    $sourceRoot = Join-Path $extractDir 'codaris'
+    if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'codaris.exe'))) {
+        throw 'Release archive layout invalid: codaris/codaris.exe not found.'
     }
 
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-    $destExe = Join-Path $InstallDir 'findex.exe'
-    $oldExe = Join-Path $InstallDir 'findex.exe.old'
+    $destExe = Join-Path $InstallDir 'codaris.exe'
+    $oldExe = Join-Path $InstallDir 'codaris.exe.old'
     if (Test-Path -LiteralPath $oldExe) {
         Remove-Item -Force -LiteralPath $oldExe -ErrorAction SilentlyContinue
     }
-    # Atomic swap so upgrades succeed even if an active MCP server holds findex.exe open.
+    # Atomic swap so upgrades succeed even if an active MCP server holds codaris.exe open.
     if (Test-Path -LiteralPath $destExe) {
         Move-Item -LiteralPath $destExe -Destination $oldExe -Force
     }
-    Copy-Item -LiteralPath (Join-Path $sourceRoot 'findex.exe') -Destination $destExe -Force
+    Copy-Item -LiteralPath (Join-Path $sourceRoot 'codaris.exe') -Destination $destExe -Force
     Remove-Item -Force -LiteralPath $oldExe -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath (Join-Path $sourceRoot 'plugin')) {
         $pluginDest = Join-Path $InstallDir 'plugin'
@@ -105,15 +105,15 @@ try {
         }
     }
 
-    $installedExe = Join-Path $InstallDir 'findex.exe'
+    $installedExe = Join-Path $InstallDir 'codaris.exe'
     $ver = & $installedExe --version
     Write-Host "`nInstalled $ver"
     Write-Host "  Binary: $installedExe"
     Write-Host "  Plugin: $(Join-Path $InstallDir 'plugin')"
     Write-Host "`nNext steps:"
-    Write-Host "  findex doctor"
+    Write-Host "  codaris doctor"
     Write-Host "  claude plugin marketplace add $Repo"
-    Write-Host "  claude plugin install findex@findex-marketplace"
+    Write-Host "  claude plugin install codaris@codaris-marketplace"
 } finally {
     Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
 }

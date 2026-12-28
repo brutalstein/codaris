@@ -3,7 +3,7 @@
     "t2_identify_callers": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -131,7 +131,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.5,
         "first_evidence_tool_call": {
           "n": 1,
@@ -278,7 +278,7 @@
     "__all__": {
       "A": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.0,
+        "codaris_used_rate": 0.0,
         "evidence_found_rate": 0.0,
         "first_evidence_tool_call": {
           "n": 0
@@ -406,7 +406,7 @@
       },
       "D": {
         "success_rate": 1.0,
-        "findex_used_rate": 0.5,
+        "codaris_used_rate": 0.5,
         "evidence_found_rate": 0.5,
         "first_evidence_tool_call": {
           "n": 1,

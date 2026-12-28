@@ -17,7 +17,7 @@ from pathlib import Path
 
 import psutil
 
-from common import CORPORA, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, percentiles, results_dir, write_json
+from common import CORPORA, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, percentiles, results_dir, write_json
 from golden import admitted_files, definitions
 from mcp_client import McpProcess
 
@@ -66,14 +66,14 @@ def warm_latency(exe: Path, root: Path, env: dict, queries: list[str]) -> dict:
     started = time.perf_counter()
     client = McpProcess(exe, root, env)
     init_s = time.perf_counter() - started
-    _, _, first_s, first_error = client.call_tool("findex_search", {"query": "warmup_marker", "limit": 8})
+    _, _, first_s, first_error = client.call_tool("codaris_search", {"query": "warmup_marker", "limit": 8})
     search, symbol, errors = [], [], 0
     for query in queries:
-        _, _, seconds, is_error = client.call_tool("findex_search", {"query": query, "limit": 8})
+        _, _, seconds, is_error = client.call_tool("codaris_search", {"query": query, "limit": 8})
         search.append(seconds * 1000)
         errors += is_error
         if " " not in query:
-            _, _, seconds, is_error = client.call_tool("findex_find_symbol", {"name": query, "limit": 8})
+            _, _, seconds, is_error = client.call_tool("codaris_find_symbol", {"name": query, "limit": 8})
             symbol.append(seconds * 1000)
             errors += is_error
     cpu_before = client.cpu_seconds()
@@ -93,7 +93,7 @@ def edit_workload(exe: Path, source: Path, scratch: Path, env: dict, edits: int)
     shutil.copytree(source, scratch, ignore=shutil.ignore_patterns(".git"))
     (scratch / ".git").mkdir()  # project root marker without history
     client = McpProcess(exe, scratch, env)
-    client.call_tool("findex_search", {"query": "warmup_marker", "limit": 1})
+    client.call_tool("codaris_search", {"query": "warmup_marker", "limit": 1})
     files = sorted(p for p in scratch.rglob("*.rs") if "target" not in p.parts)[:edits]
     results = {"edit": [], "create": [], "rename": [], "delete": []}
     correct = {"edit": 0, "create": 0, "rename": 0, "delete": 0}
@@ -102,7 +102,7 @@ def edit_workload(exe: Path, source: Path, scratch: Path, env: dict, edits: int)
         # Retry for up to 2 s: OS event delivery is asynchronous.
         deadline = time.perf_counter() + 2.0
         while True:
-            payload, _, seconds, _ = client.call_tool("findex_search", {"query": query, "limit": 5})
+            payload, _, seconds, _ = client.call_tool("codaris_search", {"query": query, "limit": 5})
             hits = (payload or {}).get("hits", [])
             present = any(h["path"] == expect_path for h in hits) if expect_path else bool(hits)
             if present == expect_present or time.perf_counter() > deadline:
@@ -112,22 +112,22 @@ def edit_workload(exe: Path, source: Path, scratch: Path, env: dict, edits: int)
             time.sleep(0.05)
 
     for number, path in enumerate(files):
-        marker = f"findexeditmarker{number}x"
+        marker = f"codariseditmarker{number}x"
         with path.open("a", encoding="utf-8") as handle:
             handle.write(f"\n// {marker}\n")
         rel = path.relative_to(scratch).as_posix()
         observe("edit", marker, rel, True)
     for number in range(min(edits, 10)):
         created = scratch / f"created_{number}.rs"
-        created.write_text(f"fn findexcreatedmarker{number}() {{}}\n", encoding="utf-8")
-        observe("create", f"findexcreatedmarker{number}", created.name, True)
+        created.write_text(f"fn codariscreatedmarker{number}() {{}}\n", encoding="utf-8")
+        observe("create", f"codariscreatedmarker{number}", created.name, True)
         renamed = scratch / f"renamed_{number}.rs"
         tmp = scratch / f"renamed_{number}.rs.tmp"
-        tmp.write_text(f"fn findexatomicmarker{number}() {{}}\n", encoding="utf-8")
+        tmp.write_text(f"fn codarisatomicmarker{number}() {{}}\n", encoding="utf-8")
         tmp.replace(renamed)  # editor-style atomic save
-        observe("rename", f"findexatomicmarker{number}", renamed.name, True)
+        observe("rename", f"codarisatomicmarker{number}", renamed.name, True)
         created.unlink()
-        observe("delete", f"findexcreatedmarker{number}", created.name, False)
+        observe("delete", f"codariscreatedmarker{number}", created.name, False)
     client.close()
     shutil.rmtree(scratch, ignore_errors=True)
     return {kind: {"latency_ms": percentiles(values), "correct": correct[kind], "total": len(values)}
@@ -141,7 +141,7 @@ def concurrency(exe: Path, root: Path, env: dict, queries: list[str], clients: i
 
     def worker(client: McpProcess, offset: int):
         for query in queries[offset::clients] + queries[:20]:
-            payload, text, seconds, is_error = client.call_tool("findex_search", {"query": query, "limit": 8})
+            payload, text, seconds, is_error = client.call_tool("codaris_search", {"query": query, "limit": 8})
             with lock:
                 latencies.append(seconds * 1000)
                 if is_error:
@@ -174,9 +174,9 @@ def main() -> int:
         args.corpora, args.reps, args.queries = "ripgrep", 1, 30
     out = results_dir(args.out)
     log = CommandLog(out)
-    report = {"build": "release (cargo build --release -p findex)", "systems": {}}
+    report = {"build": "release (cargo build --release -p codaris)", "systems": {}}
     for system in args.systems.split(","):
-        exe = findex_binary(system)
+        exe = codaris_binary(system)
         if not exe.exists():
             report["systems"][system] = {"status": "BLOCKED", "reason": f"missing {exe.name}"}
             continue

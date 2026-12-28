@@ -1,6 +1,6 @@
 """Groups the files of each project by every compared method and scores the groups against the developers' components.
 
-    arch_group.py corpus CORPUS.json SPLIT GRAPHS GRAPHIFY OUT FINDEX_PARTS CUT_BINARY GRAPHIFY_SOURCE
+    arch_group.py corpus CORPUS.json SPLIT GRAPHS GRAPHIFY OUT CODARIS_PARTS CUT_BINARY GRAPHIFY_SOURCE
     arch_group.py academic PROCESSED OUT CUT_BINARY GRAPHIFY_SOURCE NAME... [--sarif DIR]
     arch_group.py within OUT SYSTEM                    scores all again on the files SYSTEM placed, as the protocol asks for SARIF
     arch_group.py edges CORPUS.json SPLIT GRAPHS GRAPHIFY OUT
@@ -8,7 +8,7 @@
 Fixed before the held-out projects were opened:
 * `graphify` is Graphify's own result, code only. A file goes to the community that holds most of its symbols (the lower
   number on a tie); a file without a symbol in the graph is unassigned and counts as a group of its own.
-* `graphify-same-graph` and `leiden` get the file graph Findex reads, tests left out, as Findex's own cut does.
+* `graphify-same-graph` and `leiden` get the file graph Codaris reads, tests left out, as Codaris's own cut does.
 * `folder-1` and `folder-2` cut paths at that depth below the folder all files share; `package` is the innermost manifest.
 * No method is told the number of components, and none has a setting chosen on these projects.
 `edges` writes Graphify's file dependencies in the form of `arch_graph`, so that the same judges read both: `imports`
@@ -97,7 +97,7 @@ def corpus(args):
         graph = json.load(open(pathlib.Path(graphs) / f"{name}.json"))
         files = sorted(f for f, test in zip(graph["files"], graph["tests"]) if not test)
         pairs = undirected(files, [(e[0], e[1]) for e in graph["edges"]])
-        made = {"findex": json.load(open(pathlib.Path(parts) / f"{name}.json"))["parts"], "graphify": {}, "graphify-same-graph": graphify_cluster(files, pairs),
+        made = {"codaris": json.load(open(pathlib.Path(parts) / f"{name}.json"))["parts"], "graphify": {}, "graphify-same-graph": graphify_cluster(files, pairs),
                 "leiden": leiden(files, pairs), "folder-1": folder(files, 1), "folder-2": folder(files, 2), "package": package(files, graph["packages"])}
         native = pathlib.Path(rival) / name / "graph.json.gz"
         if native.is_file():
@@ -123,7 +123,7 @@ def academic(args):
             edges.add((r["Source_File"].replace("\\", "/"), r["Target_File"].replace("\\", "/")))
         files = sorted(truth)
         pairs = undirected(files, edges)
-        made = {"findex": cut(binary, files, pairs), "graphify-same-graph": graphify_cluster(files, pairs), "leiden": leiden(files, pairs),
+        made = {"codaris": cut(binary, files, pairs), "graphify-same-graph": graphify_cluster(files, pairs), "leiden": leiden(files, pairs),
                 "folder-1": folder(files, 1), "folder-2": folder(files, 2)}
         if sarif and (sarif / f"{name}.json").is_file():
             made["sarif"] = json.load(open(sarif / f"{name}.json"))

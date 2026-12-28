@@ -10,7 +10,7 @@ or reporting gap.
 
 1. **Golden set not human-reviewed** (medium). The 642 labels come from
    `harness/golden.py` regex definition finders written by the same agent that
-   tuned ranking. They are independent of Findex's Tree-sitter code but not of
+   tuned ranking. They are independent of Codaris's Tree-sitter code but not of
    the author. *Missing:* a human audit of a random sample, and tasks drawn
    from real issue histories. *Action:* review >= 100 random labels; add
    issue-derived queries.
@@ -28,14 +28,14 @@ or reporting gap.
    were not installed, so cross-language edge precision is unmeasured. Edge
    recall is only a `git grep` proxy. Most direct edges on ripgrep are module or
    crate `use` references, so function-level call evidence is a minority of
-   what `findex_impact` returns.
+   what `codaris_impact` returns.
 5. **Tree-sitter extraction is syntactic** (low, by design). Dynamic dispatch,
    macros that generate items, and overloaded C++ functions are not resolved.
-   `findex_symbols` labels results as syntax definitions, not references.
+   `codaris_symbols` labels results as syntax definitions, not references.
 
 ## Reliability
 
-6. **Relations database open has no BUSY retry** (low). `findex-relations`
+6. **Relations database open has no BUSY retry** (low). `codaris-relations`
    uses `BEGIN IMMEDIATE` for writes, but its first-time schema creation does
    not retry `SQLITE_BUSY` the way the lexical `open_schema` does. Two
    processes importing SCIP into a fresh project at the same instant can see
@@ -76,14 +76,14 @@ or reporting gap.
     reuse is account-wide, so cache-creation vs cache-read splits depend on
     run order. Counterbalancing (ABBA) spreads but does not remove this; total
     tokens are the primary metric for this reason.
-12. **The model decides whether to call Findex** (medium). With Findex
+12. **The model decides whether to call Codaris** (medium). With Codaris
     available, Haiku called it in 3 of 18 sessions (t1 and t2 only; 4 calls, 0.2
     per session overall) and used built-in Grep/Glob/Read otherwise. Savings
-    depend on tool choice, which Findex cannot force. *Action:* measure with
+    depend on tool choice, which Codaris cannot force. *Action:* measure with
     tool-use guidance in the project's `CLAUDE.md`, reported as a separate
     arm.
     **vNext:** with the trust rule in the MCP instructions, Haiku called
-    `findex_context` in every navigation session of arm D and did not
+    `codaris_context` in every navigation session of arm D and did not
     re-search (Run 4).
 13. **Only Claude Code 2.1.281 tested; it negotiates 2025-11-25** (low). The
     2026-07-28 stateless path is covered by unit and black-box tests, not by a
@@ -116,7 +116,7 @@ or reporting gap.
 18. **Attestation covers CI builds only** (low). The workflow attests the
     release ZIP on pushes to `main` and manual runs; pull requests get no
     OIDC token. Verified for CI run 38191592325 (`493627f`):
-    `gh attestation verify findex-windows-x64.zip -R brutalstein/findex`
+    `gh attestation verify codaris-windows-x64.zip -R brutalstein/codaris`
     passed, signer `.github/workflows/ci.yml@refs/heads/main`. Locally built
     binaries carry no attestation.
 19. **Binaries are unsigned** (medium). No Authenticode signing certificate

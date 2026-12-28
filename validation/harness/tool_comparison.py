@@ -1,7 +1,7 @@
 """Frozen, offline native-tool comparison. No model sessions or API calls.
 
 Prepare once, review manifest.json, then run against the same manifest.
-Graphify uses its documented code-only extraction and query CLI; Findex and
+Graphify uses its documented code-only extraction and query CLI; Codaris and
 codebase-memory use persistent MCP processes. Latencies include those surfaces.
 """
 from __future__ import annotations
@@ -22,10 +22,10 @@ from golden import admitted_files
 from mcp_client import McpProcess
 from retrieval import score
 
-TOOLS = ("findex", "graphify", "codebase-memory")
+TOOLS = ("codaris", "graphify", "codebase-memory")
 CORPORA = ("requests", "zod", "fmt", "ripgrep")
 GOLDEN = VALIDATION / "golden/symbol_navigation.jsonl"
-SEED = "findex-three-tools-v1"
+SEED = "codaris-three-tools-v1"
 
 
 def select_queries(rows: list[dict], corpora: list[str], per_corpus: int) -> list[dict]:
@@ -69,12 +69,12 @@ def graphify_hits(text: str) -> list[dict]:
 
 
 def superiority(summary: dict) -> dict:
-    findex = summary["findex"]
+    codaris = summary["codaris"]
     checks = {other: {
-        "lower_context_tokens": findex["mean_tokens"] < summary[other]["mean_tokens"],
-        "higher_file_hit_at_1": findex["hit_at_1"] > summary[other]["hit_at_1"],
-        "higher_span_hit_at_1": findex["span_at_1"] > summary[other]["span_at_1"],
-    } for other in TOOLS if other != "findex"}
+        "lower_context_tokens": codaris["mean_tokens"] < summary[other]["mean_tokens"],
+        "higher_file_hit_at_1": codaris["hit_at_1"] > summary[other]["hit_at_1"],
+        "higher_span_hit_at_1": codaris["span_at_1"] > summary[other]["span_at_1"],
+    } for other in TOOLS if other != "codaris"}
     return {"vs": checks, "local_pass": all(all(v.values()) for v in checks.values()),
             "overall": "NOT_ESTABLISHED", "reason": "Live task success and actual session usage are separate; a small pilot cannot establish general superiority."}
 
@@ -120,12 +120,12 @@ def tool_identity(path: Path) -> dict:
 def comparison_identity(args) -> dict:
     return {"corpora": {c: corpus_identity(args.corpora / c) for c in CORPORA},
             "tools": {tool: tool_identity(path) for tool, path in (
-                ("findex", args.findex), ("graphify", args.graphify), ("codebase-memory", args.cbm))}}
+                ("codaris", args.codaris), ("graphify", args.graphify), ("codebase-memory", args.cbm))}}
 
 
 def require_frozen_identity(manifest: dict, identity: dict, out: Path) -> None:
     if "identity" not in manifest:
-        raise ValueError("Historical manifest has no measured source/tool identity; preserve it and prepare a new output directory with --findex, --cbm and --graphify")
+        raise ValueError("Historical manifest has no measured source/tool identity; preserve it and prepare a new output directory with --codaris, --cbm and --graphify")
     if manifest["identity"] != identity:
         raise ValueError("Corpus content or tool version/hash changed since preparation")
     if any((out / name).exists() for name in ("local-results.json", "local-summary.json", "run-identity.json", "raw")):
@@ -183,21 +183,21 @@ def run(args) -> None:
         (args.out / "raw" / corpus).mkdir(parents=True, exist_ok=True)
         (args.out / "raw" / corpus / "graphify-build.txt").write_text(graph_text, encoding="utf-8")
         graph = graph_out / "graphify-out/graph.json"
-        env = dict(os.environ, LOCALAPPDATA=str((args.work / "findex" / corpus).resolve()))
+        env = dict(os.environ, LOCALAPPDATA=str((args.work / "codaris" / corpus).resolve()))
         Path(env["LOCALAPPDATA"]).mkdir(parents=True, exist_ok=True)
-        cbm_name = re.sub(r"[^a-zA-Z0-9_-]", "-", f"findex-bench-{run_name}-{corpus}")
-        findex = McpProcess(args.findex, root, env)
+        cbm_name = re.sub(r"[^a-zA-Z0-9_-]", "-", f"codaris-bench-{run_name}-{corpus}")
+        codaris = McpProcess(args.codaris, root, env)
         cbm = McpProcess(args.cbm, root, dict(os.environ), server_args=[])
         try:
-            _, _, findex_s, findex_error = findex.call_tool("findex_search", {"query": "warmup_marker", "limit": 1})
+            _, _, codaris_s, codaris_error = codaris.call_tool("codaris_search", {"query": "warmup_marker", "limit": 1})
             cbm_index, _, cbm_s, cbm_error = cbm.call_tool("index_repository", {
                 "repo_path": str(root), "name": cbm_name, "mode": "full", "persistence": False})
-            if findex_error or cbm_error:
-                raise RuntimeError(f"Index setup failed: findex={findex_error}, codebase={cbm_index}")
-            setups.append({"corpus": corpus, "findex_s": findex_s, "graphify_s": graph_s,
+            if codaris_error or cbm_error:
+                raise RuntimeError(f"Index setup failed: codaris={codaris_error}, codebase={cbm_index}")
+            setups.append({"corpus": corpus, "codaris_s": codaris_s, "graphify_s": graph_s,
                            "codebase_memory_s": cbm_s, "codebase_project": cbm_name,
                            "codebase_index": cbm_index,
-                           "findex_disk_bytes": disk_bytes(Path(env["LOCALAPPDATA"])),
+                           "codaris_disk_bytes": disk_bytes(Path(env["LOCALAPPDATA"])),
                            "graphify_disk_bytes": disk_bytes(graph_out), "codebase_disk_bytes": None})
             for query in [q for q in manifest["queries"] if q["corpus"] == corpus]:
                 # Rotate order deterministically; never select outputs using gold answers.
@@ -205,10 +205,10 @@ def run(args) -> None:
                 for tool in TOOLS[offset:] + TOOLS[:offset]:
                     error, hits, text, seconds = False, [], "", 0.0
                     try:
-                        if tool == "findex":
+                        if tool == "codaris":
                             exact = query["type"] == "symbol_exact"
-                            payload, text, seconds, error = findex.call_tool(
-                                "findex_find_symbol" if exact else "findex_search",
+                            payload, text, seconds, error = codaris.call_tool(
+                                "codaris_find_symbol" if exact else "codaris_search",
                                 {("name" if exact else "query"): query["query"], "limit": limit})
                             hits = [{"path": h["path"], "line": h.get("line", h.get("start_line"))}
                                     for h in (payload or {}).get("hits", [])]
@@ -242,7 +242,7 @@ def run(args) -> None:
                 write_json(args.out / "local-results.json", {"setups": setups, "records": records})
             print(f"{corpus}: {len(records)} tool/query results recorded", flush=True)
         finally:
-            findex.close()
+            codaris.close()
             cbm.close()
     save_summary(args.out, records)
 
@@ -294,14 +294,14 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--corpora", type=Path, default=REPO / "target/tool-comparison/corpora")
     parser.add_argument("--work", type=Path, default=REPO / "target/tool-comparison/state")
-    parser.add_argument("--findex", type=Path, default=REPO / "target/release/findex.exe")
+    parser.add_argument("--codaris", type=Path, default=REPO / "target/release/codaris.exe")
     parser.add_argument("--cbm", type=Path)
     parser.add_argument("--graphify", type=Path)
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     args.work = args.work.resolve()
-    for name in ("findex", "cbm", "graphify"):
+    for name in ("codaris", "cbm", "graphify"):
         if getattr(args, name) is not None:
             setattr(args, name, getattr(args, name).resolve())
     if args.mode in ("prepare", "run") and (args.cbm is None or args.graphify is None):

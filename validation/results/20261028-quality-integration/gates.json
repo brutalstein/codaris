@@ -39,7 +39,7 @@
       "build",
       "--release",
       "-p",
-      "findex"
+      "codaris"
     ],
     "exit_code": 0,
     "seconds": 2.321

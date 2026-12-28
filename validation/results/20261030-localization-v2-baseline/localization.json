@@ -201,7 +201,7 @@
         }
       }
     },
-    "findex-main": {
+    "codaris-main": {
       "all": {
         "n": 55,
         "hit@1": 0.18181818181818182,
@@ -399,7 +399,7 @@
         }
       }
     },
-    "findex-context": {
+    "codaris-context": {
       "all": {
         "n": 55,
         "hit@1": 0.36363636363636365,
@@ -621,7 +621,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -635,7 +635,7 @@
           "tests/test_lowlevel.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -672,7 +672,7 @@
           "requests/packages/chardet/chardistribution.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -686,7 +686,7 @@
           "docs/index.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -723,7 +723,7 @@
           "docs/community/faq.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 6,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -737,7 +737,7 @@
           "requests/packages/chardet/hebrewprober.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 25,
         "gold_found@10": 1.0,
@@ -774,7 +774,7 @@
           "test_requests.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -788,7 +788,7 @@
           "test_requests.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -826,7 +826,7 @@
           "requests/adapters.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 5,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -840,7 +840,7 @@
           "requests/adapters.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 4,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -877,7 +877,7 @@
           "requests/__init__.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 6,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -891,7 +891,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 1,
         "gold_found@10": 0.0,
@@ -924,7 +924,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 9,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -938,7 +938,7 @@
           "requests/sessions.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -976,7 +976,7 @@
           "requests/packages/urllib3/response.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -990,7 +990,7 @@
           "requests/packages/urllib3/response.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 16,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -1027,7 +1027,7 @@
           "requests/packages/urllib3/poolmanager.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1041,7 +1041,7 @@
           "requests/packages/urllib3/poolmanager.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 1,
         "gold_found@10": 1.0,
@@ -1075,7 +1075,7 @@
           "requests/models.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 8,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -1089,7 +1089,7 @@
           "requests/models.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1126,7 +1126,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1140,7 +1140,7 @@
           "docs/index.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 20,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -1177,7 +1177,7 @@
           "docs/user/quickstart.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1191,7 +1191,7 @@
           "requests/packages/urllib3/packages/ssl_match_hostname/__init__.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 1,
         "gold_found@10": 0.0,
@@ -1224,7 +1224,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1238,7 +1238,7 @@
           "requests/cookies.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 27,
         "gold_found@10": 1.0,
@@ -1275,7 +1275,7 @@
           "docs/api.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1289,7 +1289,7 @@
           "docs/api.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 33,
         "gold_found@10": 1.0,
@@ -1327,7 +1327,7 @@
           "requests/packages/urllib3/packages/ordered_dict.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 5,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1341,7 +1341,7 @@
           "requests/sessions.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1378,7 +1378,7 @@
           "requests/packages/urllib3/contrib/ntlmpool.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1392,7 +1392,7 @@
           "requests/packages/urllib3/contrib/ntlmpool.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1429,7 +1429,7 @@
           "README.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 5,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1443,7 +1443,7 @@
           "requests/sessions.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1480,7 +1480,7 @@
           "docs/community/out-there.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1494,7 +1494,7 @@
           "docs/user/advanced.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1531,7 +1531,7 @@
           "requests/packages/oauthlib/oauth1/rfc5849/__init__.py"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1545,7 +1545,7 @@
           "requests/packages/oauthlib/common.py"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1583,7 +1583,7 @@
           "crates/core/args.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -1597,7 +1597,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 4,
         "gold_found@10": 0.5,
@@ -1635,7 +1635,7 @@
           "build.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1649,7 +1649,7 @@
           "CHANGELOG.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 19,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -1687,7 +1687,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1701,7 +1701,7 @@
           "crates/core/args.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1738,7 +1738,7 @@
           "FAQ.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1752,7 +1752,7 @@
           "crates/matcher/src/lib.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1790,7 +1790,7 @@
           "complete/_rg"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 6,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -1804,7 +1804,7 @@
           "FAQ.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1841,7 +1841,7 @@
           "crates/core/app.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1855,7 +1855,7 @@
           "complete/_rg"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1893,7 +1893,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -1907,7 +1907,7 @@
           ".github/workflows/ci.yml"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 25,
         "gold_found@10": 0.0,
@@ -1944,7 +1944,7 @@
           "complete/_rg"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -1958,7 +1958,7 @@
           "crates/core/app.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -1995,7 +1995,7 @@
           "crates/printer/src/util.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 7,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2009,7 +2009,7 @@
           "crates/core/app.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 45,
         "gold_found@10": 1.0,
@@ -2047,7 +2047,7 @@
           "crates/ignore/src/dir.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2061,7 +2061,7 @@
           "crates/core/search.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 22,
         "gold_found@10": 1.0,
@@ -2098,7 +2098,7 @@
           ".github/workflows/release.yml"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2112,7 +2112,7 @@
           "crates/core/app.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2149,7 +2149,7 @@
           "doc/rg.1.txt.tpl"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 5,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2163,7 +2163,7 @@
           "crates/core/app.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 3,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2200,7 +2200,7 @@
           "crates/ignore/src/gitignore.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2214,7 +2214,7 @@
           "FAQ.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2251,7 +2251,7 @@
           "complete/_rg"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2265,7 +2265,7 @@
           "complete/_rg"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 12,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2302,7 +2302,7 @@
           "crates/cli/src/lib.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2316,7 +2316,7 @@
           "crates/cli/src/lib.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 37,
         "gold_found@10": 1.0,
@@ -2353,7 +2353,7 @@
           "crates/ignore/src/walk.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2367,7 +2367,7 @@
           "crates/printer/src/summary.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2404,7 +2404,7 @@
           "benchsuite/benchsuite"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2418,7 +2418,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 25,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2455,7 +2455,7 @@
           "README.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2469,7 +2469,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2507,7 +2507,7 @@
           "crates/matcher/src/lib.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -2521,7 +2521,7 @@
           "crates/core/args.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 5,
         "returned": 32,
         "gold_found@10": 0.5,
@@ -2558,7 +2558,7 @@
           "GUIDE.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2572,7 +2572,7 @@
           "README.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 12,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2610,7 +2610,7 @@
           "crates/regex/src/crlf.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2624,7 +2624,7 @@
           "crates/regex/src/matcher.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 11,
         "returned": 32,
         "gold_found@10": 0.0,
@@ -2662,7 +2662,7 @@
           "crates/core/args.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -2676,7 +2676,7 @@
           "crates/core/args.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 10,
         "returned": 32,
         "gold_found@10": 0.5,
@@ -2714,7 +2714,7 @@
           "crates/printer/src/standard.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2728,7 +2728,7 @@
           "tests/regression.rs"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2766,7 +2766,7 @@
           "FAQ.md"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2780,7 +2780,7 @@
           "complete/_rg"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2818,7 +2818,7 @@
           "tests/misc.rs"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 3,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2832,7 +2832,7 @@
           "CHANGELOG.md"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -2869,7 +2869,7 @@
           "doc/api.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 4,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2883,7 +2883,7 @@
           "doc/api.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -2921,7 +2921,7 @@
           "test/format-test.cc"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2935,7 +2935,7 @@
           "README.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -2972,7 +2972,7 @@
           "ChangeLog.rst"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 6,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -2986,7 +2986,7 @@
           "test/gtest/gtest-spi.h"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -3023,7 +3023,7 @@
           "include/fmt/color.h"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 8,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -3037,7 +3037,7 @@
           "test/format-test.cc"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 11,
         "returned": 23,
         "gold_found@10": 0.0,
@@ -3076,7 +3076,7 @@
           "doc/bootstrap/dropdowns.less"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 0.6666666666666666,
@@ -3090,7 +3090,7 @@
           "doc/fmt.less"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 1,
         "gold_found@10": 0.3333333333333333,
@@ -3123,7 +3123,7 @@
           "Android.mk"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -3137,7 +3137,7 @@
           "CMakeLists.txt"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,
@@ -3175,7 +3175,7 @@
           "test/gtest/gtest.h"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 2,
         "returned": 10,
         "gold_found@10": 0.5,
@@ -3189,7 +3189,7 @@
           "include/fmt/format.cc"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 27,
         "gold_found@10": 1.0,
@@ -3226,7 +3226,7 @@
           "support/cmake/run-cmake.bat"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 9,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -3240,7 +3240,7 @@
           "doc/_static/bootstrap.min.js"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 31,
         "gold_found@10": 1.0,
@@ -3277,7 +3277,7 @@
           "test/format-test.cc"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": null,
         "returned": 10,
         "gold_found@10": 0.0,
@@ -3291,7 +3291,7 @@
           "test/format-test.cc"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": null,
         "returned": 25,
         "gold_found@10": 0.0,
@@ -3328,7 +3328,7 @@
           "fmt/posix.h"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -3342,7 +3342,7 @@
           "test/gmock-gtest-all.cc"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 2,
         "returned": 2,
         "gold_found@10": 1.0,
@@ -3376,7 +3376,7 @@
           "test/format-test.cc"
         ]
       },
-      "findex-main": {
+      "codaris-main": {
         "first_gold_rank": 1,
         "returned": 10,
         "gold_found@10": 1.0,
@@ -3390,7 +3390,7 @@
           "README.rst"
         ]
       },
-      "findex-context": {
+      "codaris-context": {
         "first_gold_rank": 1,
         "returned": 32,
         "gold_found@10": 1.0,

@@ -6,7 +6,7 @@
     "fmt:concat:exact"
   ],
   "tools": [
-    "findex",
+    "codaris",
     "graphify",
     "codebase-memory"
   ],

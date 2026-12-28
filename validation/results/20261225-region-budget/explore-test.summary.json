@@ -3,7 +3,7 @@
  "issues": 237,
  "failed": [],
  "reference": "semble",
- "findex_sha256": {
+ "codaris_sha256": {
   "new": "9456891c8858da189535faf46821959b83a899e83ffc093590210b8834d02a4f",
   "new-lex": "9456891c8858da189535faf46821959b83a899e83ffc093590210b8834d02a4f",
   "base": "e614889cd11d6611c37c64d3d1fde385ad9c744953b2b8cefb5cb91fcdd535c4",

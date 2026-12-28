@@ -7,7 +7,7 @@ Statuses: PASS / FAIL / BLOCKED / NOT_RUN / UNVERIFIED. No aggregate score.
 | 1 | `cargo fmt --all -- --check` | PASS | local, HEAD of `enterprise/p0-safety` |
 | 2 | `cargo clippy --workspace --all-targets -- -D warnings` | PASS | local |
 | 3 | `cargo test --workspace --all-targets` | PASS | local, native Windows 11 |
-| 4 | `cargo build --release -p findex` | PASS | local |
+| 4 | `cargo build --release -p codaris` | PASS | local |
 | 5 | CI (Windows stable + MSRV 1.85, cargo audit, SBOM, live-gate spawn test) on the branch | UNVERIFIED until the pushed run is green | GitHub Actions |
 | 6 | Offline validation never starts a model client | PASS | `test_live_gate.py` (11) |
 | 7 | Coverage claim vs. `git grep`, independent checker, 279 names | PASS (279/279) | CONTEXT_ENGINE_RESULTS |

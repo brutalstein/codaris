@@ -7,7 +7,7 @@ This report is tied to PR Section 5's actual code and zero-model CI workflow.
    of silently evicting existing documents belonging to inaccessible subtrees.
 2. Transient metadata/canonicalization failures keep already indexed entries;
    read-path hash checks still suppress stale data.
-3. `findex index-check` verifies SQLite quick_check, FTS5's internal integrity
+3. `codaris index-check` verifies SQLite quick_check, FTS5's internal integrity
    command, and bijective `files.id`↔`docs.rowid` invariants without silently
    repairing or overwriting a damaged cache.
 4. Deterministic native Windows CLI workloads create 1,200 and 10,000
@@ -32,8 +32,8 @@ Keep a maintenance check separate from the ordinary query path.
 - `cargo clippy --locked --workspace --all-targets -- -D warnings`
 - `cargo test --locked --workspace --all-targets`
 - `cargo build --locked --release`
-- `python validation/harness/section5_stress.py target/release/findex.exe --files 1200 --out section5-stress.json`
-- `python validation/harness/section5_stress.py target/release/findex.exe --files 10000 --out section5-stress-10k.json`
-- `findex index-check` in a previously indexed project.
+- `python validation/harness/section5_stress.py target/release/codaris.exe --files 1200 --out section5-stress.json`
+- `python validation/harness/section5_stress.py target/release/codaris.exe --files 10000 --out section5-stress-10k.json`
+- `codaris index-check` in a previously indexed project.
 
 No live Claude sessions, model APIs, or paid benchmarking services.

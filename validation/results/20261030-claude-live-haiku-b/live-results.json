@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "claude:fmt:parse_arg_id:exact:findex",
+      "key": "claude:fmt:parse_arg_id:exact:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "fmt:parse_arg_id:exact",
       "status": "complete",
       "valid": true,
@@ -40,16 +40,16 @@
         },
         "tool_calls": [
           "ToolSearch",
-          "mcp__findex__findex_find_symbol"
+          "mcp__codaris__codaris_find_symbol"
         ],
         "tool_call_count": 2,
         "mcp_call_count": 1,
         "files_read": 0,
         "tool_result_bytes": 603,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_find_symbol",
+            "tool": "mcp__codaris__codaris_find_symbol",
             "input": "{\"name\": \"parse_arg_id\", \"format\": \"compact\"}"
           }
         ],
@@ -58,25 +58,25 @@
         "read_calls": 0,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -143,7 +143,7 @@
         "files_read": 1,
         "tool_result_bytes": 1600,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 1,
         "read_calls": 1,
@@ -155,7 +155,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",

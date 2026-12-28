@@ -16,8 +16,8 @@ from common import REPO
 ROUNDS = REPO / "validation/rounds.json"
 OUT_MD = REPO / "docs/PROGRESS.md"
 OUT_SVG = REPO / "docs/assets"
-NAMES = {"findex": "Findex", "graphify": "Graphify", "cbm": "codebase-memory", "gitgrep": "git grep"}
-DASH = {"findex": "", "graphify": "6 3", "cbm": "2 3", "gitgrep": "9 3 2 3"}
+NAMES = {"codaris": "Codaris", "graphify": "Graphify", "cbm": "codebase-memory", "gitgrep": "git grep"}
+DASH = {"codaris": "", "graphify": "6 3", "cbm": "2 3", "gitgrep": "9 3 2 3"}
 TOLERANCE = 0.02  # relative; closer than this is reported as a tie
 
 
@@ -28,7 +28,7 @@ def read(path: str) -> dict:
 def definition(path: str) -> dict:
     scopes = read(path)["summary"]
     out: dict = {}
-    for src, tool in (("findex-compact", "findex"), ("codebase-tree", "cbm"), ("graphify-mcp", "graphify")):
+    for src, tool in (("codaris-compact", "codaris"), ("codebase-tree", "cbm"), ("graphify-mcp", "graphify")):
         held, everything = scopes["new-55"][src], scopes["all-115"][src]
         out[tool] = {"hit1": held["hit_at_1"], "mrr": held["mrr"], "tokens": held["mean_raw_tokens"],
                      "ms": held["latency_s"]["p50"] * 1000, "tokens_all": everything["mean_raw_tokens"]}
@@ -42,7 +42,7 @@ def localization(path: str) -> dict:
         systems.update(json.loads(rivals.read_text(encoding="utf-8"))["systems"])
     out: dict = {}
     for src, row in systems.items():
-        tool = {"gitgrep-words": "gitgrep", "findex-context": "findex"}.get(src) or (
+        tool = {"gitgrep-words": "gitgrep", "codaris-context": "codaris"}.get(src) or (
             "graphify" if src.startswith("graphify") else "cbm" if src.startswith("codebase") else None)
         if tool:
             a = row["all"]
@@ -54,7 +54,7 @@ def localization(path: str) -> dict:
 def live(path: str) -> dict:
     summary = read(path)["summary"]
     out: dict = {}
-    for src, tool in (("findex", "findex"), ("graphify", "graphify"), ("codebase-memory", "cbm")):
+    for src, tool in (("codaris", "codaris"), ("graphify", "graphify"), ("codebase-memory", "cbm")):
         c = summary[src]
         if c["sessions"]:
             out[tool] = {"success": c["correct"] / c["sessions"], "valid": c["valid"] / c["sessions"],
@@ -65,7 +65,7 @@ def live(path: str) -> dict:
 # panel = (metric key, title, direction (+1 higher is better), number format, target)
 LANES = {
     "definition": {"title": "Definition lookup", "extract": definition,
-                   "sub": "55 held-out queries; Findex compact vs codebase-memory tree vs Graphify MCP",
+                   "sub": "55 held-out queries; Codaris compact vs codebase-memory tree vs Graphify MCP",
                    "panels": [("hit1", "Right file, first try (hit@1)", 1, ".3f", None),
                               ("tokens", "Tokens per query", -1, ",.0f", None),
                               ("ms", "Median latency (ms)", -1, ".1f", None)],
@@ -109,12 +109,12 @@ def number(value: float, fmt: str) -> str:
     return format(value, fmt)
 
 
-def verdict(findex: float, rivals: dict[str, float], direction: int) -> str:
+def verdict(codaris: float, rivals: dict[str, float], direction: int) -> str:
     if not rivals:
         return "no rival measured"
     best = max(rivals.items(), key=lambda kv: kv[1] * direction)
-    gap = (findex - best[1]) * direction
-    if abs(findex - best[1]) <= TOLERANCE * max(abs(best[1]), 1e-9):
+    gap = (codaris - best[1]) * direction
+    if abs(codaris - best[1]) <= TOLERANCE * max(abs(best[1]), 1e-9):
         return f"ties {NAMES[best[0]]}"
     return f"leads {NAMES[best[0]]}" if gap > 0 else f"TRAILS {NAMES[best[0]]}"
 
@@ -127,8 +127,8 @@ def series_for(rounds: list[dict], lane: str, key: str) -> tuple[list[str], dict
 
 
 STYLE = """<style>
-svg{--bg:#fcfbf8;--ink:#1f2328;--muted:#5d5c58;--grid:#e6e3dc;--findex:#2a78d6;--graphify:#6b6a65;--cbm:#a19f97;--gitgrep:#898781;--target:#c2410c}
-@media (prefers-color-scheme: dark){svg{--bg:#14181f;--ink:#e6e8eb;--muted:#a3a19a;--grid:#2b313a;--findex:#3987e5;--graphify:#a3a19a;--cbm:#6e6c66;--gitgrep:#898781;--target:#fb923c}}
+svg{--bg:#fcfbf8;--ink:#1f2328;--muted:#5d5c58;--grid:#e6e3dc;--codaris:#2a78d6;--graphify:#6b6a65;--cbm:#a19f97;--gitgrep:#898781;--target:#c2410c}
+@media (prefers-color-scheme: dark){svg{--bg:#14181f;--ink:#e6e8eb;--muted:#a3a19a;--grid:#2b313a;--codaris:#3987e5;--graphify:#a3a19a;--cbm:#6e6c66;--gitgrep:#898781;--target:#fb923c}}
 text{font:12px system-ui,-apple-system,Segoe UI,sans-serif;fill:var(--muted)}
 .t{font-size:13px;font-weight:600;fill:var(--ink)}.h{font-size:15px;font-weight:700;fill:var(--ink)}
 .g{stroke:var(--grid);stroke-width:1}
@@ -161,7 +161,7 @@ def panel_svg(x0: float, rounds_ids: list[str], series: dict, spec: tuple, y0: f
         if not pts:
             continue
         color = f"var(--{tool})"
-        width = 2.5 if tool == "findex" else 1.75
+        width = 2.5 if tool == "codaris" else 1.75
         if len(pts) > 1:
             out.append(f'<polyline fill="none" stroke="{color}" stroke-width="{width}" stroke-dasharray="{DASH[tool]}" '
                        f'points="{" ".join(f"{a:.1f},{b:.1f}" for a, b, _ in pts)}"/>')
@@ -173,7 +173,7 @@ def panel_svg(x0: float, rounds_ids: list[str], series: dict, spec: tuple, y0: f
     for i in range(1, len(ends)):  # keep direct labels from overlapping
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + 13)
     for ly, tool, label in ends:
-        out.append(f'<text x="{px + plot_w + 8}" y="{ly + 4:.1f}" style="fill:var(--{tool});font-weight:{600 if tool == "findex" else 400}">'
+        out.append(f'<text x="{px + plot_w + 8}" y="{ly + 4:.1f}" style="fill:var(--{tool});font-weight:{600 if tool == "codaris" else 400}">'
                    f'{escape(label)}</text>')
     return "".join(out)
 
@@ -197,7 +197,7 @@ def lane_svg(lane: str, rounds: list[dict]) -> str:
 
 
 def delta(rounds: list[dict], lane: str, key: str, fmt: str, direction: int) -> str:
-    seen = [r["data"][lane]["findex"][key] for r in rounds if lane in r["data"] and "findex" in r["data"][lane]]
+    seen = [r["data"][lane]["codaris"][key] for r in rounds if lane in r["data"] and "codaris" in r["data"][lane]]
     if len(seen) < 2:
         return "first measurement"
     change = seen[-1] - seen[-2]
@@ -212,22 +212,22 @@ def markdown(rounds: list[dict]) -> str:
              "the frozen result file linked in its round. A lane appears in a round only when it was measured then. "
              "Lines connect measured rounds only. Small live samples are noisy and are not evidence of general superiority.", "",
              "## Scoreboard (latest measurement per lane)", "",
-             "| Lane | Metric | Findex | Best rival | Verdict | Change |", "|---|---|---:|---:|---|---|"]
+             "| Lane | Metric | Codaris | Best rival | Verdict | Change |", "|---|---|---:|---:|---|---|"]
     for lane, spec in LANES.items():
-        measured = [r for r in rounds if lane in r["data"] and "findex" in r["data"][lane]]
+        measured = [r for r in rounds if lane in r["data"] and "codaris" in r["data"][lane]]
         if not measured:
             continue
         latest = measured[-1]
         for key, title, direction, fmt, target in spec["panels"] + spec.get("extra", []):
-            if key not in latest["data"][lane]["findex"]:
+            if key not in latest["data"][lane]["codaris"]:
                 continue
-            findex = latest["data"][lane]["findex"][key]
-            rivals = {t: v[key] for t, v in latest["data"][lane].items() if t != "findex" and key in v}
+            codaris = latest["data"][lane]["codaris"][key]
+            rivals = {t: v[key] for t, v in latest["data"][lane].items() if t != "codaris" and key in v}
             best = max(rivals.items(), key=lambda kv: kv[1] * direction) if rivals else None
-            note = verdict(findex, rivals, direction)
+            note = verdict(codaris, rivals, direction)
             if target is not None:
-                note += f"; target {number(target, fmt)} {'met' if findex >= target else 'NOT met'}"
-            lines.append(f"| {spec['title']} ({latest['id']}) | {title} | **{number(findex, fmt)}** | "
+                note += f"; target {number(target, fmt)} {'met' if codaris >= target else 'NOT met'}"
+            lines.append(f"| {spec['title']} ({latest['id']}) | {title} | **{number(codaris, fmt)}** | "
                          f"{number(best[1], fmt) + ' (' + NAMES[best[0]] + ')' if best else '—'} | {note} | "
                          f"{delta(rounds, lane, key, fmt, direction)} |")
     for lane, spec in LANES.items():

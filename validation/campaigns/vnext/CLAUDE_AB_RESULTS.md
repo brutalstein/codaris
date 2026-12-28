@@ -1,6 +1,6 @@
 # Claude Code A/B/C/D/E results
 
-Status: **EXECUTED.** Run 3 (code `397bf78`) was negative: `findex_context`
+Status: **EXECUTED.** Run 3 (code `397bf78`) was negative: `codaris_context`
 used +31 % tokens because Haiku re-checked every report with Grep. After the
 trust rule and coverage line (`ac4ea21`), **Run 4 is positive**: D used
 **−23.7 % tokens on held-out tasks** (95 % CI excluding zero) and −15.9 %
@@ -10,23 +10,23 @@ over all 12 tasks, with 36/36 correct.
 
 What changed since Run 3 (designed from the Run 3 diagnosis, not tuned on
 Run 4 data):
-- every `findex_context` report states, per name, that all indexed files
+- every `codaris_context` report states, per name, that all indexed files
   containing it were scanned and every code occurrence is shown, with the
   number of omitted comment lines. Rendered only when nothing was truncated.
   The claim was verified against `git grep -w` for 279/279 golden names in 7
   corpora (`results/20261016T105518Z-ac4ea21dd692/coverage/`);
 - the MCP instructions and the tool description carry a trust rule: a
-  complete report makes Grep redundant; if unsure, ask Findex again; if a
+  complete report makes Grep redundant; if unsure, ask Codaris again; if a
   file contradicts the report, trust the file.
 
-Arms: A (built-ins only), D (Findex incl. `findex_context`, rule in MCP
+Arms: A (built-ins only), D (Codaris incl. `codaris_context`, rule in MCP
 instructions only), F (D + the same rule as `--append-system-prompt`).
 12 tasks × 3 arms × 3 repetitions = 108 sessions, all EXECUTED. Estimated
 client-side spend 3.46 USD (subscription; not an invoice). Four tasks are
 **held out** (h1–h4: fmt C++ callers of `to_ascii`, requests Python callers
 of `default_hooks`, zod TS definition of `CatchallOutput`, pybind11 C++
 definition of `Dupe1`), chosen by fixed rules written into `claude_ab.py`
-before any Findex run on them. Statistics: `ab_stats.json` (paired by task
+before any Codaris run on them. Statistics: `ab_stats.json` (paired by task
 and repetition, bootstrap 10,000 draws, seed 11).
 
 | Group (pairs) | Arm | Δ tokens / session vs A | 95 % CI | Relative | Δ turns [95 % CI] | Correct (arm / A) |
@@ -66,16 +66,16 @@ negative with CIs touching zero.
 
 | | Run 3 (`397bf78`) | Run 4 (`ac4ea21`) |
 |---|---|---|
-| sessions that called Grep/Glob after Findex | 6 / 6 | **0 / 6** |
+| sessions that called Grep/Glob after Codaris | 6 / 6 | **0 / 6** |
 | ToolSearch calls | 3 | **0** |
 | turns per session | 3–8 | **2 in every session** |
 
 ### Reading
 
 - On navigation tasks (definitions, callers), with the coverage line and trust
-  rule, Haiku answers from one `findex_context` call in 2 turns and does not
+  rule, Haiku answers from one `codaris_context` call in 2 turns and does not
   re-search. This holds on the four held-out tasks in three other languages.
-- Concept questions (t3) cost more with Findex; cross-file trace (t4) and
+- Concept questions (t3) cost more with Codaris; cross-file trace (t4) and
   code-change tasks (t5, t6) show no significant difference.
 - Putting the rule into the system prompt as well (F) adds nothing over the
   MCP instructions (D). No user or global Claude setting is needed.
@@ -97,10 +97,10 @@ seed 11; `harness/ab_stats.py`).
 |---|---|---|---|---|---|
 | B (4 tools, deferred) | +15.2k | [−0.2k, +30.8k] | +20.8 % | +0.88 [−0.08, +2.00] | 24/24 / 24/24 |
 | C (B + guidance) | +14.0k | [+2.9k, +25.8k] | +19.2 % | +1.00 [+0.21, +1.79] | 24/24 / 24/24 |
-| **D (`findex_context`)** | **+22.7k** | **[+8.7k, +37.6k]** | **+31.1 %** | **+1.33 [+0.33, +2.33]** | **23/24** / 24/24 |
+| **D (`codaris_context`)** | **+22.7k** | **[+8.7k, +37.6k]** | **+31.1 %** | **+1.33 [+0.33, +2.33]** | **23/24** / 24/24 |
 | E (no Grep/Glob) | +51.1k | [+15.1k, +93.4k] | +70.0 % | +3.25 [+1.08, +5.54] | 18/24 / 24/24 |
 
-### Per task (mean of 3; tokens in thousands; correct/3; sessions that called Findex)
+### Per task (mean of 3; tokens in thousands; correct/3; sessions that called Codaris)
 
 | Task | A | B | C | D | E |
 |---|---|---|---|---|---|
@@ -115,18 +115,18 @@ seed 11; `harness/ab_stats.py`).
 
 D minus A per task (k tokens, 95 % CI): t1 +14.8 [+14.4, +15.1]; t2 +48.1
 [+14.3, +100.1]; t3 +51.0 [−5.4, +115.9]; t4 +55.3 [+22.2, +81.5]; t5 −19.5
-[−45.0, +6.6]; t6 +30.4 [+5.2, +43.1]. The only task where any Findex arm
+[−45.0, +6.6]; t6 +30.4 [+5.2, +43.1]. The only task where any Codaris arm
 saved tokens significantly is t5 (C −33.0k [−41.2, −20.9]; E −78.5k
 [−102.8, −45.7]).
 
 ### Why D did not save tokens (diagnosis, not tuned on)
 
-- **Tool selection mostly worked.** In all 6 D sessions on t1/t2, a Findex
-  tool was the first evidence tool. `findex_context` was called directly in
+- **Tool selection mostly worked.** In all 6 D sessions on t1/t2, a Codaris
+  tool was the first evidence tool. `codaris_context` was called directly in
   3 of 6; in the other 3 the model first spent a ToolSearch turn (2× to load
-  `findex_find_symbol`, 1× before `findex_context`).
+  `codaris_find_symbol`, 1× before `codaris_context`).
 - **The model did not trust the answer.** On t2, every D session followed
-  `findex_context` with 1–6 Grep calls. Reproducing the call on the same
+  `codaris_context` with 1–6 Grep calls. Reproducing the call on the same
   workspace shows the report was complete and correct: definition, 24 call
   sites with enclosing functions, 1 reference, "complete for the indexed
   files", ~790 tokens.
@@ -134,23 +134,23 @@ saved tokens significantly is t5 (C −33.0k [−41.2, −20.9]; E −78.5k
   in 2 turns (28k tokens) every time. When one Grep already answers, any
   extra tool (or a ToolSearch turn) can only add a turn.
 - **Without Grep (E)**, Haiku searched for substitute tools and failed 6 of
-  18 navigation sessions. Findex is not a sufficient replacement for Grep for
+  18 navigation sessions. Codaris is not a sufficient replacement for Grep for
   this model.
 - The one-session pilot of Run 1 (D: 2 turns on t1/t2) did not replicate;
   run-to-run variance per cell is large.
 
-Negative controls: no arm called Findex on n1/n2, and the upfront
-`findex_context` schema cost about +1k tokens per session (n1 26k → 27k).
+Negative controls: no arm called Codaris on n1/n2, and the upfront
+`codaris_context` schema cost about +1k tokens per session (n1 26k → 27k).
 
 ## Design (`validation/harness/claude_ab.py`)
 
-| Arm | Tools | Findex binary |
+| Arm | Tools | Codaris binary |
 |---|---|---|
 | A | built-ins only (Read, Grep, Glob, …) | — |
-| B | built-ins + the 4 original Findex tools | frozen main `caf33fa` |
+| B | built-ins + the 4 original Codaris tools | frozen main `caf33fa` |
 | C | B + `--append-system-prompt` tool-use guidance | frozen main `caf33fa` |
-| D | built-ins + 5 tools incl. `findex_context` (`alwaysLoad`) | this branch |
-| E | Read/Edit + Findex tools; Grep/Glob denied | this branch |
+| D | built-ins + 5 tools incl. `codaris_context` (`alwaysLoad`) | this branch |
+| E | Read/Edit + Codaris tools; Grep/Glob denied | this branch |
 
 - Tasks: t1 find a function, t2 identify callers, t3 explain a concept, t4
   cross-file trace, t5 bug localisation, t6 small feature with `cargo test`;
@@ -166,7 +166,7 @@ Negative controls: no arm called Findex on n1/n2, and the upfront
 
 Before this campaign, every A/B session loaded the operator's personal
 `~/.claude/CLAUDE.md` and skills (confirmed by probe). The earlier A/B numbers
-in `FINAL_VALIDATION_REPORT.md` (+5.5 % tokens, 3/18 Findex use) were
+in `FINAL_VALIDATION_REPORT.md` (+5.5 % tokens, 3/18 Codaris use) were
 therefore measured under uncontrolled instructions. They are kept, labelled,
 and not compared with vNext numbers.
 
@@ -177,7 +177,7 @@ The rest are BLOCKED: the Claude plan session limit was reached ("You've hit
 your session limit"). One session per cell: **these are observations, not
 estimates.**
 
-| Task | Arm | Correct | Turns | Tool calls | Findex calls | ToolSearch | Total tokens |
+| Task | Arm | Correct | Turns | Tool calls | Codaris calls | ToolSearch | Total tokens |
 |---|---|---|---|---|---|---|---|
 | n1 | A/B/C/D/E | 5/5 | 2 | 1 (Read) | 0 | 0 | 45.5k–48.1k |
 | n2 | A/B/C/D/E | 5/5 | 1 | 0 | 0 | 0 | 22.5k–23.8k |
@@ -194,10 +194,10 @@ estimates.**
 
 Observations:
 
-- **Tool selection.** With `findex_context` loaded upfront (D, E), the model
+- **Tool selection.** With `codaris_context` loaded upfront (D, E), the model
   called it first on t1 and t2 and answered after one call. With deferred
-  tools (B, C), every Findex use was preceded by a `ToolSearch` turn.
-- **Negative controls.** No arm called Findex on n1 or n2, and the token cost
+  tools (B, C), every Codaris use was preceded by a `ToolSearch` turn.
+- **Negative controls.** No arm called Codaris on n1 or n2, and the token cost
   of having D's upfront tool was within ±2.6k of A on the same task
   (n1 48.1k vs 47.2k; n2 23.8k vs 23.4k), i.e. small but not measured with
   repetitions.
@@ -223,7 +223,7 @@ these partial directories is committed.
 ## Conclusion
 
 Run 3 (`397bf78`): token savings were **refuted for Haiku 4.5**, because the
-model repeated every Findex answer with Grep. Run 4 (`ac4ea21`), after the
+model repeated every Codaris answer with Grep. Run 4 (`ac4ea21`), after the
 coverage line and trust rule: **D saves tokens and turns on navigation tasks,
 including four held-out tasks** (−23.7 %, 95 % CI [−21.4k, −8.7k] per
 session), with no loss of correctness (36/36). Not demonstrated: savings on

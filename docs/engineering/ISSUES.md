@@ -1,4 +1,4 @@
-# Findex Engineering Defect Registry
+# Codaris Engineering Defect Registry
 
 Priorities: P0 = critical security/data integrity/catastrophic functional;
 P1 = important functionality or accuracy broken; P2 = significant
@@ -29,29 +29,29 @@ These local repairs are verified on the candidate binary recorded in
 - First observed: 2026-10-29 (historical measurement on commit 501bbae baseline)
 - Last verified: 2026-10-29 (commit 3dfc311)
 - Affected commit: 3dfc311 (HEAD)
-- Affected module: crates/findex-core/src/rank.rs, crates/findex-index/src/rank.rs
+- Affected module: crates/codaris-core/src/rank.rs, crates/codaris-index/src/rank.rs
 - Symptom: hit@1 ~44.6% on 65 reused historical issues; gold recall@10 ~80.8%.
 - Reproduction steps: Run validation retrieval harness against golden dataset; compare hit@1/recall@10.
 - Expected behavior: hit@1 >= 60%, recall@10 >= 90% (roadmap acceptance criteria).
 - Actual behavior: hit@1 ~44.6%, recall@10 ~80.8%; targets unmet.
 - Root cause (partial, confirmed):
-  1. `bm25_score.max(0.0)` in crates/findex-core/src/rank.rs:114 clamped all
+  1. `bm25_score.max(0.0)` in crates/codaris-core/src/rank.rs:114 clamped all
      negative FTS5 BM25 scores to 0, collapsing distinct lexical relevance into
      identical bm25_norm = 1.0 (confirmed via reproduction test).
   2. `returned = hits.len()` set before `hits.truncate(limit)` in
-     crates/findex-index/src/rank.rs:145, overstating result count
+     crates/codaris-index/src/rank.rs:145, overstating result count
      (confirmed via code inspection).
 - Impact: BM25 signal lost for all lexical matches; result count contract
   violated for MCP/CLI consumers.
 - Proposed fix: Normalize BM25 as (-score)/(1+(-score)) preserving ordering;
   report count after truncation. Both fixed in commit 3dfc311.
 - Regression test: `bm25_negative_scores_produce_distinct_norms` in
-  crates/findex-core/src/rank.rs; updated `zero_query_terms_yields_low_score`.
+  crates/codaris-core/src/rank.rs; updated `zero_query_terms_yields_low_score`.
 - Resolution: PARTIAL (bugs fixed; accuracy not yet re-measured on HEAD)
 - Verification: 220 tests pass; clippy -D warnings clean; fmt clean; release
   build passes. Accuracy re-measurement pending (FX-BM-005).
 - Relevant commits: 3dfc311 (fix), 501bbae (baseline measurement)
-- GitHub links: https://github.com/brutalstein/findex/commit/3dfc311
+- GitHub links: https://github.com/brutalstein/codaris/commit/3dfc311
 - Remaining risks: Ranking changes may regress individual queries; need
   before/after retrieval measurements on golden dataset; candidate generation
   recall not yet audited (Part 5.6).
@@ -66,8 +66,8 @@ These local repairs are verified on the candidate binary recorded in
 - Affected module: validation/harness/eval_agents.py, validation/scripts/run-*.ps1
 - Symptom: M9 multi-agent live evaluation cannot run.
 - Reproduction steps: Attempt `run-all.ps1 -EnableLiveModelTests` without approval/env.
-- Expected behavior: Live agent comparison (Claude Code / Codex) with and without Findex.
-- Actual behavior: Live tests require `-EnableLiveModelTests`, `$env:FINDEX_LIVE_MODEL_APPROVAL`, non-CI, no API-key vars, and `claude auth status` subscription sign-in.
+- Expected behavior: Live agent comparison (Claude Code / Codex) with and without Codaris.
+- Actual behavior: Live tests require `-EnableLiveModelTests`, `$env:CODARIS_LIVE_MODEL_APPROVAL`, non-CI, no API-key vars, and `claude auth status` subscription sign-in.
 - Root cause: No authorized model access available in this environment; live tests off by default per validation/README.md.
 - Impact: M9 cannot complete; real agent task success data unavailable.
 - Proposed fix: Obtain authorized model access; record live results factually (successes and failures).
@@ -106,11 +106,11 @@ These local repairs are verified on the candidate binary recorded in
 - Status: SUSPECTED (environment-specific; root cause unconfirmed)
 - First observed: 2026-10-30
 - Affected commit: e025889 (release and debug binaries)
-- Affected module: index creation (`findex-index` `connect`/`synchronize`), run by the Claude desktop app's Bash and PowerShell tools
-- Symptom: `findex find-symbol` / `findex index` print `Erişim engellendi. (os error 5)` or `unable to open database file` when `LOCALAPPDATA` points at a new directory outside the repository (for example `C:\Users\<user>\findex-validation-home\...`). Python `sqlite3` (WAL) and the shell can create files in that same directory.
-- Reproduction steps: from the agent sandbox, `LOCALAPPDATA=<new dir outside the repo> findex.exe find-symbol <name>` in any project.
+- Affected module: index creation (`codaris-index` `connect`/`synchronize`), run by the Claude desktop app's Bash and PowerShell tools
+- Symptom: `codaris find-symbol` / `codaris index` print `Erişim engellendi. (os error 5)` or `unable to open database file` when `LOCALAPPDATA` points at a new directory outside the repository (for example `C:\Users\<user>\codaris-validation-home\...`). Python `sqlite3` (WAL) and the shell can create files in that same directory.
+- Reproduction steps: from the agent sandbox, `LOCALAPPDATA=<new dir outside the repo> codaris.exe find-symbol <name>` in any project.
 - Expected behavior: a fresh index is created under any writable `LOCALAPPDATA`.
 - Actual behavior: fails deterministically outside the repository tree; succeeds with state under the repository's `target/` (also tested: debug and release binaries, TEMP inside and outside the tree). Not caused by the `Everyone:(DENY)(DC)` ACE on the repository tree (SQLite opens and writes the database inside that tree; the ACE was left unchanged).
 - Impact: none observed for normal interactive use (the real `%LOCALAPPDATA%` holds thousands of index directories). It broke earlier live studies run from the agent sandbox.
-- Mitigation: `validation/harness/tool_comparison_live.py` keeps Findex state inside the repository (`FINDEX_LIVE_FINDEX_STATE=target/live-state`) and runs a Findex preflight before spending any model session.
+- Mitigation: `validation/harness/tool_comparison_live.py` keeps Codaris state inside the repository (`CODARIS_LIVE_CODARIS_STATE=target/live-state`) and runs a Codaris preflight before spending any model session.
 - Remaining limitations: the failing operation was not identified (no syscall trace available in the sandbox).

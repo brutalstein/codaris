@@ -2,7 +2,7 @@
 
 ## Symbol / lexical retrieval (642 golden queries, 7 corpora)
 
-`validation/harness/retrieval.py --systems findex-current,findex-current-symbol`
+`validation/harness/retrieval.py --systems codaris-current,codaris-current-symbol`
 at `01ff624` (`results/20261016T172700Z-01ff6241d30e`) vs. the baseline run at
 `fb1b000` (`results/20261016T105926Z-fb1b000c2bef`):
 
@@ -13,10 +13,10 @@ at `01ff624` (`results/20261016T172700Z-01ff6241d30e`) vs. the baseline run at
 | `symbol_exact` (280) | — | 0.986 / 0.992 |
 | `identifier_words` (239) | — | 0.979 / 0.987 |
 
-Status: PASS, unchanged. `findex search` ranking was not modified in this
+Status: PASS, unchanged. `codaris search` ranking was not modified in this
 campaign; the schema-4 change only alters deletion behaviour.
 
-## Issue localization (65 real fixed issues, `findex context`)
+## Issue localization (65 real fixed issues, `codaris context`)
 
 `validation/harness/localization.py`, title only, evaluated at each fix's
 parent commit. Same session, same corpora:

@@ -1,4 +1,4 @@
-"""Time and memory of findex_investigate over MCP: first question, the same session warm, after an edit, several sessions at once.
+"""Time and memory of codaris_investigate over MCP: first question, the same session warm, after an edit, several sessions at once.
 
 Usage: python hops_perf.py --exe FILE --tree PROJECT --tasks known-ends.jsonl [--words words.jsonl] --repo OWNER/NAME --out FILE   (Linux; reads /proc)
 The project is copied; the copy is edited, never the original.
@@ -50,7 +50,7 @@ def main() -> None:
 
         def ask(server: McpProcess, arguments: dict) -> float:
             began = time.perf_counter()
-            reply = server.request("tools/call", {"name": "findex_investigate", "arguments": arguments})[0]
+            reply = server.request("tools/call", {"name": "codaris_investigate", "arguments": arguments})[0]
             assert not reply["result"].get("isError"), reply
             return 1000 * (time.perf_counter() - began)
 

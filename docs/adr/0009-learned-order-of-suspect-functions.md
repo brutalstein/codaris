@@ -4,7 +4,7 @@
 
 ## Problem
 
-`findex_context` reads a pasted bug report and ranks files. The fix is in a function, and the regions shown for a report held a changed function first in
+`codaris_context` reads a pasted bug report and ranks files. The fix is in a function, and the regions shown for a report held a changed function first in
 only a fifth of the development reports.
 
 ## Decision
@@ -18,7 +18,7 @@ changed function often shares no word with the report. Tests do not compete.
    the file. A use shared by many counts less.
 4. **The final order** is a linear model plus 250 trees of eight leaves, compiled into the program as tables (`function_weights.rs`).
 
-`locate.rs` checks each file's hash, words the reasons and adds relations among the listed functions and what stayed open. `findex locate` prints the list, `findex_context`
+`locate.rs` checks each file's hash, words the reasons and adds relations among the listed functions and what stayed open. `codaris locate` prints the list, `codaris_context`
 spends at most 15% of its budget on it (at 25%, the excerpts of 167 development reports lost a tenth of their files at 500 tokens). The score orders; it is not a probability.
 
 **Fitting** (`validation/harness/fit_functions.py`): 3,893 reports of 923 repositories, cross-validated by repository. Refit after changing a signal.

@@ -5,7 +5,7 @@
   "token_estimate": "payload_bytes/4 (heuristic, not a model tokenizer)",
   "line_tolerance": 1,
   "systems": {
-    "findex-current": {
+    "codaris-current": {
       "status": "EXECUTED",
       "overall": {
         "all": {
@@ -514,7 +514,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "cold_first_query_s": 0.07853939999949944,
           "cold_error": false,
           "memory_at_end": {
@@ -859,7 +859,7 @@
         }
       }
     },
-    "findex-current-symbol": {
+    "codaris-current-symbol": {
       "status": "EXECUTED",
       "overall": {
         "all": {
@@ -1116,7 +1116,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "cold_first_query_s": 0.0769932000002882,
           "cold_error": false,
           "memory_at_end": {

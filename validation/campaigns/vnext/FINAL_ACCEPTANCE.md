@@ -1,8 +1,8 @@
-# Final acceptance — Findex vNext
+# Final acceptance — Codaris vNext
 
 **RELEASE_READY = FALSE** for the full vNext specification.
 
-The context engine (`findex_context`, coverage line, trust rule) meets its own
+The context engine (`codaris_context`, coverage line, trust rule) meets its own
 acceptance evidence and can be merged as scoped work; the decision is FALSE
 because spec items below were not built or not exercised.
 
@@ -33,29 +33,29 @@ sessions) — D vs built-ins only: held-out −23.7 % tokens, −15.1k per sessi
 | `cargo fmt --all -- --check` | pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass |
 | `cargo test --workspace --all-targets` | **109 passed, 0 failed, 0 ignored** |
-| `cargo build --release -p findex` | pass |
+| `cargo build --release -p codaris` | pass |
 | Black-box security suite (at `fb1b000`) | 30/30 PASS |
 | `cargo audit` | 0 vulnerabilities |
-| MCP backward compatibility (4 original tools unchanged, `findex_search` first) | MCP tests pass |
+| MCP backward compatibility (4 original tools unchanged, `codaris_search` first) | MCP tests pass |
 | Symbol retrieval regression, 642 queries (at `fb1b000`) | unchanged: R@1 0.984, MRR 0.991, validity 1.000 |
 | Coverage claim vs `git grep -w`, 7 corpora | 279/279 names hold |
-| Held-out issue localization: `findex_context` vs `findex search` | MRR +0.169 [+0.083, +0.263]; hit@1 +0.179 [+0.036, +0.321]; hit@10 −0.036 [−0.143, +0.071] |
+| Held-out issue localization: `codaris_context` vs `codaris search` | MRR +0.169 [+0.083, +0.263]; hit@1 +0.179 [+0.036, +0.321]; hit@10 −0.036 [−0.143, +0.071] |
 | Call sites vs rust-analyzer SCIP (unique names), tokio held-out | call precision 0.787, site recall 1.000 |
 | Branch switch 14.1.1 ↔ 13.0.0 under running MCP watcher (148 files) | pass, correct within ~1.1 s |
 | Index of a locally present OneDrive folder | pass, 0 stale results |
 | Cold-index peak memory regression (#17) | root-caused (transient, bounded) |
 | Relations DB concurrent open (#6) | reproduced and fixed |
 
-CI: PR brutalstein/findex#25 — see the PR checks for the latest pushed commit.
+CI: PR brutalstein/codaris#25 — see the PR checks for the latest pushed commit.
 
 ## What can be claimed
 
-- `findex_context` returns definitions and call sites with enclosing
+- `codaris_context` returns definitions and call sites with enclosing
   functions in one call, and ranks the right file higher than the previous
-  `findex search` on held-out real issues.
+  `codaris search` on held-out real issues.
 - When a report is not truncated, its coverage line is exhaustive for that
   name in the indexed files (verified 279/279 against `git grep -w`).
-- With Haiku 4.5 on navigation tasks, the Findex arm uses fewer tokens and
+- With Haiku 4.5 on navigation tasks, the Codaris arm uses fewer tokens and
   turns than built-ins only, with equal correctness, including on held-out
   tasks in C++, Python and TypeScript.
 

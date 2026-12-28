@@ -21,7 +21,7 @@ from payload_cost import expand_hits
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--candidate", type=Path, default=REPO / "target/release/findex.exe")
+    parser.add_argument("--candidate", type=Path, default=REPO / "target/release/codaris.exe")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.out.exists():
@@ -34,11 +34,11 @@ def main() -> None:
         "repetitions": repetitions, "environment": environment(), "model_sessions": 0,
         "scope": "Synthetic equal-rank wide-body common-term queries, OS caches not flushed"})
     results = {name: [] for name in binaries}
-    with tempfile.TemporaryDirectory(prefix="findex-wide-query-") as folder, ExitStack() as stack:
+    with tempfile.TemporaryDirectory(prefix="codaris-wide-query-") as folder, ExitStack() as stack:
         root = Path(folder)
         clients = {}
         for name, source in binaries.items():
-            binary = root / name / "findex.exe"
+            binary = root / name / "codaris.exe"
             binary.parent.mkdir()
             shutil.copy2(source, binary)
             assert hashlib.sha256(binary.read_bytes()).hexdigest() == hashes[name]
@@ -52,12 +52,12 @@ def main() -> None:
             state.mkdir()
             clients[name] = McpProcess(binary, project, dict(os.environ, LOCALAPPDATA=str(state)))
             stack.callback(clients[name].close)
-            assert not clients[name].call_tool("findex_search", {"query": "warmup_marker", "limit": 1})[3]
+            assert not clients[name].call_tool("codaris_search", {"query": "warmup_marker", "limit": 1})[3]
         reference = None
         for rep in range(repetitions):
             order = list(clients) if rep % 2 == 0 else list(reversed(clients))
             for name in order:
-                payload, text, seconds, error = clients[name].call_tool("findex_search", {"query": "pub", "limit": 8, "format": "compact"})
+                payload, text, seconds, error = clients[name].call_tool("codaris_search", {"query": "pub", "limit": 8, "format": "compact"})
                 expanded = expand_hits(payload or {})
                 assert not error and len(expanded["hits"]) == 8 and expanded["truncated"] is True
                 assert expanded["sync"]["examined"] == 0

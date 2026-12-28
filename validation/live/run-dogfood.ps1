@@ -1,6 +1,6 @@
-# findex Live Dogfooding Test Script
+# codaris Live Dogfooding Test Script
 
-# Bu script, findex'i kendi kodbayı üzerinde test eder (dogfooding).
+# Bu script, codaris'i kendi kodbayı üzerinde test eder (dogfooding).
 # Çıktı kanıt dosyası olarak kaydedilir.
 
 # Kullanım: powershell -ExecutionPolicy Bypass -File validation/live/run-dogfood.ps1
@@ -12,20 +12,20 @@ $date = Get-Date -Format "yyyyMMddTHHmmssZ"
 $runDir = Join-Path $OutDir "$date-dogfood"
 New-Item -ItemType Directory -Path $runDir -Force | Out-Null
 
-Write-Host "=== findex Live Dogfooding Test ===" -ForegroundColor Cyan
+Write-Host "=== codaris Live Dogfooding Test ===" -ForegroundColor Cyan
 Write-Host "Run directory: $runDir"
 
 # 1. Build release
 Write-Host "`n[1/6] Building release binary..." -ForegroundColor Yellow
-cmd /c "cargo build --release -p findex 2>&1" | Tee-Object -FilePath (Join-Path $runDir "build.log")
+cmd /c "cargo build --release -p codaris 2>&1" | Tee-Object -FilePath (Join-Path $runDir "build.log")
 if ($LASTEXITCODE -ne 0) { Write-Host "BUILD FAILED" -ForegroundColor Red; exit 1 }
 Write-Host "Build OK" -ForegroundColor Green
 
-$exe = "target/release/findex.exe"
+$exe = "target/release/codaris.exe"
 if (-not (Test-Path $exe)) { Write-Host "Binary not found: $exe" -ForegroundColor Red; exit 1 }
 
 # 2. Index self
-Write-Host "`n[2/6] Indexing self (findex project)..." -ForegroundColor Yellow
+Write-Host "`n[2/6] Indexing self (codaris project)..." -ForegroundColor Yellow
 & $exe index | Tee-Object -FilePath (Join-Path $runDir "index.log")
 if ($LASTEXITCODE -ne 0) { Write-Host "INDEX FAILED" -ForegroundColor Red; exit 1 }
 Write-Host "Index OK" -ForegroundColor Green
@@ -36,8 +36,8 @@ Write-Host "`n[3/6] Running rank: 'poll_proceed'..." -ForegroundColor Yellow
 Write-Host "Rank OK" -ForegroundColor Green
 
 # 4. Rank test 2
-Write-Host "`n[4/6] Running rank: 'findex_rank'..." -ForegroundColor Yellow
-& $exe rank findex_rank | Tee-Object -FilePath (Join-Path $runDir "rank-findex-rank.log")
+Write-Host "`n[4/6] Running rank: 'codaris_rank'..." -ForegroundColor Yellow
+& $exe rank codaris_rank | Tee-Object -FilePath (Join-Path $runDir "rank-codaris-rank.log")
 Write-Host "Rank OK" -ForegroundColor Green
 
 # 5. Search test
@@ -46,8 +46,8 @@ Write-Host "`n[5/7] Running search: Tree-sitter..." -ForegroundColor Yellow
 Write-Host "Search OK" -ForegroundColor Green
 
 # 6. Blast-radius test (requires imported SCIP/LSP semantic evidence)
-Write-Host "`n[6/7] Running blast-radius: crates/findex-index/src/lib.rs depth=1..." -ForegroundColor Yellow
-$blastOut = & $exe blast-radius crates/findex-index/src/lib.rs 1 2>&1
+Write-Host "`n[6/7] Running blast-radius: crates/codaris-index/src/lib.rs depth=1..." -ForegroundColor Yellow
+$blastOut = & $exe blast-radius crates/codaris-index/src/lib.rs 1 2>&1
 if ($LASTEXITCODE -eq 0) {
     $blastOut | Tee-Object -FilePath (Join-Path $runDir "blast-radius.log")
     Write-Host "Blast-radius OK" -ForegroundColor Green

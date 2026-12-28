@@ -44,7 +44,7 @@ def main() -> int:
     report: dict = {"files_requested": args.files,
                     "model_sessions": 0, "provider_cost": 0,
                     "status": "NOT_RUN", "steps": {}}
-    with tempfile.TemporaryDirectory(prefix="findex-section5-") as directory:
+    with tempfile.TemporaryDirectory(prefix="codaris-section5-") as directory:
         root = Path(directory)
         workspace = root / "workspace"
         pkg = workspace / "pkg"
@@ -52,7 +52,7 @@ def main() -> int:
         env = os.environ.copy()
         state_dir = root / "state"
         state_dir.mkdir()
-        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+        env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         for i in range(args.files):
             (pkg / f"{i:05}.rs").write_text(
                 f"pub fn marker_original_{i:05}() -> u32 {{ {i} }}\n",

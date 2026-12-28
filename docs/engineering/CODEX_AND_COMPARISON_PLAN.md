@@ -2,7 +2,7 @@
 
 ## Design
 
-Use the existing Windows `findex.exe mcp` engine in both clients. Add Codex
+Use the existing Windows `codaris.exe mcp` engine in both clients. Add Codex
 plugin metadata/MCP configuration to the existing plugin package and make its
 four skills client-neutral. Keep Claude's manifest/configuration compatible.
 Install a self-contained local Codex plugin with the verified release binary.
@@ -14,7 +14,7 @@ working protocol code. The shared plugin/engine is the proposed approach.
 
 ## Measurement contract (freeze before running)
 
-- Compare Findex, Graphify code-only and codebase-memory-mcp as installed,
+- Compare Codaris, Graphify code-only and codebase-memory-mcp as installed,
   with recorded versions and native Windows commands. Report Graphify's local
   AST mode explicitly; do not call it equivalent to semantic LLM extraction.
 - Reuse pinned public corpora and frozen golden answers. Select at least 60
@@ -32,7 +32,7 @@ working protocol code. The shared plugin/engine is the proposed approach.
   routes from test environments. No credential files are read. Stop on usage
   limits, authentication failures or ambiguous billing. Count actual usage,
   tool use, grounded correctness and client/version; no cross-model averaging.
-- Findex passes the requested superiority gate only if it uses fewer measured
+- Codaris passes the requested superiority gate only if it uses fewer measured
   tokens and achieves higher accuracy/task success than **each** competitor.
   Ties, missing measurements and inconclusive small samples do not pass.
   Publish losses and limitations. A two-task pilot cannot establish a general

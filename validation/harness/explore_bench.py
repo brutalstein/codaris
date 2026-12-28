@@ -2,9 +2,9 @@
 
 Labels, regions and metrics are the benchmark's; issue texts come from the three SWE-bench sets it was built on.
 None of that is stored in this repository (CC BY-NC-ND): only instance names and our scores are. Repositories are
-split once, before any system was scored: every repository Findex was ever tuned on is `dev`, and so is valkey, a
+split once, before any system was scored: every repository Codaris was ever tuned on is `dev`, and so is valkey, a
 fork of one of them. Ranking work may read `dev` only. Every system sees the same tree and the same text.
-Usage: explore_bench.py freeze | fetch [--split S] | score --split S [--systems findex,semble] [--exe E] [--no-model]
+Usage: explore_bench.py freeze | fetch [--split S] | score --split S [--systems codaris,semble] [--exe E] [--no-model]
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ print(json.dumps({"seconds": seconds, "regions": [[r.chunk.file_path.replace("\\
 
 
 def digest(text: str) -> str:
-    return hashlib.sha256(f"findex-explore-1:{text}".encode()).hexdigest()
+    return hashlib.sha256(f"codaris-explore-1:{text}".encode()).hexdigest()
 
 
 def load() -> tuple[dict, dict]:
@@ -67,7 +67,7 @@ def freeze() -> None:
     unseen = sorted((r for r in names if r not in SEEN), key=digest)
     dev = SEEN | set(unseen[: len(names) // 2 - len(SEEN)])
     picked = {r: sorted(sorted(ids, key=digest)[:PER_REPO]) for r, ids in sorted(names.items())}
-    split = {"rule": f"repositories by sha256('findex-explore-1:'+name), tuned-on ones forced to dev; at most {PER_REPO} issues each",
+    split = {"rule": f"repositories by sha256('codaris-explore-1:'+name), tuned-on ones forced to dev; at most {PER_REPO} issues each",
              "dataset": "SWE-Explore-Bench/SWE-Explore-Bench@bdb0ae45d7c337d9e1dc3ebfe2a0af6bc7c1fbd9",
              "dev": {r: i for r, i in picked.items() if r in dev}, "test": {r: i for r, i in picked.items() if r not in dev}}
     write_json(SPLIT, split)
@@ -118,14 +118,14 @@ def task_text(issue: dict) -> str:
     return issue["problem_statement"].encode()[:MAX_TASK_BYTES].decode("utf-8", "ignore")
 
 
-def run_findex(exe: Path, tree: Path, state: Path, text: str) -> dict:
+def run_codaris(exe: Path, tree: Path, state: Path, text: str) -> dict:
     env = isolated_env(state)
     subprocess.run([str(exe), "index"], cwd=tree, env=env, capture_output=True, check=True, timeout=900)
     server = McpProcess(exe, tree, env)
     try:
         call = {"task": text, "budget_tokens": 8000, "format": "json"}
-        server.call_tool("findex_context", call)
-        payload, raw, seconds, error = server.call_tool("findex_context", call)
+        server.call_tool("codaris_context", call)
+        payload, raw, seconds, error = server.call_tool("codaris_context", call)
         if error or payload is None:
             raise RuntimeError(raw[:300])
     finally:
@@ -212,7 +212,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("freeze", "fetch", "score"))
     parser.add_argument("--split", choices=("dev", "test"), default="dev")
-    parser.add_argument("--systems", default="findex")
+    parser.add_argument("--systems", default="codaris")
     parser.add_argument("--exe", action="append", type=Path, help="NAME is the file stem; may repeat")
     parser.add_argument("--no-model", action="store_true")
     parser.add_argument("--workers", type=int, default=6)
@@ -228,15 +228,15 @@ def main() -> int:
     chosen = json.loads(SPLIT.read_text(encoding="utf-8"))[args.split]
     base = HOME / "run" / f"{os.getpid()}"
     systems: dict[str, Path | None] = {}
-    for exe in args.exe or [VALIDATION.parent / "target" / "release" / "findex.exe"]:
+    for exe in args.exe or [VALIDATION.parent / "target" / "release" / "codaris.exe"]:
         for model in ([False] if args.no_model else [False, True]):
             name = f"{exe.stem}{'+model' if model else ''}"
             folder = base / "bin" / name
             folder.mkdir(parents=True)
-            shutil.copy2(exe, folder / "findex.exe")
+            shutil.copy2(exe, folder / "codaris.exe")
             if model:
-                shutil.copytree(MODELS / "blink-code-16M-int8", folder / "findex-model")
-            systems[name] = folder / "findex.exe"
+                shutil.copytree(MODELS / "blink-code-16M-int8", folder / "codaris-model")
+            systems[name] = folder / "codaris.exe"
     if "semble" in args.systems:
         systems["semble"] = None
 
@@ -249,7 +249,7 @@ def main() -> int:
             materialize(repo, issues[name]["base_commit"], tree)
             text = task_text(issues[name])
             for system, exe in systems.items():
-                result = run_semble(tree, text) if exe is None else run_findex(exe, tree, place / system, text)
+                result = run_semble(tree, text) if exe is None else run_codaris(exe, tree, place / system, text)
                 row[system] = {**score(result, truth[name], tree), "ms": 1000 * result["seconds"],
                                **{k: result[k] for k in ("tokens", "intent") if k in result}}
         except Exception as error:  # noqa: BLE001 - counted, never dropped silently

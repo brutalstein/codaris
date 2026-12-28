@@ -1,5 +1,5 @@
 {
- "rule": "candidates ranked by sha256('findex-relations-1:'+name); first 10 per language held out, next 6 plus the repositories competitors develop on are for development; default branch of 2026-12-25",
+ "rule": "candidates ranked by sha256('codaris-relations-1:'+name); first 10 per language held out, next 6 plus the repositories competitors develop on are for development; default branch of 2026-12-25",
  "holdout": {
   "typescript": {
    "typestack/class-validator": "2e1a5c27dbd65b80e27fe96b49bd6e6641fa3603",

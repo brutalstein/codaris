@@ -20,40 +20,40 @@ listed per run below and hashed in `baseline_manifest.json`.
 | `LICENSE` | configuration | 1092 | `b6264d8cfba7` | 21 | 0 |  | license text |
 | `README.md` | documentation | 13417 | `ba16a02a786c` | 187 | 0 |  | user documentation; stale in places (see COMPLETE_REPOSITORY_AUDIT D-list) |
 | `SECURITY.md` | documentation | 2089 | `87b91ed7840b` | 25 | 0 |  | security policy; stale SBOM/audit claim (D2) |
-| `crates/findex-cli/Cargo.toml` | configuration | 460 | `80fa1f6722f7` | 21 | 0 |  | CLI crate manifest |
-| `crates/findex-cli/src/main.rs` | active code | 14745 | `0695207ece04` | 361 | 0 | findex_core findex_index findex_mcp findex_relations | CLI commands, `findex claude` launcher of the official native claude.exe, doctor/status |
-| `crates/findex-core/Cargo.toml` | configuration | 205 | `40ecb8ead500` | 13 | 0 |  | core crate manifest (blake3, regex) |
-| `crates/findex-core/src/lib.rs` | active code | 7683 | `abec1ccd5de3` | 208 | 4 |  | project root, relative-key normalization, storage dir, scan exclusions, sensitive names, excerpt redaction |
-| `crates/findex-index/Cargo.toml` | configuration | 441 | `c8033030b5d4` | 20 | 0 |  | index crate manifest (rusqlite bundled, ignore, blake3) |
-| `crates/findex-index/src/context.rs` | active code | 61230 | `89612f7b18ee` | 1675 | 23 | findex_core | findex_context: EN/TR intent router, file intent, identifier extraction, definitions, per-language comment lexer, lexical call sites, coverage line, whole-report budget packing, rendering |
-| `crates/findex-index/src/lib.rs` | active code | 39815 | `b1c6b31e2f48` | 1060 | 17 | findex_core findex_syntax | SQLite/FTS5 schema v4 (secure delete), newer-schema refusal, full reconciliation, BM25 search with definition stage, hash-verified results, corrupt-cache rebuild |
-| `crates/findex-index/src/refresh.rs` | active code | 12844 | `866991103043` | 347 | 5 | findex_core findex_syntax | targeted refresh of already-indexed paths (watcher path); never admits new paths; keeps locked files |
-| `crates/findex-index/src/router_cases.tsv` | documentation | 11361 | `ab0bf2765881` | 263 | 0 |  | router dev set: 260 labeled EN/TR/mixed tasks |
-| `crates/findex-index/src/router_heldout.tsv` | documentation | 3016 | `41d493e3a010` | 63 | 0 |  | router held-out set: 60 tasks, frozen before first run |
-| `crates/findex-index/src/symbols.rs` | active code | 19581 | `78301ea55778` | 527 | 5 | findex_core findex_syntax | persistent Tree-sitter definition table keyed by content hash + extractor revision |
-| `crates/findex-index/tests/windows_fs.rs` | test | 8369 | `c075507169ac` | 231 | 9 | findex_core | Windows filesystem behaviour: junctions, symlinks, long paths, case, locks |
-| `crates/findex-mcp/Cargo.toml` | configuration | 380 | `7f3433a266e2` | 16 | 0 |  | MCP crate manifest |
-| `crates/findex-mcp/src/lib.rs` | active code | 33561 | `095da185befa` | 775 | 15 | findex_index findex_relations findex_syntax findex_watch | stdio JSON-RPC MCP server: framing (1 MiB), version negotiation 2024-11-05..2026-07-28, 5 tools, instructions/trust rule |
-| `crates/findex-relations/Cargo.toml` | configuration | 478 | `01e1b85fc712` | 22 | 0 |  | relations crate manifest (scip, protobuf) |
-| `crates/findex-relations/src/lib.rs` | active code | 30133 | `52d06bd73ed1` | 750 | 13 | findex_core findex_index | semantic-reference store (SCIP/LSP), admission + hash checks, file-level impact BFS |
-| `crates/findex-relations/src/lsp.rs` | active code | 5377 | `6179ef56436a` | 142 | 0 |  | captured LSP reference snapshot import |
-| `crates/findex-relations/src/scip_import.rs` | active code | 7652 | `1a8786f647e3` | 181 | 4 |  | bounded SCIP protobuf import (16 MiB, 1000 docs, 100k occurrences) |
-| `crates/findex-syntax/Cargo.toml` | configuration | 438 | `25824a830bc5` | 21 | 0 |  | syntax crate manifest (tree-sitter grammars) |
-| `crates/findex-syntax/src/lib.rs` | active code | 20220 | `1a0a26bac1ee` | 563 | 15 | findex_core | Tree-sitter definition extraction for Rust, Python, TS/TSX/JS, C++ (2048-symbol cap) |
-| `crates/findex-watch/Cargo.toml` | configuration | 364 | `72bc22ae2772` | 18 | 0 |  | watch crate manifest (notify) |
-| `crates/findex-watch/src/lib.rs` | active code | 19252 | `9778e19e9628` | 482 | 9 | findex_core findex_index findex_syntax | native watcher index: bounded queue, overflow/rename/create -> full reconcile, 120 s periodic reconcile, scan fallback |
+| `crates/codaris-cli/Cargo.toml` | configuration | 460 | `80fa1f6722f7` | 21 | 0 |  | CLI crate manifest |
+| `crates/codaris-cli/src/main.rs` | active code | 14745 | `0695207ece04` | 361 | 0 | codaris_core codaris_index codaris_mcp codaris_relations | CLI commands, `codaris claude` launcher of the official native claude.exe, doctor/status |
+| `crates/codaris-core/Cargo.toml` | configuration | 205 | `40ecb8ead500` | 13 | 0 |  | core crate manifest (blake3, regex) |
+| `crates/codaris-core/src/lib.rs` | active code | 7683 | `abec1ccd5de3` | 208 | 4 |  | project root, relative-key normalization, storage dir, scan exclusions, sensitive names, excerpt redaction |
+| `crates/codaris-index/Cargo.toml` | configuration | 441 | `c8033030b5d4` | 20 | 0 |  | index crate manifest (rusqlite bundled, ignore, blake3) |
+| `crates/codaris-index/src/context.rs` | active code | 61230 | `89612f7b18ee` | 1675 | 23 | codaris_core | codaris_context: EN/TR intent router, file intent, identifier extraction, definitions, per-language comment lexer, lexical call sites, coverage line, whole-report budget packing, rendering |
+| `crates/codaris-index/src/lib.rs` | active code | 39815 | `b1c6b31e2f48` | 1060 | 17 | codaris_core codaris_syntax | SQLite/FTS5 schema v4 (secure delete), newer-schema refusal, full reconciliation, BM25 search with definition stage, hash-verified results, corrupt-cache rebuild |
+| `crates/codaris-index/src/refresh.rs` | active code | 12844 | `866991103043` | 347 | 5 | codaris_core codaris_syntax | targeted refresh of already-indexed paths (watcher path); never admits new paths; keeps locked files |
+| `crates/codaris-index/src/router_cases.tsv` | documentation | 11361 | `ab0bf2765881` | 263 | 0 |  | router dev set: 260 labeled EN/TR/mixed tasks |
+| `crates/codaris-index/src/router_heldout.tsv` | documentation | 3016 | `41d493e3a010` | 63 | 0 |  | router held-out set: 60 tasks, frozen before first run |
+| `crates/codaris-index/src/symbols.rs` | active code | 19581 | `78301ea55778` | 527 | 5 | codaris_core codaris_syntax | persistent Tree-sitter definition table keyed by content hash + extractor revision |
+| `crates/codaris-index/tests/windows_fs.rs` | test | 8369 | `c075507169ac` | 231 | 9 | codaris_core | Windows filesystem behaviour: junctions, symlinks, long paths, case, locks |
+| `crates/codaris-mcp/Cargo.toml` | configuration | 380 | `7f3433a266e2` | 16 | 0 |  | MCP crate manifest |
+| `crates/codaris-mcp/src/lib.rs` | active code | 33561 | `095da185befa` | 775 | 15 | codaris_index codaris_relations codaris_syntax codaris_watch | stdio JSON-RPC MCP server: framing (1 MiB), version negotiation 2024-11-05..2026-07-28, 5 tools, instructions/trust rule |
+| `crates/codaris-relations/Cargo.toml` | configuration | 478 | `01e1b85fc712` | 22 | 0 |  | relations crate manifest (scip, protobuf) |
+| `crates/codaris-relations/src/lib.rs` | active code | 30133 | `52d06bd73ed1` | 750 | 13 | codaris_core codaris_index | semantic-reference store (SCIP/LSP), admission + hash checks, file-level impact BFS |
+| `crates/codaris-relations/src/lsp.rs` | active code | 5377 | `6179ef56436a` | 142 | 0 |  | captured LSP reference snapshot import |
+| `crates/codaris-relations/src/scip_import.rs` | active code | 7652 | `1a8786f647e3` | 181 | 4 |  | bounded SCIP protobuf import (16 MiB, 1000 docs, 100k occurrences) |
+| `crates/codaris-syntax/Cargo.toml` | configuration | 438 | `25824a830bc5` | 21 | 0 |  | syntax crate manifest (tree-sitter grammars) |
+| `crates/codaris-syntax/src/lib.rs` | active code | 20220 | `1a0a26bac1ee` | 563 | 15 | codaris_core | Tree-sitter definition extraction for Rust, Python, TS/TSX/JS, C++ (2048-symbol cap) |
+| `crates/codaris-watch/Cargo.toml` | configuration | 364 | `72bc22ae2772` | 18 | 0 |  | watch crate manifest (notify) |
+| `crates/codaris-watch/src/lib.rs` | active code | 19252 | `9778e19e9628` | 482 | 9 | codaris_core codaris_index codaris_syntax | native watcher index: bounded queue, overflow/rename/create -> full reconcile, 120 s periodic reconcile, scan fallback |
 | `docs/adr/0001-native-cli-and-local-index.md` | documentation | 1940 | `3ac6db7e2d1d` | 27 | 0 |  | ADR: native CLI + local index |
 | `docs/adr/0002-watched-mcp-index.md` | documentation | 2476 | `e9ed81a33845` | 44 | 0 |  | ADR: watcher-backed MCP index |
 | `docs/adr/0003-tree-sitter-definitions.md` | documentation | 1349 | `ada18fd546c3` | 25 | 0 |  | ADR: Tree-sitter definitions |
 | `docs/adr/0004-persistent-symbol-index.md` | documentation | 2824 | `00d297d60ad3` | 52 | 0 |  | ADR: persistent symbol index |
 | `docs/adr/0005-build-provenance.md` | documentation | 2408 | `91f3b719a0c1` | 49 | 0 |  | ADR: SBOM + attestation, unsigned binaries |
 | `docs/adr/0006-scip-lsp-evidence-graph.md` | documentation | 5046 | `e63d02756a58` | 86 | 0 |  | ADR: SCIP/LSP evidence graph |
-| `docs/architecture.md` | documentation | 8579 | `826addf71007` | 93 | 0 |  | architecture overview; titled v0.1, no findex_context (D3) |
+| `docs/architecture.md` | documentation | 8579 | `826addf71007` | 93 | 0 |  | architecture overview; titled v0.1, no codaris_context (D3) |
 | `docs/engineering/COMPLETE_REPOSITORY_AUDIT.md` | documentation | 9268 | `c398701f6099` | 116 | 0 |  | repository audit: findings A1-A12, D1-D4 with status |
 | `docs/incremental-refresh.md` | documentation | 1427 | `9bb27da51557` | 23 | 0 |  | refresh design |
 | `docs/roadmap.md` | documentation | 5585 | `365811fe9780` | 95 | 0 |  | milestones and checkboxes |
 | `plugin/.claude-plugin/plugin.json` | configuration | 158 | `ac195ff701a5` | 5 | 0 |  | Claude Code plugin manifest (MCP server only) |
-| `plugin/.mcp.json` | configuration | 101 | `66e133302449` | 8 | 0 |  | plugin MCP server definition: `findex mcp` |
+| `plugin/.mcp.json` | configuration | 101 | `66e133302449` | 8 | 0 |  | plugin MCP server definition: `codaris mcp` |
 | `rust-toolchain.toml` | configuration | 86 | `7458b2d74495` | 4 | 0 |  | pinned toolchain channel and components |
 | `validation/FINAL_VALIDATION_REPORT.md` | documentation | 18200 | `0dc9bd10e080` | 288 | 0 |  | first production-validation campaign report |
 | `validation/README.md` | documentation | 4116 | `50a2a2f39be8` | 77 | 0 |  | how to run validation; live-model gate rules |
@@ -90,7 +90,7 @@ listed per run below and hashed in `baseline_manifest.json`.
 | `validation/golden/symbol_navigation.jsonl` | fixture (golden data) | 171521 | `385d2bdbc446` | 642 | 0 |  | 642 symbol queries; labels by the same author (bias noted in REMAINING_LIMITATIONS #1) |
 | `validation/harness/ab_stats.py` | active code | 3404 | `07d4d084b706` | 65 | 0 | common | paired bootstrap statistics for A/B runs |
 | `validation/harness/bootstrap.py` | active code | 1932 | `d0fcfdc04f3b` | 55 | 1 | common | paired bootstrap for localization |
-| `validation/harness/budget_check.py` | active code | 2126 | `a967ed31779c` | 47 | 0 | common | rendered findex context size vs requested token budget |
+| `validation/harness/budget_check.py` | active code | 2126 | `a967ed31779c` | 47 | 0 | common | rendered codaris context size vs requested token budget |
 | `validation/harness/callsites.py` | active code | 7277 | `6bc79c111968` | 160 | 0 | common | call sites vs rust-analyzer SCIP oracle |
 | `validation/harness/claude_ab.py` | active code | 25370 | `f570a59760f4` | 388 | 2 | claude_session common | Claude Code A/B study; behind the live-model gate, --max-sessions 12 |
 | `validation/harness/claude_integration.py` | active code | 7490 | `fb68c67421ac` | 131 | 0 | claude_session common | offline CLI/plugin checks + gated real-session checks |

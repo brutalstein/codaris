@@ -13,12 +13,12 @@ ripgrep, excluding the 2026-10-27 tasks: `fmt:parse_arg_id:exact`,
 `../20261027-codex-live/`; only the live task ids and the codebase-memory
 project names differ (indexed persistently for this study).
 
-Result: **0 valid sessions.** The first session (Findex) failed immediately with
+Result: **0 valid sessions.** The first session (Codaris) failed immediately with
 the ChatGPT usage-limit message ("try again at 2:21 AM"); no model output, no
 MCP call, no usage record. The harness stopped, as designed: no retry, no
 fallback. One of six authorized starts is used. No claim of any kind follows
 from this directory.
 
 To continue after the quota resets, rerun the same command with the same
-`--out`; the invalid attempt is preserved and not retried (the Findex arm of the fmt task stays empty), and the remaining five starts
+`--out`; the invalid attempt is preserved and not retried (the Codaris arm of the fmt task stays empty), and the remaining five starts
 stay available.

@@ -1,7 +1,7 @@
 """Generate the frozen symbol-navigation golden dataset.
 
 Ground truth is derived with per-language regular expressions written for
-this harness, deliberately *independent* of Findex's Tree-sitter extractor,
+this harness, deliberately *independent* of Codaris's Tree-sitter extractor,
 and kept only when a name has at most two definitions in the whole corpus
 (both are then relevant answers).
 The dataset is split deterministically into `dev` (tuning allowed) and
@@ -21,8 +21,8 @@ from common import CORPORA, VALIDATION, git
 
 SEED = 20261011
 PER_CORPUS = 40
-GOLDEN_CORPORA = ["findex", "ripgrep", "requests", "zod", "fmt", "pybind11", "tokio"]
-EXCLUDED_DIRS = {".git", ".findex", "node_modules", "target", "vendor", "dist", "build", ".venv", "__pycache__"}
+GOLDEN_CORPORA = ["codaris", "ripgrep", "requests", "zod", "fmt", "pybind11", "tokio"]
+EXCLUDED_DIRS = {".git", ".codaris", "node_modules", "target", "vendor", "dist", "build", ".venv", "__pycache__"}
 MAX_BYTES = 512 * 1024
 
 KEYWORDS = {"if", "for", "while", "switch", "return", "else", "do", "catch", "sizeof", "decltype", "operator"}
@@ -44,7 +44,7 @@ SENSITIVE = re.compile(r"(^\.env($|\.)|^id_rsa$|^id_ed25519$|^credentials\.json$
 
 
 def admitted_files(root: Path) -> list[str]:
-    """Approximate Findex admission: tracked, not hidden/excluded, text, <=512 KiB."""
+    """Approximate Codaris admission: tracked, not hidden/excluded, text, <=512 KiB."""
     files = []
     for rel in git("ls-files", cwd=root).splitlines():
         parts = rel.split("/")

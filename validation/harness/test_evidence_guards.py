@@ -25,20 +25,20 @@ class EvidenceGuardsTests(unittest.TestCase):
     def test_claude_requires_exit_usage_and_successful_supplied_tool(self):
         query = {"id": "q", "expected": [["a.rs", 1]]}
         events = [
-            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "call", "name": "mcp__findex__findex_search"}]}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "call", "name": "mcp__codaris__codaris_search"}]}},
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "call", "content": "source", "is_error": False}]}},
             {"type": "result", "is_error": False, "usage": {"input_tokens": 10, "output_tokens": 3}, "result": '{"path":"a.rs","line":1}'}]
         session = {"events": events, "exit_code": 0, "timed_out": False, "wall_s": 0}
-        good = live.claude_record(session, "findex", query)
+        good = live.claude_record(session, "codaris", query)
         self.assertTrue(good["valid"])
         self.assertTrue(good["correct"])
         self.assertEqual(good["mcp_calls"], 1)
         for changed in (dict(session, events=[]), dict(session, exit_code=1),
                         dict(session, events=events[:-1]), dict(session, timed_out=True)):
             with self.subTest(changed=changed):
-                self.assertFalse(live.claude_record(changed, "findex", query)["valid"])
+                self.assertFalse(live.claude_record(changed, "codaris", query)["valid"])
         events[1]["message"]["content"][0]["is_error"] = True
-        bad = live.claude_record(session, "findex", query)
+        bad = live.claude_record(session, "codaris", query)
         self.assertFalse(bad["valid"])
         self.assertFalse(bad["correct"])
         self.assertEqual(bad["mcp_calls"], 0)
@@ -48,14 +48,14 @@ class EvidenceGuardsTests(unittest.TestCase):
 
     def test_failed_call_does_not_invalidate_a_recovered_session(self):
         query = {"id": "q", "expected": [["a.rs", 1]]}
-        use = lambda i: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "mcp__findex__findex_search"}]}}
+        use = lambda i: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "mcp__codaris__codaris_search"}]}}
         res = lambda i, err: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": "x", "is_error": err}]}}
         done = {"type": "result", "is_error": False, "result": '{"path":"a.rs","line":1}',
                 "usage": {"input_tokens": 10, "output_tokens": 3,
                           "cache_creation_input_tokens": 20, "cache_read_input_tokens": 100}}
         session = {"events": [use("a"), res("a", True), use("b"), res("b", False), done],
                    "exit_code": 0, "timed_out": False, "wall_s": 0}
-        record = live.claude_record(session, "findex", query)
+        record = live.claude_record(session, "codaris", query)
         self.assertEqual(record["usage"], {"input_tokens": 130, "cached_input_tokens": 100, "output_tokens": 3})
         self.assertTrue(record["valid"])
         self.assertTrue(record["correct"])
@@ -64,12 +64,12 @@ class EvidenceGuardsTests(unittest.TestCase):
 
     def test_string_message_events_do_not_break_scoring(self):
         query = {"id": "q", "expected": [["a.rs", 1]]}
-        use = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "mcp__findex__findex_search"}]}}
+        use = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a", "name": "mcp__codaris__codaris_search"}]}}
         res = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a", "content": "x", "is_error": False}]}}
         done = {"type": "result", "is_error": False, "result": '{"path":"a.rs","line":1}', "usage": {"input_tokens": 10, "output_tokens": 3}}
         session = {"events": [{"type": "system", "subtype": "api_retry", "message": "retrying"}, use, res, done],
                    "exit_code": 0, "timed_out": False, "wall_s": 0}
-        self.assertTrue(live.claude_record(session, "findex", query)["correct"])
+        self.assertTrue(live.claude_record(session, "codaris", query)["correct"])
 
     def test_unexpected_harness_error_records_and_stops_instead_of_staying_pending(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -85,14 +85,14 @@ class EvidenceGuardsTests(unittest.TestCase):
 
     def test_codex_does_not_count_completed_error_results(self):
         query = {"id": "q", "expected": [["a.rs", 1]]}
-        events = [{"type": "item.completed", "item": {"type": "mcp_tool_call", "server": "findex", "status": "completed",
+        events = [{"type": "item.completed", "item": {"type": "mcp_tool_call", "server": "codaris", "status": "completed",
                    "result": {"isError": True}, "error": None}},
                   {"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 3}}]
-        record = live.codex_record(0, events, "findex", query)
+        record = live.codex_record(0, events, "codaris", query)
         self.assertFalse(record["valid"])
         self.assertEqual(record["mcp_calls"], 0)
         events[0]["item"]["result"] = {"content": [{"type": "text", "text": "Tool requires approval"}]}
-        self.assertFalse(live.codex_record(0, events, "findex", query)["valid"])
+        self.assertFalse(live.codex_record(0, events, "codaris", query)["valid"])
 
     def test_pending_attempt_is_persisted_and_resume_never_repeats_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -167,15 +167,15 @@ class EvidenceGuardsTests(unittest.TestCase):
                 after = local.tool_identity(fake)
             self.assertEqual(before["version"], "tool 1.0")
             self.assertNotEqual(before["sha256"], after["sha256"])
-            manifest = {"identity": {"tools": {"findex": before}, "corpora": {}}}
+            manifest = {"identity": {"tools": {"codaris": before}, "corpora": {}}}
             local.require_frozen_identity(manifest, manifest["identity"], root)
             with self.assertRaises(ValueError):
-                local.require_frozen_identity(manifest, {"tools": {"findex": after}, "corpora": {}}, root)
+                local.require_frozen_identity(manifest, {"tools": {"codaris": after}, "corpora": {}}, root)
             changed_version = dict(before, version="tool 2.0")
             with self.assertRaises(ValueError):
-                local.require_frozen_identity(manifest, {"tools": {"findex": changed_version}, "corpora": {}}, root)
+                local.require_frozen_identity(manifest, {"tools": {"codaris": changed_version}, "corpora": {}}, root)
             with self.assertRaises(ValueError):
-                local.require_frozen_identity(manifest, {"tools": {"findex": before}, "corpora": {"new": {}}}, root)
+                local.require_frozen_identity(manifest, {"tools": {"codaris": before}, "corpora": {"new": {}}}, root)
             with self.assertRaisesRegex(ValueError, "historical|Historical|legacy|Legacy"):
                 local.require_frozen_identity({}, manifest["identity"], root)
             (root / "local-results.json").write_text("historical measurement")

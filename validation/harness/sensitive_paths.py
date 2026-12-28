@@ -37,14 +37,14 @@ def main() -> None:
         "config/team.keystore", "config/vault.kdbx",
         "config/service-account.json", "config/firebase-adminsdk-prod.json",
     ]
-    with tempfile.TemporaryDirectory(prefix="findex-secret-boundary-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="codaris-secret-boundary-") as tmp:
         root = Path(tmp)
         project = root / "workspace"
         project.mkdir()
         env = os.environ.copy()
         state_dir = root / "state"
         state_dir.mkdir()
-        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+        env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         (project / "src").mkdir()
         (project / "src" / "legitimate.rs").write_text(
             "pub fn ordinary_navigation_marker() {}\n", encoding="utf-8"

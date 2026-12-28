@@ -3,7 +3,7 @@
   "model_calls": 0,
   "checks": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "exit_code": 0,
       "assertions": 3,
       "controls": [

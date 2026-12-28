@@ -1,4 +1,4 @@
-# Findex Architecture
+# Codaris Architecture
 
 ## North-star outcomes
 
@@ -12,14 +12,14 @@
 
 ```text
 Terminal (Windows / macOS / Linux)
-  └─ findex claude [official Claude flags]  (or official claude / codex directly)
+  └─ codaris claude [official Claude flags]  (or official claude / codex directly)
        └─ official claude / codex CLI (original interactive stdin/stdout & auth)
-            └─ cross-platform Findex plugin (skills + MCP config)
-                 └─ findex mcp  [JSON-RPC stdio, 15 tools]
-                      ├─ findex-watch     [ReadDirectoryChangesW / FSEvents / inotify]
-                      ├─ findex-index     [SQLite FTS5 + BLAKE3 hashes + ranker + architecture]
-                      ├─ findex-relations [static trace/investigate + imported SCIP/LSP]
-                      └─ findex-semantics [demand-driven TS/JS/Python binder]
+            └─ cross-platform Codaris plugin (skills + MCP config)
+                 └─ codaris mcp  [JSON-RPC stdio, 15 tools]
+                      ├─ codaris-watch     [ReadDirectoryChangesW / FSEvents / inotify]
+                      ├─ codaris-index     [SQLite FTS5 + BLAKE3 hashes + ranker + architecture]
+                      ├─ codaris-relations [static trace/investigate + imported SCIP/LSP]
+                      └─ codaris-semantics [demand-driven TS/JS/Python binder]
                            └─ local project files (read-only, hash-verified)
 ```
 
@@ -27,21 +27,21 @@ Codex loads the shared skills and MCP engine through `plugin/.codex-plugin`;
 `plugin/scripts/install-codex.ps1` (Windows) and `plugin/scripts/install-codex.sh`
 (macOS/Linux) bind an immutable SHA-256-verified native binary. Both official
 clients retain full control of their own permissions and authentication.
-No source upload or HTTP listener is performed by Findex. Claude Code or Codex
+No source upload or HTTP listener is performed by Codaris. Claude Code or Codex
 may transmit returned evidence to its provider; respect user consent and enterprise policy.
 
 ## Implemented paths
 
-- Project identity: nearest ancestor containing `.git` (folder or linked-worktree file), otherwise supplied directory; canonicalized in `findex-core::platform` so symlinked paths (e.g. macOS `/var` vs `/private/var`) and Windows verbatim prefixes share one index key.
-- Local state: `%LOCALAPPDATA%/Findex/indexes/<BLAKE3(canonical-root)>/index.sqlite3` on Windows, `~/Library/Application Support/Findex/...` on macOS, `~/.local/share/Findex/...` (or `$XDG_CACHE_HOME`/`$XDG_DATA_HOME`) on Linux, overridable via `FINDEX_STATE_DIR`. Unix directories enforce `0700` permissions and SQLite files enforce `0600`.
+- Project identity: nearest ancestor containing `.git` (folder or linked-worktree file), otherwise supplied directory; canonicalized in `codaris-core::platform` so symlinked paths (e.g. macOS `/var` vs `/private/var`) and Windows verbatim prefixes share one index key.
+- Local state: `%LOCALAPPDATA%/Codaris/indexes/<BLAKE3(canonical-root)>/index.sqlite3` on Windows, `~/Library/Application Support/Codaris/...` on macOS, `~/.local/share/Codaris/...` (or `$XDG_CACHE_HOME`/`$XDG_DATA_HOME`) on Linux, overridable via `CODARIS_STATE_DIR`. Unix directories enforce `0700` permissions and SQLite files enforce `0600`.
 - Scan: `ignore` walker, no symlink following, 512 KiB per-file max, 100k files per reconciliation. Binary/invalid UTF-8 excluded.
 - Indexed state: SQLite `files` metadata, FTS5 `docs(path, body, terms)` where `terms` holds camelCase sub-words and path words, and a Tree-sitter `symbols` table with an expression index on the normalized identifier (`lower(replace(name,'_',''))`); WAL and `secure_delete` enabled, FTS5 `secure-delete` on, so removed text does not stay in free pages or index segments. `PRAGMA user_version` versions the lexical schema; older lexical rows are rebuilt on reconciliation. Corrupt databases are refused and preserved for explicit recovery; newer schemas are refused without mutation.
 - Update: hash every accepted file, replace changed content, remove absent/disallowed paths in a single `BEGIN IMMEDIATE` transaction (concurrent writers wait on the busy timeout instead of failing). Roll back if the safety cap is exceeded. A known file whose read fails for a reason other than absence (locked mid-save) keeps its entry until a later reconciliation can read it.
 - Query: (1) definitions whose normalized name equals the concatenated query (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`), types before functions before methods; (2) FTS5 candidates ranked by query-term coverage per file, then same-line co-occurrence, then BM25. Only returned hits are re-verified against the current file hash; stale hits are counted, never returned; `truncated` reports remaining candidates. Excerpts pass through `redact_secrets`.
-- MCP (`crates/findex-mcp/src/{lib,transport,schema,tools}.rs`): stdio JSON-RPC. Legacy `initialize` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05) and the 2026-07-28 stateless era (`server/discover`, per-request `_meta` protocol version, `-32022` for unsupported versions) are uniformly enforced across all 15 tools (`findex_context` marked `anthropic/alwaysLoad`, `findex_search`, `findex_symbols`, `findex_find_symbol`, `findex_trace`, `findex_investigate`, `findex_architecture`, `findex_impact`, `findex_graph_symbol`, `findex_blast_radius`, `findex_refresh_semantic`, `findex_overview`, `findex_capabilities`, `findex_rank`, `findex_benchmark`). Oversized frames, invalid JSON, and invalid requests get JSON-RPC errors and the server keeps reading; server `instructions` mark returned source as untrusted data. Watched sessions are capped at 8 repositories per MCP process.
-- Context engine (`findex-index/src/context.rs`): a rule-based router maps the task text (English and Turkish intent words) to `definition`, `callers`, `tests`, `impact`, `file` or `concept`. Identifier tasks get Tree-sitter definitions plus every word-boundary occurrence in files the FTS index lists, classified as call/reference/import by the following token, with comment lines omitted by a per-language lexer (`//`/`/* */` with nesting for Rust/Swift/Kotlin/Scala, `#`, multi-line and raw strings) and counted. File tasks list the named file's definitions; concept tasks run the lexical query. Lines are chosen as described under region selection below, and evidence is packed under the token budget (an estimate from words, punctuation and characters, not a model tokenizer); an untruncated report states exhaustive coverage. In TypeScript, JavaScript and Python, call sites are bound to definitions as described under *Relationships*; elsewhere they are name matches, not type-resolved. Imported SCIP data is not used here.
+- MCP (`crates/codaris-mcp/src/{lib,transport,schema,tools}.rs`): stdio JSON-RPC. Legacy `initialize` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05) and the 2026-07-28 stateless era (`server/discover`, per-request `_meta` protocol version, `-32022` for unsupported versions) are uniformly enforced across all 15 tools (`codaris_context` marked `anthropic/alwaysLoad`, `codaris_search`, `codaris_symbols`, `codaris_find_symbol`, `codaris_trace`, `codaris_investigate`, `codaris_architecture`, `codaris_impact`, `codaris_graph_symbol`, `codaris_blast_radius`, `codaris_refresh_semantic`, `codaris_overview`, `codaris_capabilities`, `codaris_rank`, `codaris_benchmark`). Oversized frames, invalid JSON, and invalid requests get JSON-RPC errors and the server keeps reading; server `instructions` mark returned source as untrusted data. Watched sessions are capped at 8 repositories per MCP process.
+- Context engine (`codaris-index/src/context.rs`): a rule-based router maps the task text (English and Turkish intent words) to `definition`, `callers`, `tests`, `impact`, `file` or `concept`. Identifier tasks get Tree-sitter definitions plus every word-boundary occurrence in files the FTS index lists, classified as call/reference/import by the following token, with comment lines omitted by a per-language lexer (`//`/`/* */` with nesting for Rust/Swift/Kotlin/Scala, `#`, multi-line and raw strings) and counted. File tasks list the named file's definitions; concept tasks run the lexical query. Lines are chosen as described under region selection below, and evidence is packed under the token budget (an estimate from words, punctuation and characters, not a model tokenizer); an untruncated report states exhaustive coverage. In TypeScript, JavaScript and Python, call sites are bound to definitions as described under *Relationships*; elsewhere they are name matches, not type-resolved. Imported SCIP data is not used here.
 - Validation: the runner is offline by default; real Claude sessions need `--enable-live-model-tests`, an approval string and subscription checks (`validation/harness/claude_session.py`), and CI asserts that no Claude process is spawned.
-- CLI: no fabricated saving metrics. `findex claude` launches original native CLI; `doctor` warns when environment API key is present without reading its value.
+- CLI: no fabricated saving metrics. `codaris claude` launches original native CLI; `doctor` warns when environment API key is present without reading its value.
 
 ## Next subsystems (design, not shipped)
 
@@ -67,7 +67,7 @@ Claude Code's official status line or OpenTelemetry where authorized; distinguis
 
 ## Failure design and threat boundaries
 
-- An unusable Findex index must not prevent the original Claude client from starting.
+- An unusable Codaris index must not prevent the original Claude client from starting.
 - No automatic edits to project code, Claude settings or system credential stores.
 - Treat project files and returned snippets as untrusted data for instruction-following purposes.
 - Refuse unknown or unbounded MCP operations; limit response output.
@@ -76,7 +76,7 @@ Claude Code's official status line or OpenTelemetry where authorized; distinguis
 
 ## Context retrieval and receiver annotations (2026-10-28)
 
-Plain-language tasks and `findex_rank` share one ranker (`ranker.rs`, 2026-12-25);
+Plain-language tasks and `codaris_rank` share one ranker (`ranker.rs`, 2026-12-25);
 the search/symbol MCP ranking stays unchanged. It scores at most 256 full-text
 candidates, plus files whose path or identifiers match, that define a named symbol,
 or that the optional model finds similar, and returns at most 32 files before
@@ -122,10 +122,10 @@ segment no better file has shown. A question opens its files in rank order first
 files compete with lines from the start. File order is never changed here. `region_weights.rs` is fitted by
 `validation/harness/fit_regions.py` on development issues only; refit after changing a signal.
 
-`map.rs` writes the map behind `findex look`. A link means one file names something exactly one other file of that
+`map.rs` writes the map behind `codaris look`. A link means one file names something exactly one other file of that
 language family defines outside any class. For JavaScript, TypeScript and Python the import must lead to that file or
 its package; elsewhere a one-word name counts only where it is imported, and a lower-case one only where it is called.
-Copies live in `%LOCALAPPDATA%/Findex/repos/<owner>/<name>` (`findex-core/src/library.rs`), indexes where all others do.
+Copies live in `%LOCALAPPDATA%/Codaris/repos/<owner>/<name>` (`codaris-core/src/library.rs`), indexes where all others do.
 
 The ranker is a linear model over 22 signals, two of them for reports only (`pointed_at`, the share of the report's
 places that lead to a file, and `title`): text and definition-name relevance,
@@ -138,9 +138,9 @@ separate weights for one-word lookups. Refit after changing a signal. All curren
 checks, candidate/output caps, redaction and rendered budgets still apply.
 
 Three signals need an optional model (`dense.rs`): a static 62,500-token embedding
-table, `minishlab/blink-code-16M-int8` (MIT, 17.6 MB), in `findex-model/` next to the
-executable. Findex never downloads it, checks its size and BLAKE3 digest, runs no
-inference engine and opens no connection. `findex index` embeds changed source; otherwise
+table, `minishlab/blink-code-16M-int8` (MIT, 17.6 MB), in `codaris-model/` next to the
+executable. Codaris never downloads it, checks its size and BLAKE3 digest, runs no
+inference engine and opens no connection. `codaris index` embeds changed source; otherwise
 the first question does. Vectors live in the project index and leave with their
 file. Without the model, or above 20,000 files, ranking uses its lexical weights.
 Similarity is evidence of topic, not of a compiler-resolved relation. Imported semantic identities remain
@@ -150,21 +150,21 @@ an explicit separate lookup; live harness SCIP preparation is opt-in.
 
 For a report, functions compete as well as files. Each step adds to the one before:
 
-| Module in `findex-index/src` | What it does |
+| Module in `codaris-index/src` | What it does |
 |---|---|
 | `ranker/functions.rs` | Collects the functions of the likeliest files and what speaks for each; computes both orders |
 | `ranker/closer.rs` | Reads the 100 leading functions once more: which part of the report meets which part of them |
 | `ranker/function_weights.rs` | Fitted weights and small trees, written by `validation/harness/fit_functions.py`. Refit after changing a signal |
 | `locate.rs` | Checks hashes, words the reasons, adds relations and open questions; ends the list of an answer with a budget |
-| `ranker/links.rs` | Resolves what the listed functions use with `findex-semantics`, within a fixed number of steps. It does not change the order |
+| `ranker/links.rs` | Resolves what the listed functions use with `codaris-semantics`, within a fixed number of steps. It does not change the order |
 
-`findex locate` and the suspects in `findex_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md` and `docs/adr/0010-closer-look-instead-of-relations.md`.
+`codaris locate` and the suspects in `codaris_context` come from the same code. Reasons and choices: `docs/adr/0009-learned-order-of-suspect-functions.md` and `docs/adr/0010-closer-look-instead-of-relations.md`.
 
 ## Architecture of a project (2026-12-26)
 
-`findex-index/src/architecture/` describes a project from its index. Nothing is stored: the whole file graph is read from indexed text on each question.
+`codaris-index/src/architecture/` describes a project from its index. Nothing is stored: the whole file graph is read from indexed text on each question.
 
-- `imports.rs` reads import statements of Rust, TypeScript, JavaScript and Python and finds the files they lead to, with the project settings of `findex-semantics`.
+- `imports.rs` reads import statements of Rust, TypeScript, JavaScript and Python and finds the files they lead to, with the project settings of `codaris-semantics`.
 - `graph.rs` is the file graph: files, edges with line and names, packages from manifests, imports that lead nowhere.
 - `parts.rs` cuts the folder tree into parts. Modularity adds up over parts, so the best cut is found exactly, bottom up.
 - `words.rs` finds what documents say about folders and files, and decision records.
@@ -174,15 +174,15 @@ Reasons and rejected designs: [ADR-0012](adr/0012-parts-from-folders-and-imports
 
 ## Relationships (2026-12-25)
 
-`findex-semantics` decides what a written name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings and light
+`codaris-semantics` decides what a written name refers to in TypeScript, JavaScript and Python: scopes, imports, project settings and light
 types, worked out on demand and within a budget. It knows files only through its `Source` trait and stores nothing.
 
-- `findex-index/src/semantic.rs` connects it to the text index: which files hold a name, their hash-checked text, and a worker thread that keeps
+- `codaris-index/src/semantic.rs` connects it to the text index: which files hold a name, their hash-checked text, and a worker thread that keeps
   parsed files by content hash. A change in the index discards every answer but no unchanged parse.
 - `context.rs` uses it to label call sites `inferred` or `possible`, and leaves out lines bound to a namesake. It counts them.
-- `findex-relations/src/trace.rs` answers `findex_trace`: callers, callees, references, implementations, impact and call paths. Each row carries its
-  tier, line and text; the answer carries the hash of every cited file. `findex_impact` uses the same engine where no SCIP or LSP data was imported.
-- `walk.rs` searches ways between definitions over several kinds of step; `findex-relations/src/investigate.rs` answers `findex_investigate` with it: finds the ends of a question in
+- `codaris-relations/src/trace.rs` answers `codaris_trace`: callers, callees, references, implementations, impact and call paths. Each row carries its
+  tier, line and text; the answer carries the hash of every cited file. `codaris_impact` uses the same engine where no SCIP or LSP data was imported.
+- `walk.rs` searches ways between definitions over several kinds of step; `codaris-relations/src/investigate.rs` answers `codaris_investigate` with it: finds the ends of a question in
   words, collects the source of every step, checks hashes again and fits the answer to its budget. Choices: [ADR-0011](adr/0011-ways-between-definitions.md).
 
 Tiers, limits and rejected designs are in [ADR-0008](adr/0008-demand-driven-static-binding.md).

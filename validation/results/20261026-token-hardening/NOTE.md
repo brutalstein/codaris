@@ -2,7 +2,7 @@
 
 48 deterministic dev queries (12 per corpus), separate from the 115 held-out
 queries. `dev-payload-prototype.json` measures an offline matrix transformation
-of real native Findex JSON and asserts exact roundtrips. Mean 397.35 tokens
+of real native Codaris JSON and asserts exact roundtrips. Mean 397.35 tokens
 becomes 321.58 (19.1% fewer). This was format selection, not held-out proof or
 model-session usage. Production format verification and competitor results are
 in `../20261027-payload-cost-v2/`.

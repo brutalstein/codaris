@@ -18,7 +18,7 @@ existing environment/key material patterns.
 
 **Deliberate trade-off:** Some nonsecret development configuration in these
 locations will not be indexed. Claude's built-in tools remain available,
-subject to the user's permissions. Findex must not silently bypass the
+subject to the user's permissions. Codaris must not silently bypass the
 restriction for additional recall.
 
 Tests: core path classification, Rust regression injecting a hash-matching

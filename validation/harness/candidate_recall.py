@@ -6,7 +6,7 @@ the Rust source, not copied; words are lowercased before the 12-term cap), and
 the raw FTS5 BM25 order is read from the index. Per task:
   raw_rank    gold position in the raw BM25 order over every match
   in_window   raw_rank <= WINDOW (the 128 candidates the reranker sees)
-  final_rank  gold position in `findex context --json` (ranked + evidence)
+  final_rank  gold position in `codaris context --json` (ranked + evidence)
 A miss is then one of: never-matched (vocabulary gap), outside-window
 (candidate recall) or in-window-misordered (reranker).
 Usage: candidate_recall.py [--dataset PATH] [--out DIR] [--split dev|test]
@@ -23,12 +23,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import REPO, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import REPO, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 from issues import HISTORY
 from localization import freeze_binary, split
 
 WINDOW = 128
-CONTEXT_RS = REPO / "crates" / "findex-index" / "src" / "context.rs"
+CONTEXT_RS = REPO / "crates" / "codaris-index" / "src" / "context.rs"
 
 
 def rust_list(text: str, name: str) -> set[str]:
@@ -121,7 +121,7 @@ def main() -> int:
     out = results_dir(args.out)
     text = CONTEXT_RS.read_text(encoding="utf-8")
     stop = rust_list(text, "STOPWORDS") | rust_list(text, "CALLER_WORDS") | rust_list(text, "TEST_WORDS")
-    exe, digest = freeze_binary(findex_binary("current"))
+    exe, digest = freeze_binary(codaris_binary("current"))
     write_json(out / "manifest.json", {"binary_sha256": digest, "dataset": args.dataset.name, "split": args.split})
     log = CommandLog(out)
     scratch = (WORK / "candidate-recall" / out.name).resolve()

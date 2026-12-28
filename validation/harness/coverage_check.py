@@ -1,14 +1,14 @@
-"""Verify the `coverage` claim of `findex context` against `git grep -w`.
+"""Verify the `coverage` claim of `codaris context` against `git grep -w`.
 
-For every distinct name in the frozen golden set, `findex context` is asked
+For every distinct name in the frozen golden set, `codaris context` is asked
 "callers of `name`". When the report is not truncated and carries a coverage
 line, it claims to show every code occurrence of the name in the indexed
 files, omitting only the comment lines it counts. Truth: `git grep -n -w`
-over the files Findex admits (golden.admitted_files). A grep line is covered
-when Findex lists it or it lies inside a listed definition span. The claim
+over the files Codaris admits (golden.admitted_files). A grep line is covered
+when Codaris lists it or it lies inside a listed definition span. The claim
 holds for a name when every uncovered line is a comment by this checker's own
 whole-file lexer (Python: the stdlib `tokenize`; other languages: a scanner
-written independently of Findex's per-line rule), their number equals the
+written independently of Codaris's per-line rule), their number equals the
 omitted-comment count, and only reported method-syntax and external-crate
 lines are otherwise missing (their number equals the reported exclusions).
 Usage: coverage_check.py [--corpora ripgrep,tokio,...]  -> coverage_check.json
@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tokenize
 
-from common import CORPORA, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import CORPORA, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 from golden import admitted_files
 
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{2,}$")
@@ -207,7 +207,7 @@ def main() -> int:
     log = CommandLog(out)
     rows = [json.loads(line) for line in (VALIDATION / "golden" / "symbol_navigation.jsonl").open(encoding="utf-8")]
     corpora = args.corpora.split(",") if args.corpora else sorted({r["corpus"] for r in rows})
-    exe = findex_binary("current")
+    exe = codaris_binary("current")
     result = {"status": "EXECUTED", "truth": "git grep -n -w -I -F over golden.admitted_files; comments by "
               "tokenize (Python) or an independent whole-file scanner", "corpora": {}}
     for corpus in corpora:

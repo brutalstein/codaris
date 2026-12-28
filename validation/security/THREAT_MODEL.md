@@ -1,7 +1,7 @@
-# Findex Security Threat Model
+# Codaris Security Threat Model
 
-Scope: findex-cli, findex-mcp, findex-index, findex-core, findex-relations,
-findex-syntax, findex-watch. Windows-first native Rust project, MIT license,
+Scope: codaris-cli, codaris-mcp, codaris-index, codaris-core, codaris-relations,
+codaris-syntax, codaris-watch. Windows-first native Rust project, MIT license,
 version 0.2.0.
 
 ## Trust Boundaries
@@ -16,7 +16,7 @@ version 0.2.0.
 ## Threats and Mitigations
 
 ### T1 — Path traversal outside project root
-**Condition:** Attacker-controlled `path` argument in `findex_graph_symbol`, `findex_impact`, `findex_blast_radius` resolves outside the indexed project.
+**Condition:** Attacker-controlled `path` argument in `codaris_graph_symbol`, `codaris_impact`, `codaris_blast_radius` resolves outside the indexed project.
 **Mitigation:** `normalized_relative_key()` rejects `..` components, absolute paths, and empty components. All path inputs go through this check before SQLite key construction.
 **Status:** Mitigated.
 
@@ -37,7 +37,7 @@ version 0.2.0.
 
 ### T5 — Corrupt index silently erased
 **Condition:** SQLite reports database corruption and an automatic rebuild deletes forensic evidence.
-**Mitigation:** `connect()` fails closed on `NotADatabase`/`DatabaseCorrupt` with an actionable error; the corrupt file is preserved. Operator must run `findex forget` + `findex index` to rebuild.
+**Mitigation:** `connect()` fails closed on `NotADatabase`/`DatabaseCorrupt` with an actionable error; the corrupt file is preserved. Operator must run `codaris forget` + `codaris index` to rebuild.
 **Status:** Mitigated.
 
 ### T6 — Excessive source bytes read into memory
@@ -62,11 +62,11 @@ version 0.2.0.
 | S1 | Evidence text can contain code-fence delimiters (```) or markdown special chars that break rendering or inject instructions. | Medium | Escape code fences and leading markdown-indicating characters in `render_evidence()` and `render_json()` text fields. |
 | S2 | `redact_secrets()` misses provider-specific formats (Azure connection strings, GCP service account email patterns, Datadog, Stripe, SendGrid, Slack webhook URLs). | Low | Add patterns for Azure, GCP, Datadog, Stripe, SendGrid, Slack webhooks. |
 | S3 | No documented threat model or security review findings record. | Low | Maintain `validation/security/THREAT_MODEL.md` (this file). |
-| S4 | MCP `findex_context` JSON output includes raw `text` that could be interpreted as instructions by a downstream model. | Medium | Same fix as S1: sanitize text before JSON emission. |
+| S4 | MCP `codaris_context` JSON output includes raw `text` that could be interpreted as instructions by a downstream model. | Medium | Same fix as S1: sanitize text before JSON emission. |
 
 ## Non-Goals (out of scope for v0.2.0)
 
 - End-to-end encryption of index at rest (derived cache, operator-controlled directory).
 - Type-resolved call graph (requires LSP/SCIP import; explicitly opt-in).
 - Semantic/embedding search (explicitly not used; lexical only).
-- Network exfiltration (Findex makes zero network calls; `models_or_network_calls_per_query: 0`).
+- Network exfiltration (Codaris makes zero network calls; `models_or_network_calls_per_query: 0`).

@@ -29,7 +29,7 @@ def main() -> None:
     opts = parser.parse_args()
     executable = opts.executable.resolve(strict=True)
     evidence = {"status": "NOT_RUN", "model_calls": 0, "tests": {}}
-    with tempfile.TemporaryDirectory(prefix="findex-project-overview-") as directory:
+    with tempfile.TemporaryDirectory(prefix="codaris-project-overview-") as directory:
         tmp = Path(directory)
         project = tmp / "New project with spaces"
         project.mkdir()
@@ -49,7 +49,7 @@ def main() -> None:
         env = os.environ.copy()
         state_dir = tmp / "local state"
         state_dir.mkdir()
-        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+        env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
         report = run(executable, project, env, "overview")
         assert report.returncode == 0, report.stderr
         data = json.loads(report.stdout)
@@ -74,14 +74,14 @@ def main() -> None:
              "params": {"protocolVersion": "2025-11-25"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-             "params": {"name": "findex_overview", "arguments": {}}},
+             "params": {"name": "codaris_overview", "arguments": {}}},
         ]
         response = run(executable, project, env, "mcp", payload="\n".join(
             json.dumps(x, separators=(",", ":")) for x in messages) + "\n")
         assert response.returncode == 0, response.stderr
         replies = [json.loads(line) for line in response.stdout.splitlines() if line.strip()]
         assert len(replies) == 3, replies
-        assert "findex_overview" in {
+        assert "codaris_overview" in {
             tool["name"] for tool in replies[1]["result"]["tools"]
         }
         assert replies[2]["result"]["isError"] is False, replies[2]

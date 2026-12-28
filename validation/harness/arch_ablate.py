@@ -1,4 +1,4 @@
-"""What each piece of Findex's cut is worth, on saved groupings and graphs: arch_ablate.py GROUPS_DIR GRAPHS_DIR
+"""What each piece of Codaris's cut is worth, on saved groupings and graphs: arch_ablate.py GROUPS_DIR GRAPHS_DIR
    (fresh projects) or arch_ablate.py GROUPS_DIR PROCESSED --academic. A Python twin of parts.rs; `product` must score as it does."""
 import collections, csv, gzip, json, pathlib, sys
 
@@ -106,7 +106,7 @@ def main():
         pairs = sorted({(min(a, b), max(a, b)) for a, b in edges if a in known and b in known and a != b})
         for way, run in WAYS.items():
             rows[way][name] = metrics.score(run(files, pairs, packages), saved["truth"])
-        rows["product (Rust)"][name] = metrics.score(saved["groups"]["findex"], saved["truth"])
+        rows["product (Rust)"][name] = metrics.score(saved["groups"]["codaris"], saved["truth"])
     print("| Variant | pair F1 | against product | ARI | MoJoFM | c2c | groups |\n|---|---:|---:|---:|---:|---:|---:|")
     base = rows["product"]
     for way, row in rows.items():

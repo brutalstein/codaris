@@ -6,7 +6,7 @@ Windows 11 Pro 10.0.26200. Single machine; small differences are noise.
 ## Cold-index peak memory (REMAINING_LIMITATIONS #17) — root-caused
 
 Run: `validation/results/20261012T103253Z-599cd1e65674/memory_ablation.json`.
-vscode 1.94 (6,877 files), `findex index` on fresh state, 3 cold reps each.
+vscode 1.94 (6,877 files), `codaris index` on fresh state, 3 cold reps each.
 
 | Build | Peak working set (MiB), 3 reps | Median | Wall (s) |
 |---|---|---|---|
@@ -32,12 +32,12 @@ optimised in this campaign.
 | Metric | Value | Source |
 |---|---|---|
 | vscode cold index, main vs head | 14.9–33.1 s vs 14.1–15.9 s (no regression; first main rep includes a cold disk cache) | ablation run |
-| `findex context` latency, 65 tasks × 4 corpora (index warm, includes process start and reconcile) | p50 0.114 s, p95 0.152 s, max 0.587 s | `20261012T101245Z-3a2e7de81241/localization.json` |
-| `findex search` (main) on the same tasks | p50 0.111 s, p95 0.146 s | same |
+| `codaris context` latency, 65 tasks × 4 corpora (index warm, includes process start and reconcile) | p50 0.114 s, p95 0.152 s, max 0.587 s | `20261012T101245Z-3a2e7de81241/localization.json` |
+| `codaris search` (main) on the same tasks | p50 0.111 s, p95 0.146 s | same |
 | `git grep -w` per title word, summed | p50 0.257 s, p95 0.452 s | same |
-| `findex context --json` output size, budget 8000 | p50 4.1 KB, p95 6.5 KB, max 41.8 KB (JSON fields are not budgeted; the rendered text that MCP returns is) | same |
-| Release binary size | 13.02 MB (main 12.85 MB, +1.3 %) | `findex.exe` |
-| Index schema / DB size | unchanged: vNext adds no tables or columns | code review of `findex-index` |
+| `codaris context --json` output size, budget 8000 | p50 4.1 KB, p95 6.5 KB, max 41.8 KB (JSON fields are not budgeted; the rendered text that MCP returns is) | same |
+| Release binary size | 13.02 MB (main 12.85 MB, +1.3 %) | `codaris.exe` |
+| Index schema / DB size | unchanged: vNext adds no tables or columns | code review of `codaris-index` |
 
 ## Not measured in this campaign
 

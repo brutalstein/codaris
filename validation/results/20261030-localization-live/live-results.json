@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "fmt-2116:findex",
+      "key": "fmt-2116:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "fmt-2116",
       "status": "complete",
       "valid": true,
@@ -39,13 +39,13 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_context",
           "Read",
           "Grep",
           "Grep",
           "Read",
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
           "Grep",
           "Grep",
           "Grep",
@@ -58,17 +58,17 @@
         "files_read": 2,
         "tool_result_bytes": 50312,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"Unable to get FMT_COMPILE to compile on ESP32\", \"budget_tokens\": 1200}"
           },
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"ESP32 platform support compilation errors\", \"budget_tokens\": 1200}"
           },
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"What compiler flags or defines are used for ESP32 embedded system configuration\", \"budget_tokens\": 1200}"
           }
         ],
@@ -77,25 +77,25 @@
         "read_calls": 3,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -194,7 +194,7 @@
         "files_read": 3,
         "tool_result_bytes": 72181,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 8,
         "read_calls": 6,
@@ -206,7 +206,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -305,7 +305,7 @@
         "files_read": 3,
         "tool_result_bytes": 35552,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 2,
         "builtin_search_calls": 6,
         "read_calls": 6,
@@ -317,7 +317,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -424,13 +424,13 @@
         "files_read": 5,
         "tool_result_bytes": 32919,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 20,
         "read_calls": 7,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -464,9 +464,9 @@
       "stderr_tail": ""
     },
     {
-      "key": "fmt-3688:findex",
+      "key": "fmt-3688:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "fmt-3688",
       "status": "complete",
       "valid": true,
@@ -502,7 +502,7 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
           "Read"
         ],
         "tool_call_count": 2,
@@ -510,9 +510,9 @@
         "files_read": 1,
         "tool_result_bytes": 2843,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"Incorrect call to fflush() inside write_console()\", \"budget_tokens\": 1200}"
           }
         ],
@@ -521,25 +521,25 @@
         "read_calls": 1,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -633,7 +633,7 @@
         "files_read": 5,
         "tool_result_bytes": 18901,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 4,
         "read_calls": 5,
@@ -645,7 +645,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -744,7 +744,7 @@
         "files_read": 0,
         "tool_result_bytes": 23798,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 0,
         "read_calls": 0,
@@ -756,7 +756,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -850,13 +850,13 @@
         "files_read": 1,
         "tool_result_bytes": 68936,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 11,
         "read_calls": 2,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -893,9 +893,9 @@
       ]
     },
     {
-      "key": "requests-1070:findex",
+      "key": "requests-1070:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests-1070",
       "status": "complete",
       "valid": true,
@@ -931,16 +931,16 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context"
+          "mcp__codaris__codaris_context"
         ],
         "tool_call_count": 1,
         "mcp_call_count": 1,
         "files_read": 0,
         "tool_result_bytes": 6825,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"On redirect (302) params are doubled\"}"
           }
         ],
@@ -949,25 +949,25 @@
         "read_calls": 0,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -1062,7 +1062,7 @@
         "files_read": 3,
         "tool_result_bytes": 50555,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 4,
         "read_calls": 3,
@@ -1074,7 +1074,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1166,7 +1166,7 @@
         "files_read": 3,
         "tool_result_bytes": 54160,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 0,
         "read_calls": 3,
@@ -1178,7 +1178,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1281,13 +1281,13 @@
         "files_read": 2,
         "tool_result_bytes": 26615,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 18,
         "read_calls": 6,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1322,9 +1322,9 @@
       ]
     },
     {
-      "key": "requests-3844:findex",
+      "key": "requests-3844:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests-3844",
       "status": "invalid",
       "valid": false,
@@ -1360,12 +1360,12 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_search",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_search",
           "Read",
           "Grep",
           "Grep",
@@ -1386,29 +1386,29 @@
         "files_read": 1,
         "tool_result_bytes": 38270,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"HTTPS proxy connection not initialized if first request is chunked\", \"budget_tokens\": 1200}"
           },
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"chunked HTTPS proxy connection initialization first request\", \"budget_tokens\": 1500}"
           },
           {
-            "tool": "mcp__findex__findex_search",
+            "tool": "mcp__codaris__codaris_search",
             "input": "{\"pattern\": \"proxy_manager_for HTTPS\", \"head_limit\": \"50\"}"
           },
           {
-            "tool": "mcp__findex__findex_search",
+            "tool": "mcp__codaris__codaris_search",
             "input": "{\"pattern\": \"proxy_manager_for HTTPS\", \"head_limit\": \"20\"}"
           },
           {
-            "tool": "mcp__findex__findex_search",
+            "tool": "mcp__codaris__codaris_search",
             "input": "{\"pattern\": \"proxy_manager_for\", \"head_limit\": \"20\"}"
           },
           {
-            "tool": "mcp__findex__findex_search",
+            "tool": "mcp__codaris__codaris_search",
             "input": "{\"pattern\": \"proxy_manager_for\"}"
           }
         ],
@@ -1417,25 +1417,25 @@
         "read_calls": 5,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -1534,7 +1534,7 @@
         "files_read": 1,
         "tool_result_bytes": 53495,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 8,
         "read_calls": 6,
@@ -1546,7 +1546,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1646,7 +1646,7 @@
         "files_read": 1,
         "tool_result_bytes": 48653,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 8,
         "read_calls": 2,
@@ -1658,7 +1658,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1771,13 +1771,13 @@
         "files_read": 3,
         "tool_result_bytes": 48939,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 24,
         "read_calls": 11,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -1811,9 +1811,9 @@
       "stderr_tail": ""
     },
     {
-      "key": "ripgrep-2694:findex",
+      "key": "ripgrep-2694:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "ripgrep-2694",
       "status": "complete",
       "valid": true,
@@ -1849,7 +1849,7 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
           "Grep",
           "Grep",
           "Grep",
@@ -1870,9 +1870,9 @@
         "files_read": 4,
         "tool_result_bytes": 22460,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"consider adding an rg: prefix all error messages\", \"budget_tokens\": 1200}"
           }
         ],
@@ -1881,25 +1881,25 @@
         "read_calls": 5,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -1996,7 +1996,7 @@
         "files_read": 4,
         "tool_result_bytes": 53826,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 7,
         "read_calls": 4,
@@ -2008,7 +2008,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2105,7 +2105,7 @@
         "files_read": 3,
         "tool_result_bytes": 50139,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 9,
         "read_calls": 3,
@@ -2117,7 +2117,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2216,13 +2216,13 @@
         "files_read": 7,
         "tool_result_bytes": 47638,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 14,
         "read_calls": 7,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2259,9 +2259,9 @@
       ]
     },
     {
-      "key": "ripgrep-2122:findex",
+      "key": "ripgrep-2122:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "ripgrep-2122",
       "status": "complete",
       "valid": true,
@@ -2297,7 +2297,7 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
           "Grep",
           "Read",
           "Read",
@@ -2309,9 +2309,9 @@
         "files_read": 2,
         "tool_result_bytes": 21928,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"Reading fifo: Output is buffered until fifo writer closes\", \"budget_tokens\": 1200}"
           }
         ],
@@ -2320,25 +2320,25 @@
         "read_calls": 2,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -2439,7 +2439,7 @@
         "files_read": 5,
         "tool_result_bytes": 73489,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 10,
         "read_calls": 6,
@@ -2451,7 +2451,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2552,7 +2552,7 @@
         "files_read": 2,
         "tool_result_bytes": 53948,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 0,
         "read_calls": 3,
@@ -2564,7 +2564,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2666,13 +2666,13 @@
         "files_read": 5,
         "tool_result_bytes": 108864,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 15,
         "read_calls": 7,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -2708,9 +2708,9 @@
       ]
     },
     {
-      "key": "zod-2184:findex",
+      "key": "zod-2184:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "zod-2184",
       "status": "invalid",
       "valid": false,
@@ -2746,7 +2746,7 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
+          "mcp__codaris__codaris_context",
           "Grep",
           "Grep",
           "Grep",
@@ -2772,9 +2772,9 @@
         "files_read": 3,
         "tool_result_bytes": 43429,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"Prisma XOR with Zod > 3.21.1 not working\", \"budget_tokens\": 1200}"
           }
         ],
@@ -2783,25 +2783,25 @@
         "read_calls": 5,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -2901,7 +2901,7 @@
         "files_read": 3,
         "tool_result_bytes": 56547,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 8,
         "read_calls": 5,
@@ -2913,7 +2913,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -3014,7 +3014,7 @@
         "files_read": 1,
         "tool_result_bytes": 49564,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 7,
         "read_calls": 2,
@@ -3026,7 +3026,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -3135,13 +3135,13 @@
         "files_read": 4,
         "tool_result_bytes": 38907,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 19,
         "read_calls": 10,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -3177,9 +3177,9 @@
       "stderr_tail": ""
     },
     {
-      "key": "zod-1046:findex",
+      "key": "zod-1046:codaris",
       "client": "claude",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "zod-1046",
       "status": "invalid",
       "valid": false,
@@ -3215,9 +3215,9 @@
           }
         },
         "tool_calls": [
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
           "Grep",
           "Grep",
           "Grep",
@@ -3241,17 +3241,17 @@
         "files_read": 4,
         "tool_result_bytes": 33218,
         "first_evidence_tool_call": null,
-        "findex_inputs": [
+        "codaris_inputs": [
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \".required() doesn't remove optional flag from the result of .nullish()\", \"budget_tokens\": 1500}"
           },
           {
-            "tool": "mcp__findex__findex_context",
+            "tool": "mcp__codaris__codaris_context",
             "input": "{\"task\": \"ZodOptional required method nullish implementation optional flag\", \"budget_tokens\": 2000}"
           },
           {
-            "tool": "mcp__findex__findex_find_symbol",
+            "tool": "mcp__codaris__codaris_find_symbol",
             "input": "{\"query\": \"required\"}"
           }
         ],
@@ -3260,25 +3260,25 @@
         "read_calls": 5,
         "init_mcp_servers": [
           {
-            "name": "findex",
+            "name": "codaris",
             "status": "connected",
             "source": "dynamic"
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [
-          "mcp__findex__findex_benchmark",
-          "mcp__findex__findex_blast_radius",
-          "mcp__findex__findex_capabilities",
-          "mcp__findex__findex_context",
-          "mcp__findex__findex_find_symbol",
-          "mcp__findex__findex_graph_symbol",
-          "mcp__findex__findex_impact",
-          "mcp__findex__findex_overview",
-          "mcp__findex__findex_rank",
-          "mcp__findex__findex_refresh_semantic",
-          "mcp__findex__findex_search",
-          "mcp__findex__findex_symbols"
+        "init_tools_codaris": [
+          "mcp__codaris__codaris_benchmark",
+          "mcp__codaris__codaris_blast_radius",
+          "mcp__codaris__codaris_capabilities",
+          "mcp__codaris__codaris_context",
+          "mcp__codaris__codaris_find_symbol",
+          "mcp__codaris__codaris_graph_symbol",
+          "mcp__codaris__codaris_impact",
+          "mcp__codaris__codaris_overview",
+          "mcp__codaris__codaris_rank",
+          "mcp__codaris__codaris_refresh_semantic",
+          "mcp__codaris__codaris_search",
+          "mcp__codaris__codaris_symbols"
         ],
         "init_plugins": [
           {
@@ -3375,7 +3375,7 @@
         "files_read": 2,
         "tool_result_bytes": 24286,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 6,
         "read_calls": 7,
@@ -3387,7 +3387,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -3488,7 +3488,7 @@
         "files_read": 3,
         "tool_result_bytes": 26980,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 1,
         "builtin_search_calls": 6,
         "read_calls": 7,
@@ -3500,7 +3500,7 @@
           }
         ],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",
@@ -3605,13 +3605,13 @@
         "files_read": 4,
         "tool_result_bytes": 34220,
         "first_evidence_tool_call": null,
-        "findex_inputs": [],
+        "codaris_inputs": [],
         "toolsearch_calls": 0,
         "builtin_search_calls": 19,
         "read_calls": 7,
         "init_mcp_servers": [],
         "init_model": "claude-haiku-4-5-20251001",
-        "init_tools_findex": [],
+        "init_tools_codaris": [],
         "init_plugins": [
           {
             "name": "agents-md",

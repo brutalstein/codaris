@@ -26,7 +26,7 @@ secure-delete cost on large deletions was not isolated (UNVERIFIED).
 
 ## Context budget (A8)
 
-`findex context` on 40 ripgrep golden names × 2 tasks (callers, definition),
+`codaris context` on 40 ripgrep golden names × 2 tasks (callers, definition),
 rendered text length / 4 vs. requested budget, before the fix (`01ff624`):
 
 | Budget | p50 | p95 | max | reports over budget |

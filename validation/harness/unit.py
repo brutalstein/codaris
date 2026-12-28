@@ -27,7 +27,7 @@ def main() -> int:
     steps = [("fmt", ["cargo", "fmt", "--all", "--", "--check"]),
              ("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"]),
              ("test", ["cargo", "test", "--workspace", "--all-targets", "--locked", "--no-fail-fast"]),
-             ("release_build", ["cargo", "build", "--release", "--locked", "-p", "findex"]),
+             ("release_build", ["cargo", "build", "--release", "--locked", "-p", "codaris"]),
              ("audit", ["cargo", "audit", "--deny", "warnings"])]
     report = {"steps": {}, "tests": {}}
     for name, argv in steps:

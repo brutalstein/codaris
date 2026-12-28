@@ -177,12 +177,12 @@ def load_all_metrics() -> dict:
     rep = RESULTS / "20261225-issue-reports"
 
     # 1. Semble & Bug Reports
-    orig_model = load_json("20261225-round2/original-model/semble-bench.json")["systems"]["findex"]
-    orig_lex = load_json("20261225-round2/original-lexical/semble-bench.json")["systems"]["findex"]
+    orig_model = load_json("20261225-round2/original-model/semble-bench.json")["systems"]["codaris"]
+    orig_lex = load_json("20261225-round2/original-lexical/semble-bench.json")["systems"]["codaris"]
     orig_semble = load_json("20261225-semble-heldout/with-model/semble-bench.json")["systems"]["semble"]
 
-    agent_model = load_json("20261225-round2/agent-model/semble-bench.json")["systems"]["findex"]
-    agent_lex = load_json("20261225-round2/agent-lexical/semble-bench.json")["systems"]["findex"]
+    agent_model = load_json("20261225-round2/agent-model/semble-bench.json")["systems"]["codaris"]
+    agent_lex = load_json("20261225-round2/agent-lexical/semble-bench.json")["systems"]["codaris"]
     agent_semble = load_json("20261225-round2/agent-model/semble-bench.json")["systems"]["semble"]
 
     reports_data = load_json("20261225-issue-reports/held-out.json")
@@ -202,11 +202,11 @@ def load_all_metrics() -> dict:
          ci_from(load_json("20261225-round2/original-model-vs-semble.json")["all"]["hit@1"]),
          ci_from(load_json("20261225-round2/original-lexical-vs-semble.json")["all"]["hit@1"])),
         ("109 commit subjects (zod + ripgrep)",
-         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["findex-model"]["hit@1"]),
-         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["findex-lexical"]["hit@1"])),
+         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["codaris-model"]["hit@1"]),
+         ci_from(load_json("20261225-round2/commits/semble-issues.json")["results"]["all"]["against_semble"]["codaris-lexical"]["hit@1"])),
         ("120 issue titles alone (zod + ripgrep)",
-         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["findex-model"]["hit@1"]),
-         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["findex-lexical"]["hit@1"])),
+         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["codaris-model"]["hit@1"]),
+         ci_from(load_json("20261225-round2/issues/semble-issues.json")["results"]["all"]["against_semble"]["codaris-lexical"]["hit@1"])),
     ]
 
     # 2. Function Localization Round 2 & Public Benchmarks
@@ -270,7 +270,7 @@ def load_all_metrics() -> dict:
         "rel_perf": rel_perf,
         "mh_all": mh_all,
         "arch_f1": {
-            "findex": arch_mean("findex"),
+            "codaris": arch_mean("codaris"),
             "folder2": arch_mean("folder-2"),
             "packages": arch_mean("package"),
             "leiden": arch_mean("leiden"),
@@ -278,8 +278,8 @@ def load_all_metrics() -> dict:
             "graphify_same": arch_mean("graphify-same-graph"),
         },
         "arch_qa": {
-            "findex": qa_at_4k("findex"),
-            "before": qa_at_4k("findex-before"),
+            "codaris": qa_at_4k("codaris"),
+            "before": qa_at_4k("codaris-before"),
             "graphify": qa_at_4k("graphify"),
         },
         "speed_r2": speed_r2,
@@ -304,8 +304,8 @@ def chart_retrieval(m: dict, c: dict[str, str]) -> tuple[int, str]:
     a_mod, a_lex, a_sem = m["agent"]
     out.append(card(28, 82, 422, 168, c, "832 Agent-Worded Questions (Hit@1)", "42 held-out repos — natural agent phrasing"))
     out.append(hbars(44, 134, 390, [
-        ("Findex + 17MB model", 100 * a_mod["hit@1"], "primary", f"{100 * a_mod['hit@1']:.1f}%"),
-        ("Findex (lexical only)", 100 * a_lex["hit@1"], "secondary", f"{100 * a_lex['hit@1']:.1f}%"),
+        ("Codaris + 17MB model", 100 * a_mod["hit@1"], "primary", f"{100 * a_mod['hit@1']:.1f}%"),
+        ("Codaris (lexical only)", 100 * a_lex["hit@1"], "secondary", f"{100 * a_lex['hit@1']:.1f}%"),
         ("Semble 0.9.2", 100 * a_sem["hit@1"], "rival", f"{100 * a_sem['hit@1']:.1f}%"),
     ], 100.0, c))
 
@@ -313,8 +313,8 @@ def chart_retrieval(m: dict, c: dict[str, str]) -> tuple[int, str]:
     rs = m["reports"]
     out.append(card(470, 82, 422, 168, c, "237 Full Bug Reports (Hit@1 / Hit@5)", "32 unseen SWE-Explore repos — scored once"))
     out.append(hbars(486, 134, 390, [
-        ("Findex + model (Hit@1)", 100 * rs["report+model"]["hit@1"], "primary", f"{100 * rs['report+model']['hit@1']:.1f}%"),
-        ("Findex lexical (Hit@1)", 100 * rs["report"]["hit@1"], "secondary", f"{100 * rs['report']['hit@1']:.1f}%"),
+        ("Codaris + model (Hit@1)", 100 * rs["report+model"]["hit@1"], "primary", f"{100 * rs['report+model']['hit@1']:.1f}%"),
+        ("Codaris lexical (Hit@1)", 100 * rs["report"]["hit@1"], "secondary", f"{100 * rs['report']['hit@1']:.1f}%"),
         ("Semble 0.9.2 (Hit@1)", 100 * rs["semble"]["hit@1"], "rival", f"{100 * rs['semble']['hit@1']:.1f}%"),
     ], 100.0, c))
 
@@ -334,7 +334,7 @@ def chart_retrieval(m: dict, c: dict[str, str]) -> tuple[int, str]:
         out.append(f'<line x1="{x:.1f}" y1="{top_y:.1f}" x2="{x:.1f}" y2="{bot_y:.1f}" stroke="{stroke}" stroke-width="{w}"/>')
         out.append(txt(x, bot_y + 16, f"{v:+d}" if v != 0 else "0", c["subtle"], size=10.5, anchor="middle", mono=True))
     out.append(txt(at(0) - 8, top_y - 6, "← Semble better", c["subtle"], size=10, anchor="end"))
-    out.append(txt(at(0) + 8, top_y - 6, "Findex better →", c["subtle"], size=10, anchor="start"))
+    out.append(txt(at(0) + 8, top_y - 6, "Codaris better →", c["subtle"], size=10, anchor="start"))
 
     for i, (label, with_m, no_m) in enumerate(m["forest"]):
         y = 338 + i * 30
@@ -351,7 +351,7 @@ def chart_retrieval(m: dict, c: dict[str, str]) -> tuple[int, str]:
         sig_col = c["win"] if lo_m > 0 else c["tie"]
         out.append(txt(876, y + 4, f"{mean_m:+.1f} pp", sig_col, size=11, weight=700, anchor="end", mono=True))
 
-    out.append(txt(44, 507, "Legend: Blue line = Findex + 17MB local model   |   Cyan line = Findex lexical only   |   Source: validation/results/20261225-{round2,issue-reports}/", c["subtle"], size=10))
+    out.append(txt(44, 507, "Legend: Blue line = Codaris + 17MB local model   |   Cyan line = Codaris lexical only   |   Source: validation/results/20261225-{round2,issue-reports}/", c["subtle"], size=10))
     return height, svg_wrap(height, "".join(out), c, "File Retrieval & Bug Report Localization vs Semble 0.9.2")
 
 
@@ -366,15 +366,15 @@ def chart_functions(m: dict, c: dict[str, str]) -> tuple[int, str]:
     out.append(card(28, 82, 434, 308, c, "232 Fresh Held-Out Reports (93 Repos)", "Zero LLM / zero GPU (~27 ms warm). Red line = missed internal target."))
     out.append(txt(44, 140, "Hit@1 (Internal target: 60% — missed at 50.0%)", c["ink"], size=11.5, weight=600))
     out.append(hbars(44, 152, 400, [
-        ("Findex R2 (current)", fl2["improved"]["hit@1"], "primary", f"{fl2['improved']['hit@1']:.1f}%"),
-        ("Findex R1 (prior)", fl2["phase3"]["hit@1"], "secondary", f"{fl2['phase3']['hit@1']:.1f}%"),
+        ("Codaris R2 (current)", fl2["improved"]["hit@1"], "primary", f"{fl2['improved']['hit@1']:.1f}%"),
+        ("Codaris R1 (prior)", fl2["phase3"]["hit@1"], "secondary", f"{fl2['phase3']['hit@1']:.1f}%"),
         ("SweRankEmbed-Small", fl2["swerank"]["hit@1"], "rival", f"{fl2['swerank']['hit@1']:.1f}%"),
         ("BM25 baseline", fl2["bm25"]["hit@1"], "rival2", f"{fl2['bm25']['hit@1']:.1f}%"),
     ], 100.0, c, row_h=27, bar_h=10, label_w=145, target_val=60.0, target_label="60%"))
 
     out.append(txt(44, 276, "Hit@5 (Internal target: 85% — missed at 81.9%)", c["ink"], size=11.5, weight=600))
     out.append(hbars(44, 288, 400, [
-        ("Findex R2 (current)", fl2["improved"]["hit@5"], "primary", f"{fl2['improved']['hit@5']:.1f}%"),
+        ("Codaris R2 (current)", fl2["improved"]["hit@5"], "primary", f"{fl2['improved']['hit@5']:.1f}%"),
         ("SweRankEmbed-Small", fl2["swerank"]["hit@5"], "rival", f"{fl2['swerank']['hit@5']:.1f}%"),
         ("BM25 baseline", fl2["bm25"]["hit@5"], "rival2", f"{fl2['bm25']['hit@5']:.1f}%"),
     ], 100.0, c, row_h=27, bar_h=10, label_w=145, target_val=85.0, target_label="85%"))
@@ -382,19 +382,19 @@ def chart_functions(m: dict, c: dict[str, str]) -> tuple[int, str]:
     # Right card: Public benchmarks (SWE-bench Lite loss + Loc-Bench tie)
     lite_acc10 = m["pub"]["lite"]["mean"]["acc@10"]
     loc_acc10 = m["pub"]["loc"]["mean"]["acc@10"]
-    out.append(card(480, 82, 412, 308, c, "Public Python Benchmarks (Acc@10)", "Published neural/LLM numbers vs Findex R1 (not rerun on R2)"))
-    out.append(txt(496, 140, "SWE-bench Lite (n=274, 12 large repos) — Findex LAGS", c["loss"], size=11.5, weight=700))
+    out.append(card(480, 82, 412, 308, c, "Public Python Benchmarks (Acc@10)", "Published neural/LLM numbers vs Codaris R1 (not rerun on R2)"))
+    out.append(txt(496, 140, "SWE-bench Lite (n=274, 12 large repos) — Codaris LAGS", c["loss"], size=11.5, weight=700))
     out.append(hbars(496, 152, 380, [
         ("SweRankEmbed-L + LLM*", 88.7, "rival", "88.7%"),
         ("SweRankEmbed-Large*", 82.1, "rival", "82.1%"),
         ("LocAgent (Claude 3.5)*", 77.4, "rival", "77.4%"),
         ("SweRankEmbed-Small*", 74.5, "rival", "74.5%"),
-        ("Findex (zero LLM)", lite_acc10, "loss", f"{lite_acc10:.1f}%"),
+        ("Codaris (zero LLM)", lite_acc10, "loss", f"{lite_acc10:.1f}%"),
     ], 100.0, c, row_h=25, bar_h=10, label_w=155))
 
     out.append(txt(496, 294, "Loc-Bench (n=558, 164 Python repos) — TIE w/ Small & LocAgent", c["tie"], size=11.5, weight=700))
     out.append(hbars(496, 306, 380, [
-        ("Findex (zero LLM)", loc_acc10, "primary", f"{loc_acc10:.1f}%"),
+        ("Codaris (zero LLM)", loc_acc10, "primary", f"{loc_acc10:.1f}%"),
         ("LocAgent (Claude 3.5)*", 59.3, "rival", "59.3%"),
         ("SweRankEmbed-Small*", 58.6, "rival", "58.6%"),
     ], 100.0, c, row_h=25, bar_h=10, label_w=155))
@@ -417,7 +417,7 @@ def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
     r2_any = m["rel2_any"]
     out.append(card(28, 82, 422, 185, c, "Static Call-Edge F1 (20 Held-Out Repos, TS/JS/Py)", "Oracle: TypeScript 5.9 & Pyright. Held-out 2 site F1 noted below."))
     out.append(hbars(44, 132, 390, [
-        ("Findex (shipped)", 100 * r1["all product"]["micro"]["edge"][2], "primary", f"{100 * r1['all product']['micro']['edge'][2]:.1f}%"),
+        ("Codaris (shipped)", 100 * r1["all product"]["micro"]["edge"][2], "primary", f"{100 * r1['all product']['micro']['edge'][2]:.1f}%"),
         ("Codegraph 0.1.2", 100 * r1["all codegraph"]["micro"]["edge"][2], "rival", f"{100 * r1['all codegraph']['micro']['edge'][2]:.1f}%"),
         ("Repowise 0.65.0", 100 * r1["all repowise"]["micro"]["edge"][2], "rival", f"{100 * r1['all repowise']['micro']['edge'][2]:.1f}%"),
         ("Codebase Memory", 100 * r1["all cbm"]["micro"]["edge"][2], "rival2", f"{100 * r1['all cbm']['micro']['edge'][2]:.1f}%"),
@@ -430,8 +430,8 @@ def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
     mh = m["mh_all"]
     out.append(card(470, 82, 422, 185, c, "Multi-Hop Known-Ends Paths (n=840, 39 Fresh Repos)", "Exact full-chain accuracy (99.7% step precision). Plain words: 32.5%."))
     out.append(hbars(486, 132, 390, [
-        ("Findex investigate", mh["investigate"], "primary", f"{mh['investigate']:.1f}%"),
-        ("Findex trace (prior)", mh["trace"], "secondary", f"{mh['trace']:.1f}%"),
+        ("Codaris investigate", mh["investigate"], "primary", f"{mh['investigate']:.1f}%"),
+        ("Codaris trace (prior)", mh["trace"], "secondary", f"{mh['trace']:.1f}%"),
         ("Codegraph graph", mh["codegraph"], "rival", f"{mh['codegraph']:.1f}%"),
         ("Repowise graph", mh["repowise"], "rival", f"{mh['repowise']:.1f}%"),
         ("Codebase Memory", mh["cbm"], "rival2", f"{mh['cbm']:.1f}%"),
@@ -441,7 +441,7 @@ def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
     af = m["arch_f1"]
     out.append(card(28, 282, 422, 185, c, "Architecture Component Recovery (Pair F1, 47 Repos)", "Beats Graphify by +64.9 pp, barely clears Folder-2 (+5.2 pp); misses 85% target."))
     out.append(hbars(44, 332, 390, [
-        ("Findex architecture", af["findex"], "primary", f"{af['findex']:.1f}%"),
+        ("Codaris architecture", af["codaris"], "primary", f"{af['codaris']:.1f}%"),
         ("2nd-level folders", af["folder2"], "rival", f"{af['folder2']:.1f}%"),
         ("Declared packages", af["packages"], "rival", f"{af['packages']:.1f}%"),
         ("Leiden clustering", af["leiden"], "rival2", f"{af['leiden']:.1f}%"),
@@ -452,8 +452,8 @@ def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
     aq = m["arch_qa"]
     out.append(card(470, 282, 422, 185, c, "Architectural QA Key Facts @ 4,000 Tokens (n=426)", "Target >=80% met. Weakness: right component named 1st in only 39.2%."))
     out.append(hbars(486, 338, 390, [
-        ("Findex architecture", aq["findex"], "primary", f"{aq['findex']:.1f}%"),
-        ("Findex before", aq["before"], "secondary", f"{aq['before']:.1f}%"),
+        ("Codaris architecture", aq["codaris"], "primary", f"{aq['codaris']:.1f}%"),
+        ("Codaris before", aq["before"], "secondary", f"{aq['before']:.1f}%"),
         ("Graphify (code-only)", aq["graphify"], "rival", f"{aq['graphify']:.1f}%"),
     ], 100.0, c, row_h=34, bar_h=12, label_w=135, target_val=80.0, target_label="80%"))
     out.append(txt(486, 452, "Dependencies oracle: TS/Py 99.5% P / 99.2% R; Rust 98.3% P / 92.9% R.", c["win"], size=10.2, weight=600))
@@ -464,7 +464,7 @@ def chart_structural(m: dict, c: dict[str, str]) -> tuple[int, str]:
 def chart_tradeoffs(m: dict, c: dict[str, str]) -> tuple[int, str]:
     height = 470
     out = [header(
-        "Objective Tradeoffs: Where Findex Lags (Latency, Tail Cost & Live Sessions)",
+        "Objective Tradeoffs: Where Codaris Lags (Latency, Tail Cost & Live Sessions)",
         "Honest measurements of speed deficits against Semble & Codegraph, payload size vs. CBM, and live agent cost outcomes.",
         c,
     )]
@@ -473,9 +473,9 @@ def chart_tradeoffs(m: dict, c: dict[str, str]) -> tuple[int, str]:
     sp = m["speed_r2"]
     out.append(card(28, 82, 422, 175, c, "File Search Latency (ms — LOWER IS BETTER)", "Semble is 2.75x faster at median and 6.7x faster at p95 (in-process vs MCP)"))
     out.append(hbars(44, 134, 390, [
-        ("Findex p95", sp["findex"]["latency_ms"]["p95"], "loss", f"{sp['findex']['latency_ms']['p95']:.1f} ms"),
+        ("Codaris p95", sp["codaris"]["latency_ms"]["p95"], "loss", f"{sp['codaris']['latency_ms']['p95']:.1f} ms"),
         ("Semble p95", sp["semble"]["latency_ms"]["p95"], "win", f"{sp['semble']['latency_ms']['p95']:.1f} ms"),
-        ("Findex median (p50)", sp["findex"]["latency_ms"]["p50"], "tie", f"{sp['findex']['latency_ms']['p50']:.1f} ms"),
+        ("Codaris median (p50)", sp["codaris"]["latency_ms"]["p50"], "tie", f"{sp['codaris']['latency_ms']['p50']:.1f} ms"),
         ("Semble median (p50)", sp["semble"]["latency_ms"]["p50"], "win", f"{sp['semble']['latency_ms']['p50']:.1f} ms"),
     ], 60.0, c, row_h=28, bar_h=10, label_w=145))
 
@@ -483,8 +483,8 @@ def chart_tradeoffs(m: dict, c: dict[str, str]) -> tuple[int, str]:
     xs = m["rel_perf"]["statelyai/xstate"]
     out.append(card(470, 82, 422, 175, c, "Call-Graph p99 Tail Latency on xstate (LOWER IS BETTER)", "Demand-driven parsing causes tail spikes up to 1.1s vs prebuilt Codegraph"))
     out.append(hbars(486, 134, 390, [
-        ("Findex p99 (xstate)", xs["findex"]["ms"]["99"], "loss", f"{xs['findex']['ms']['99']:.0f} ms"),
-        ("Findex p95 (xstate)", xs["findex"]["ms"]["95"], "tie", f"{xs['findex']['ms']['95']:.1f} ms"),
+        ("Codaris p99 (xstate)", xs["codaris"]["ms"]["99"], "loss", f"{xs['codaris']['ms']['99']:.0f} ms"),
+        ("Codaris p95 (xstate)", xs["codaris"]["ms"]["95"], "tie", f"{xs['codaris']['ms']['95']:.1f} ms"),
         ("Codebase Memory p99", xs["cbm"]["ms"]["99"], "rival", f"{xs['cbm']['ms']['99']:.1f} ms"),
         ("Codegraph p99", xs["codegraph"]["ms"]["99"], "win", f"{xs['codegraph']['ms']['99']:.1f} ms"),
     ], 1150.0, c, row_h=28, bar_h=10, label_w=145))
@@ -520,16 +520,16 @@ def chart_tradeoffs(m: dict, c: dict[str, str]) -> tuple[int, str]:
 
     # Bottom-right: Live Codex Bugfix Pilot (total tokens, lower is better)
     cl = m["codex_live"]
-    f_tok = (cl["findex"]["input_tokens"] + cl["findex"]["output_tokens"]) / 1000.0
+    f_tok = (cl["codaris"]["input_tokens"] + cl["codaris"]["output_tokens"]) / 1000.0
     g_tok = (cl["graphify"]["input_tokens"] + cl["graphify"]["output_tokens"]) / 1000.0
     c_tok = (cl["codebase-memory"]["input_tokens"] + cl["codebase-memory"]["output_tokens"]) / 1000.0
-    out.append(card(470, 272, 422, 175, c, "Live Codex Bugfix Pilot (Total Tokens, n=2/arm)", "All 2/2 passed. Findex beat Graphify (-31.6%) but used +17.9% more than CBM."))
+    out.append(card(470, 272, 422, 175, c, "Live Codex Bugfix Pilot (Total Tokens, n=2/arm)", "All 2/2 passed. Codaris beat Graphify (-31.6%) but used +17.9% more than CBM."))
     out.append(hbars(486, 330, 390, [
         ("Codebase Memory", c_tok, "win", f"{c_tok:.0f}k tok"),
-        ("Findex", f_tok, "tie", f"{f_tok:.0f}k tok"),
+        ("Codaris", f_tok, "tie", f"{f_tok:.0f}k tok"),
         ("Graphify", g_tok, "loss", f"{g_tok:.0f}k tok"),
     ], 760.0, c, row_h=34, bar_h=12, label_w=135))
-    out.append(txt(486, 434, "Wall time: CBM 70.9s | Graphify 71.1s | Findex 81.0s (slower than both).", c["subtle"], size=10))
+    out.append(txt(486, 434, "Wall time: CBM 70.9s | Graphify 71.1s | Codaris 81.0s (slower than both).", c["subtle"], size=10))
 
     return height, svg_wrap(height, "".join(out), c, "Objective Tradeoffs: Query Latency, Tail Latency, and Live Agent Cost")
 
@@ -554,24 +554,24 @@ def chart_scorecard(m: dict, c: dict[str, str]) -> tuple[int, str]:
         ("Whole Bug Report File Ranking", f"{100*rs['report+model']['hit@1']:.1f}% H@1 / {100*rs['report+model']['hit@5']:.1f}% H@5", f"Semble {100*rs['semble']['hit@1']:.1f}% / {100*rs['semble']['hit@5']:.1f}%", "n=237, 32 unseen repos", "CLEAR LEAD", "win"),
         ("Function Loc (Diverse Multi-Lang)", f"{fl2['improved']['hit@1']:.1f}% H@1 / {fl2['improved']['hit@5']:.1f}% H@5", f"SweRankEmbed-S {fl2['swerank']['hit@1']:.1f}% / {fl2['swerank']['hit@5']:.1f}%", "n=232, 93 fresh repos", "LEAD (TARGET MISSED)", "win"),
         ("Agent-Worded File Retrieval", f"{100*a_mod['hit@1']:.1f}% H@1 / {a_mod['ndcg@10']:.3f} NDCG", f"Semble {100*a_sem['hit@1']:.1f}% / {a_sem['ndcg@10']:.3f}", "n=832, 42 held-out repos", "CLEAR LEAD", "win"),
-        ("Architectural QA & Dependencies", f"{aq['findex']:.1f}% QA / 99.5% Dep P", f"Graphify {aq['graphify']:.1f}% / 83.4%", "n=426 Qs, 47 repos", "CLEAR LEAD", "win"),
+        ("Architectural QA & Dependencies", f"{aq['codaris']:.1f}% QA / 99.5% Dep P", f"Graphify {aq['graphify']:.1f}% / 83.4%", "n=426 Qs, 47 repos", "CLEAR LEAD", "win"),
         ("Claude Navigation Token Savings", f"{nav_pct:+.1f}% tok, 12/12 OK", "Built-in tools (Haiku 4.5)", "108 A/B sessions", "SCOPED WIN", "win"),
-        ("Architecture Component Parts", f"{af['findex']:.1f}% Pair F1", f"Folder-2 {af['folder2']:.1f}% / Graphify {af['graphify']:.1f}%", "47 repos (target 85%)", "MIXED / UNMET", "tie"),
+        ("Architecture Component Parts", f"{af['codaris']:.1f}% Pair F1", f"Folder-2 {af['folder2']:.1f}% / Graphify {af['graphify']:.1f}%", "47 repos (target 85%)", "MIXED / UNMET", "tie"),
         ("Short Titles / Commits / Loc-Bench", f"51.7% / 44.0% / {pub['loc']['mean']['acc@10']:.1f}%", "Semble & SweRankEmbed-S", "CIs cross zero", "STATISTICAL TIE", "tie"),
         ("SWE-bench Lite (12 Large Py)", f"{pub['lite']['mean']['acc@10']:.1f}% Acc@10", "SweRankEmbed-S 74.5% / L 82.1%", "n=274 (zero LLM)", "BEHIND", "loss"),
-        ("Query Latency & p99 Tail", f"{sp['findex']['latency_ms']['p50']:.1f} ms / {xs['findex']['ms']['99']:.0f} ms p99", f"Semble {sp['semble']['latency_ms']['p50']:.1f} ms / Codegraph {xs['codegraph']['ms']['99']:.1f} ms", "MCP + on-demand parse", "BEHIND", "loss"),
+        ("Query Latency & p99 Tail", f"{sp['codaris']['latency_ms']['p50']:.1f} ms / {xs['codaris']['ms']['99']:.0f} ms p99", f"Semble {sp['semble']['latency_ms']['p50']:.1f} ms / Codegraph {xs['codegraph']['ms']['99']:.1f} ms", "MCP + on-demand parse", "BEHIND", "loss"),
         ("Session Hooks & Concept Cost", "+9% to +55% cost", "No hooks / Built-ins", "Fewer calls, higher $", "BEHIND", "loss"),
     ]
     height = 104 + len(rows) * 34 + 26
     out = [header(
-        "Findex Competitive Standing Matrix — Objective Level Assessment",
+        "Codaris Competitive Standing Matrix — Objective Level Assessment",
         "Every verdict reflects 95% bootstrap confidence intervals and pre-registered targets from validation/results/ (no marketing adjustments).",
         c,
     )]
     # Table column headers
     hy = 86
     out.append(txt(34, hy, "EVALUATION DOMAIN", c["subtle"], size=10, weight=700))
-    out.append(txt(268, hy, "FINDEX MEASURED", c["subtle"], size=10, weight=700))
+    out.append(txt(268, hy, "CODARIS MEASURED", c["subtle"], size=10, weight=700))
     out.append(txt(438, hy, "PRIMARY RIVAL / BASELINE", c["subtle"], size=10, weight=700))
     out.append(txt(650, hy, "PROVENANCE", c["subtle"], size=10, weight=700))
     out.append(txt(832, hy, "VERDICT", c["subtle"], size=10, weight=700, anchor="middle"))
@@ -588,7 +588,7 @@ def chart_scorecard(m: dict, c: dict[str, str]) -> tuple[int, str]:
         out.append(badge(770, y, verdict, kind, c, w=122))
 
     out.append(txt(34, height - 12, "All Dec 2026 retrieval/graph benchmarks measured on Linux; Oct 2026 lookup/live studies on Windows 11. Raw data: validation/results/.", c["subtle"], size=9.8))
-    return height, svg_wrap(height, "".join(out), c, "Findex Competitive Standing Matrix")
+    return height, svg_wrap(height, "".join(out), c, "Codaris Competitive Standing Matrix")
 
 
 def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
@@ -601,7 +601,7 @@ def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
 
     height = 515
     out = [header(
-        "Findex v0.3.0 Production Benchmarks — Paired Before vs. After (Native Windows x64)",
+        "Codaris v0.3.0 Production Benchmarks — Paired Before vs. After (Native Windows x64)",
         "Same-machine back-to-back runs of v0.2.0 vs. v0.3.0 (MSVC +crt-static, 5,000-file polyglot repo + 400-file TS/Py suite).",
         c,
     )]
@@ -613,12 +613,12 @@ def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
         "Watcher-backed routing for all 14 DB tools + cached architecture graph.",
     ))
     pair_tools = [
-        ("findex_refresh_semantic", "refresh_semantic"),
-        ("findex_graph_symbol", "graph_symbol"),
-        ("findex_overview", "overview"),
-        ("findex_rank", "rank"),
-        ("findex_impact", "impact"),
-        ("findex_architecture_overview", "architecture"),
+        ("codaris_refresh_semantic", "refresh_semantic"),
+        ("codaris_graph_symbol", "graph_symbol"),
+        ("codaris_overview", "overview"),
+        ("codaris_rank", "rank"),
+        ("codaris_impact", "impact"),
+        ("codaris_architecture_overview", "architecture"),
     ]
     bar_x = 166.0
     bar_w = 136.0
@@ -642,7 +642,7 @@ def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
         "std::thread::scope hashing + Tree-sitter + single-tx summary write.",
     ))
     idx_items = [
-        ("real_findex_repo", "Findex repo (1.1k)"),
+        ("real_codaris_repo", "Codaris repo (1.1k)"),
         ("polyglot_1000", "Polyglot 1,000"),
         ("polyglot_5000", "Polyglot 5,000"),
         ("polyglot_10000", "Polyglot 10,000"),
@@ -687,19 +687,108 @@ def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
         "Closes false-completeness, high-freq dispatch, .pyi twins, .d.ts const & Py libs.",
     ))
     out.append(hbars(486, 376, 390, [
-        ("Findex v0.3.0", 100.0 * a_pass / a_tot, "win", f"{a_pass}/{a_tot} (100%)"),
-        ("Findex v0.2.0", 100.0 * b_pass / b_tot, "loss", f"{b_pass}/{b_tot} ({100.0 * b_pass / b_tot:.0f}%)"),
+        ("Codaris v0.3.0", 100.0 * a_pass / a_tot, "win", f"{a_pass}/{a_tot} (100%)"),
+        ("Codaris v0.2.0", 100.0 * b_pass / b_tot, "loss", f"{b_pass}/{b_tot} ({100.0 * b_pass / b_tot:.0f}%)"),
     ], 100.0, c, row_h=34, bar_h=13, label_w=120))
     out.append(txt(486, 456, "Fixed: opaque-step completeness, set (>300 files), .pyi twin, .d.ts const, dist/esm/types, Py monorepos.", c["subtle"], size=9.2))
     out.append(txt(486, 472, "4-reader + 1-writer concurrent stress on 5,000 files: PASS (0 SQLITE_BUSY errors).", c["win"], size=9.8, weight=600))
 
     out.append(txt(34, height - 10, "Legend: grey = v0.2.0 baseline, green/blue = v0.3.0. Raw JSON: validation/results/20261228-production-benchmarks/.", c["subtle"], size=9.8))
-    return height, svg_wrap(height, "".join(out), c, "Findex v0.3.0 Production Benchmarks: Before vs After on Native Windows x64")
+    return height, svg_wrap(height, "".join(out), c, "Codaris v0.3.0 Production Benchmarks: Before vs After on Native Windows x64")
+
+
+def chart_cover(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    """Crisp vector hero cover for Codaris: 11,177-line codebase overview with 11 returned hits highlighted."""
+    _ = m
+    height = 540
+    is_dark = c["bg"] == "#0d1117"
+    bar_bg = "#2b3240" if is_dark else "#cbd5e1"
+    bar_alt = "#364050" if is_dark else "#94a3b8"
+    hl = "#facc15" if is_dark else "#eab308"
+    hl_stroke = "#fef08a" if is_dark else "#ca8a04"
+    accent = c["primary"]
+
+    out = [
+        txt(36, 68, "codaris", c["ink"], size=52, weight=800, mono=True),
+        txt(WIDTH - 36, 48, "Finds the right file and exact lines in your code,", c["ink"], size=16, weight=600, anchor="end"),
+        txt(WIDTH - 36, 70, "so your coding agent doesn't have to guess.", c["muted"], size=16, weight=500, anchor="end"),
+    ]
+
+    # Deterministic visual code-bar columns representing a real repository (32 columns x 56 lines)
+    cols = 32
+    rows = 56
+    start_x = 36.0
+    col_step = (WIDTH - 72.0) / cols
+    col_w = col_step - 6.0
+    top_y = 140.0
+    row_step = 5.4
+
+    # Highlighted hit coordinates: 1 definition block (col 11, rows 24..34), 1 call (col 12, row 16), 9 test calls (col 24, rows 15..29)
+    def_col, def_rows = 11, range(24, 34)
+    call_col, call_row = 12, 16
+    test_col, test_rows = 24, {15, 17, 19, 21, 22, 24, 25, 27, 30}
+
+    # Draw golden highlight backdrops first
+    out.append(
+        f'<rect x="{start_x + def_col * col_step - 2:.1f}" y="{top_y + 24 * row_step - 2:.1f}" '
+        f'width="{col_w + 4:.1f}" height="{10 * row_step + 3:.1f}" rx="2" fill="{hl}" stroke="{hl_stroke}" stroke-width="1"/>'
+    )
+    out.append(
+        f'<rect x="{start_x + call_col * col_step - 2:.1f}" y="{top_y + call_row * row_step - 2:.1f}" '
+        f'width="{col_w + 4:.1f}" height="{row_step + 2:.1f}" rx="1.5" fill="{hl}" stroke="{hl_stroke}" stroke-width="0.9"/>'
+    )
+    for tr in sorted(test_rows):
+        out.append(
+            f'<rect x="{start_x + test_col * col_step - 2:.1f}" y="{top_y + tr * row_step - 1.5:.1f}" '
+            f'width="{col_w + 4:.1f}" height="{row_step + 1.5:.1f}" rx="1.5" fill="{hl}"/>'
+        )
+
+    # Draw subtle grey code-line bars across all columns
+    for col in range(cols):
+        cx = start_x + col * col_step
+        for r in range(rows):
+            seed = (col * 131 + r * 37 + (col ^ r) * 17) % 100
+            if seed < 14:
+                continue  # blank lines
+            indent = 0.0 if seed > 55 else (3.0 if seed > 30 else 6.0)
+            frac = 0.25 + ((seed * 73) % 75) / 100.0
+            w = max(3.0, (col_w - indent) * frac)
+            is_hl = (
+                (col == def_col and r in def_rows)
+                or (col == call_col and r == call_row)
+                or (col == test_col and r in test_rows)
+            )
+            fill = "#0f172a" if is_hl else (bar_alt if seed > 78 else bar_bg)
+            y = top_y + r * row_step
+            out.append(f'<rect x="{cx + indent:.1f}" y="{y:.1f}" width="{w:.1f}" height="2.4" rx="1" fill="{fill}"/>')
+
+    # Clean callout lines + annotations
+    call_x = start_x + call_col * col_step + col_w / 2.0
+    call_y = top_y + call_row * row_step - 2.0
+    out.append(f'<line x1="{call_x:.1f}" y1="112" x2="{call_x:.1f}" y2="{call_y:.1f}" stroke="{c["ink"]}" stroke-width="1.4"/>')
+    out.append(txt(call_x + 7, 117, "called here", c["ink"], size=12, weight=700, mono=True))
+
+    def_x = start_x + def_col * col_step + col_w / 2.0
+    def_y = top_y + 34 * row_step + 2.0
+    out.append(f'<line x1="{def_x:.1f}" y1="{def_y:.1f}" x2="{def_x:.1f}" y2="466" stroke="{c["ink"]}" stroke-width="1.4"/>')
+    out.append(txt(def_x + 7, 464, "defined here", c["ink"], size=12, weight=700, mono=True))
+
+    test_x = start_x + test_col * col_step + col_w / 2.0
+    test_y = top_y + 30 * row_step + row_step + 1.0
+    out.append(f'<line x1="{test_x:.1f}" y1="{test_y:.1f}" x2="{test_x:.1f}" y2="466" stroke="{c["ink"]}" stroke-width="1.4"/>')
+    out.append(txt(test_x + 7, 464, "tested here, 9 times", c["ink"], size=12, weight=700, mono=True))
+
+    # Footer caption
+    out.append(txt(36, 498, "11,177 lines of psf/requests. Highlighted in amber: everything Codaris returned for", c["muted"], size=12.5, weight=500))
+    out.append(txt(36, 518, "codaris context \"who calls should_strip_auth\" — 1 definition, 1 call site, 9 test uses. Hash-verified, 0 LLM calls.", accent, size=12, weight=700, mono=True))
+
+    return height, svg_wrap(height, "".join(out), c, "Codaris: local-first, hash-verified code intelligence engine")
 
 
 def main() -> int:
     metrics = load_all_metrics()
     builders = {
+        "cover": chart_cover,
         "competitive-scorecard": chart_scorecard,
         "benchmark-retrieval": chart_retrieval,
         "benchmark-functions": chart_functions,

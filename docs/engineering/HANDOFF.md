@@ -1,4 +1,4 @@
-# Findex Engineering Handoff
+# Codaris Engineering Handoff
 
 Mandatory resumable agent state. Updated at the end of every meaningful
 checkpoint so a future agent (or AI reviewer) can continue without repeating
@@ -17,10 +17,10 @@ the investigation.
 | Most recent successful command | Native fmt, Clippy, all-target Rust tests (249 pass), release build; 63 offline Python tests; six compiler-backed CLI/MCP cases; 115 unchanged navigation controls; eight native hardening checks; 200–100k scaling and 100001-file transactional rollback/recovery PASS |
 | Most recent failed command | Initial hardening fixture selected parent Git root (839 files instead of one); fixed by explicit fixture Git roots; rerun passed |
 | Exact next action | Read FX-DEC-20261030-004 and `validation/results/20261030-recall-dev-experiments/NOTE.md`. Accuracy needs a new signal class (not title-only lexical weights); architecture gates 2 and 3 of RETRIEVAL_INTEGRITY_20261030.md remain open |
-| Files currently being modified | `crates/findex-index/src/context.rs` (report routing), localization harness (`candidate_recall.py`, `--dataset` options), engineering records |
+| Files currently being modified | `crates/codaris-index/src/context.rs` (report routing), localization harness (`candidate_recall.py`, `--dataset` options), engineering records |
 | Tests that must be rerun after further source changes | Native fmt, Clippy, workspace all-target tests and release; semantic fixtures and relevant frozen controls must identify the new binary |
 | GitHub publication status | PR #40 and #41 merged; this branch is pushed and submitted as a PR; no release |
-| Known risks | Fresh 55 issues: hit@1 34.5%, hit@3 72.7%, recall@10 76.1% (targets 60%/90% unmet); exposed 65: hit@1 58.5%, recall@10 90.0%, which overstates generalization by about 20 points; the fresh test half (27) is unchanged by the routing change, so the change is supported by the dev halves only; bugfix evidence is only a two-task, four-start Codex pilot of old vs new Findex (retrieval-delivery); standalone semantic queries/new-path events still reconcile whole project |
+| Known risks | Fresh 55 issues: hit@1 34.5%, hit@3 72.7%, recall@10 76.1% (targets 60%/90% unmet); exposed 65: hit@1 58.5%, recall@10 90.0%, which overstates generalization by about 20 points; the fresh test half (27) is unchanged by the routing change, so the change is supported by the dev halves only; bugfix evidence is only a two-task, four-start Codex pilot of old vs new Codaris (retrieval-delivery); standalone semantic queries/new-path events still reconcile whole project |
 
 ## Evidence links
 

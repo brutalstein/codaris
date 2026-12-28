@@ -1,4 +1,4 @@
-"""Minimal newline-delimited JSON-RPC client for `findex mcp` over stdio."""
+"""Minimal newline-delimited JSON-RPC client for `codaris mcp` over stdio."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ class McpProcess:
         self.next_id = 0
         if legacy_init:
             self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                        "clientInfo": {"name": "findex-validation", "version": "1"}})
+                                        "clientInfo": {"name": "codaris-validation", "version": "1"}})
             self.notify("notifications/initialized")
 
     def _drain_stderr(self):

@@ -11,17 +11,17 @@ The code and weights were frozen before the test repositories were scored. **The
 
 | 237 held-out reports | hit@1 | hit@5 | hit@10 | MRR | core files shown | precision | context efficiency |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Findex, with model | 0.544 | 0.852 | 0.882 | 0.670 | 0.522 | 0.269 | 0.434 |
-| Findex, no model | 0.536 | 0.835 | 0.869 | 0.659 | 0.516 | 0.266 | 0.426 |
-| Findex before this change, with model | 0.456 | 0.717 | 0.793 | 0.568 | 0.313 | 0.325 | 0.449 |
-| Findex before this change, no model | 0.443 | 0.662 | 0.760 | 0.551 | 0.300 | 0.312 | 0.429 |
+| Codaris, with model | 0.544 | 0.852 | 0.882 | 0.670 | 0.522 | 0.269 | 0.434 |
+| Codaris, no model | 0.536 | 0.835 | 0.869 | 0.659 | 0.516 | 0.266 | 0.426 |
+| Codaris before this change, with model | 0.456 | 0.717 | 0.793 | 0.568 | 0.313 | 0.325 | 0.449 |
+| Codaris before this change, no model | 0.443 | 0.662 | 0.760 | 0.551 | 0.300 | 0.312 | 0.429 |
 | Semble 0.9.2 | 0.384 | 0.637 | 0.730 | 0.505 | 0.324 | 0.144 | 0.252 |
 
 hit@k and MRR look for a file the fix changed. The last three columns are the benchmark's own, on the first five regions:
 the share of core files shown, and the share of shown lines that are core, or core or optional.
 
 Differences in hit@1, 5,000 resamples of repositories: against Semble +0.152 [+0.083, +0.224] without the model and +0.160
-[+0.078, +0.246] with it; against the previous Findex +0.093 [+0.031, +0.162] and +0.089 [+0.015, +0.157]. The model itself adds
+[+0.078, +0.246] with it; against the previous Codaris +0.093 [+0.031, +0.162] and +0.089 [+0.015, +0.157]. The model itself adds
 +0.008 [−0.022, +0.039], which is nothing we can claim.
 
 What did not improve: precision fell from 0.312 to 0.266 ([−0.107, +0.012]) because five regions are always shown. In
@@ -54,7 +54,7 @@ Without the signal for places named in the report MRR falls from 0.674 to 0.663;
 
 ## Limits
 
-- Finding the file is not explaining the bug. Findex calls these files suspects and does not name a cause.
+- Finding the file is not explaining the bug. Codaris calls these files suspects and does not name a cause.
 - No agent session was run, so nothing here shows that an agent fixes more bugs or spends less.
 - "Core" lines are what successful agents read, not a human judgement.
 - The reports are mostly from well-known open source projects. A one-line complaint is a question, not a report, and is ranked as before.
@@ -68,6 +68,6 @@ every question with the model, without it, and in the agent wording (3,753 answe
 
 ```powershell
 python validation/harness/explore_bench.py fetch --split test
-python validation/harness/explore_bench.py score --split test --systems findex,semble --exe <findex.exe> --out <new folder>
+python validation/harness/explore_bench.py score --split test --systems codaris,semble --exe <codaris.exe> --out <new folder>
 python validation/harness/report_signals.py --ablate   # development issues only
 ```

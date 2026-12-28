@@ -4,7 +4,7 @@
     "__all__": {
       "A": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0
@@ -57,7 +57,7 @@
       },
       "B": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0
@@ -110,7 +110,7 @@
       },
       "C": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0
@@ -163,7 +163,7 @@
       },
       "D": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0
@@ -216,7 +216,7 @@
       },
       "E": {
         "success_rate": null,
-        "findex_used_rate": null,
+        "codaris_used_rate": null,
         "evidence_found_rate": null,
         "first_evidence_tool_call": {
           "n": 0

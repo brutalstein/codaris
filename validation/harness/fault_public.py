@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Runs a Findex build on public function-localization benchmarks and scores it by their own rules and labels.
+"""Runs a Codaris build on public function-localization benchmarks and scores it by their own rules and labels.
 
-    python validation/harness/fault_public.py run   --home DIR --split lite --system findex=PATH
-    python validation/harness/fault_public.py score --home DIR --split lite --system findex [--left-out SweRank/src/refactored_eval_localization.py]
+    python validation/harness/fault_public.py run   --home DIR --split lite --system codaris=PATH
+    python validation/harness/fault_public.py score --home DIR --split lite --system codaris [--left-out SweRank/src/refactored_eval_localization.py]
 
 Splits: `lite` (SWE-bench Lite) and `loc` (Loc-Bench V1) with the labels of LocAgent, which SWERank uses; `poly-python`, `poly-javascript`,
 `poly-typescript` (SWE-PolyBench) with its `modified_nodes`, which SpIDER uses. A snapshot is fetched, indexed, asked and deleted again.

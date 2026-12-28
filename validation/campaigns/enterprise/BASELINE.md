@@ -19,7 +19,7 @@ files were verified (67/67) and no archived result was modified.
 
 | Corpus | Commit |
 |---|---|
-| findex | `44f1a387a010b83f3ddf026091224363328b2a02` |
+| codaris | `44f1a387a010b83f3ddf026091224363328b2a02` |
 | ripgrep | `4649aa9700619f94cf9c66876e9549d83420e16c` |
 | requests | `0e322af87745eff34caffe4df68456ebc20d9068` |
 | zod | `ca42965df46b2f7e2747db29c40a26bcb32a51d5` |
@@ -38,7 +38,7 @@ parent of its fix commit (`validation/golden/issue_localization.jsonl`).
 | Black-box security suite | 30/30 PASS | same run |
 | Coverage claim, 279 names, *independent* checker | 268/279 hold (frozen main binary) | `results/20261016T170902Z-7068bff0db43/coverage-main-247576e` |
 | Coverage claim, earlier shared-heuristic checker | 279/279 (not independent, see audit A1) | `results/20261016T105620Z-ac4ea21dd692` |
-| Issue localization, `findex context` | hit@1 0.292, hit@10 0.662, MRR 0.417 | `results/20261012T101245Z-3a2e7de81241` |
+| Issue localization, `codaris context` | hit@1 0.292, hit@10 0.662, MRR 0.417 | `results/20261012T101245Z-3a2e7de81241` |
 | Router, labeled dev set (260) | 178/260 | emulation of the pre-change rules, `CONTEXT_ENGINE_RESULTS.md` |
 | Router, held-out set (60) | 30/60 | same |
 | Live model sessions started by default runner | possible (audit A10) | `run-all.ps1` before `622f044` |

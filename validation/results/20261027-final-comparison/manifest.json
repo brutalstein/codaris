@@ -2574,12 +2574,12 @@
       }
     },
     "tools": {
-      "findex": {
-        "version": "findex 0.2.0",
+      "codaris": {
+        "version": "codaris 0.2.0",
         "sha256": "fa45e39476a288a5885aa43c31e9a5e59b0570836d3aa0605fcc6584d87a9e81"
       },
       "baseline": {
-        "version": "findex 0.2.0",
+        "version": "codaris 0.2.0",
         "sha256": "1a5d7eaa1426019233d939ecc8291677076518420b1f13ab64eeab75f32dd617"
       },
       "codebase-memory": {
@@ -2601,15 +2601,15 @@
   "queries_sha256": "a163f2d3924c43f091a4b0f56e16c5afb496731a83abdc322c05409b1c74af52",
   "golden_sha256": "941a6118fca67d04aeb959710c9c9eb32c2985aba925ab1cdea8944535e85380",
   "projects": {
-    "requests": "findex-bench-20261026-codex-comparison-requests",
-    "zod": "findex-bench-20261026-codex-comparison-zod",
-    "fmt": "findex-bench-20261026-codex-comparison-fmt",
-    "ripgrep": "findex-bench-20261026-codex-comparison-ripgrep"
+    "requests": "codaris-bench-20261026-codex-comparison-requests",
+    "zod": "codaris-bench-20261026-codex-comparison-zod",
+    "fmt": "codaris-bench-20261026-codex-comparison-fmt",
+    "ripgrep": "codaris-bench-20261026-codex-comparison-ripgrep"
   },
   "modes": [
-    "findex-baseline-json",
-    "findex-json",
-    "findex-compact",
+    "codaris-baseline-json",
+    "codaris-json",
+    "codaris-compact",
     "codebase-json",
     "codebase-tree",
     "graphify-mcp"
@@ -2617,5 +2617,5 @@
   "budget_tokens": 2000,
   "limit": 10,
   "tokenizer": "o200k_base",
-  "policy": "Exact symbols: normalized Findex lookup, anchored codebase regex; other queries: lexical/BM25. Graphify code-only native MCP depth=2. No tuning on these results."
+  "policy": "Exact symbols: normalized Codaris lookup, anchored codebase regex; other queries: lexical/BM25. Graphify code-only native MCP depth=2. No tuning on these results."
 }

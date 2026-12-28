@@ -1,5 +1,5 @@
 {
- "rule": "SWE-rebench-V2 issues marked as a bug, 25 words or more, of repositories no earlier Findex benchmark and no public localization benchmark uses; per language repositories in the order of sha256('findex-fault-1:'+name), first 32 holdout, next 32 holdout2, next 40 dev, the rest train; at most 4 issues of one repository (train 12), in the same order",
+ "rule": "SWE-rebench-V2 issues marked as a bug, 25 words or more, of repositories no earlier Codaris benchmark and no public localization benchmark uses; per language repositories in the order of sha256('codaris-fault-1:'+name), first 32 holdout, next 32 holdout2, next 40 dev, the rest train; at most 4 issues of one repository (train 12), in the same order",
  "sources": {
   "v2.parquet": "nebius/SWE-rebench-V2/resolve/d7608f017a/data/train-00000-of-00001.parquet",
   "lite.parquet": "czlll/SWE-bench_Lite/resolve/97f9af8814/data/test-00000-of-00001.parquet",

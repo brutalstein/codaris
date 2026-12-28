@@ -1,15 +1,15 @@
 {
   "checks": [
     {
-      "name": "findex --version",
+      "name": "codaris --version",
       "status": "PASS",
-      "detail": "findex 0.1.0",
+      "detail": "codaris 0.1.0",
       "evidence": null
     },
     {
       "name": "plugin absent: doctor reports missing plugin",
       "status": "PASS",
-      "detail": "['Plugin beside executable: missing (Claude runs without Findex tools)', 'Native Claude CLI (claude.exe): found']",
+      "detail": "['Plugin beside executable: missing (Claude runs without Codaris tools)', 'Native Claude CLI (claude.exe): found']",
       "evidence": null
     },
     {
@@ -19,15 +19,15 @@
       "evidence": null
     },
     {
-      "name": "claude: findex MCP server connected",
+      "name": "claude: codaris MCP server connected",
       "status": "PASS",
-      "detail": "[{'name': 'findex', 'status': 'connected', 'source': 'dynamic'}]",
+      "detail": "[{'name': 'codaris', 'status': 'connected', 'source': 'dynamic'}]",
       "evidence": null
     },
     {
-      "name": "claude: findex tools discovered",
+      "name": "claude: codaris tools discovered",
       "status": "PASS",
-      "detail": "['mcp__findex__findex_find_symbol', 'mcp__findex__findex_impact', 'mcp__findex__findex_search', 'mcp__findex__findex_symbols']",
+      "detail": "['mcp__codaris__codaris_find_symbol', 'mcp__codaris__codaris_impact', 'mcp__codaris__codaris_search', 'mcp__codaris__codaris_symbols']",
       "evidence": null
     },
     {
@@ -37,13 +37,13 @@
       "evidence": null
     },
     {
-      "name": "claude: genuine tools/call reached findex",
+      "name": "claude: genuine tools/call reached codaris",
       "status": "BLOCKED",
       "detail": "plan usage limit reached; []",
       "evidence": null
     },
     {
-      "name": "claude: correct answer from Findex evidence",
+      "name": "claude: correct answer from Codaris evidence",
       "status": "BLOCKED",
       "detail": "plan usage limit reached; You've hit your session limit \u00b7 resets 2:50am (Europe/Istanbul)",
       "evidence": null
@@ -57,7 +57,7 @@
     {
       "name": "claude --plugin-dir: plugin MCP tools discovered",
       "status": "PASS",
-      "detail": "['mcp__plugin_findex_findex__findex_find_symbol', 'mcp__plugin_findex_findex__findex_impact', 'mcp__plugin_findex_findex__findex_search', 'mcp__plugin_findex_findex__findex_symbols']",
+      "detail": "['mcp__plugin_codaris_codaris__codaris_find_symbol', 'mcp__plugin_codaris_codaris__codaris_impact', 'mcp__plugin_codaris_codaris__codaris_search', 'mcp__plugin_codaris_codaris__codaris_symbols']",
       "evidence": null
     },
     {
@@ -67,7 +67,7 @@
       "evidence": null
     },
     {
-      "name": "findex claude launcher: forwards args, loads plugin, answer correct",
+      "name": "codaris claude launcher: forwards args, loads plugin, answer correct",
       "status": "BLOCKED",
       "detail": "plan usage limit reached; {'exit': 1, 'calls': [], 'answer': \"You've hit your session limit \u00b7 resets 2:50am (Europe/Istanbul)\", 'stderr': ''}",
       "evidence": null
@@ -95,17 +95,17 @@
       "tool_result_bytes": 0,
       "init_mcp_servers": [
         {
-          "name": "findex",
+          "name": "codaris",
           "status": "connected",
           "source": "dynamic"
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__findex__findex_find_symbol",
-        "mcp__findex__findex_impact",
-        "mcp__findex__findex_search",
-        "mcp__findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__codaris__codaris_find_symbol",
+        "mcp__codaris__codaris_impact",
+        "mcp__codaris__codaris_search",
+        "mcp__codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
@@ -143,7 +143,7 @@
       "tool_result_bytes": 0,
       "init_mcp_servers": [
         {
-          "name": "plugin:findex:findex",
+          "name": "plugin:codaris:codaris",
           "status": "connected",
           "source": "plugin"
         },
@@ -184,17 +184,17 @@
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__plugin_findex_findex__findex_find_symbol",
-        "mcp__plugin_findex_findex__findex_impact",
-        "mcp__plugin_findex_findex__findex_search",
-        "mcp__plugin_findex_findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__plugin_codaris_codaris__codaris_find_symbol",
+        "mcp__plugin_codaris_codaris__codaris_impact",
+        "mcp__plugin_codaris_codaris__codaris_search",
+        "mcp__plugin_codaris_codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
-          "name": "findex",
-          "path": "%FINDEX_VALIDATION_HOME%\\claude\\integration-20261011T210034Z-6730f7a14f26\\dist\\plugin",
-          "source": "findex@inline",
+          "name": "codaris",
+          "path": "%CODARIS_VALIDATION_HOME%\\claude\\integration-20261011T210034Z-6730f7a14f26\\dist\\plugin",
+          "source": "codaris@inline",
           "version": "0.1.0"
         },
         {
@@ -232,7 +232,7 @@
       "tool_result_bytes": 0,
       "init_mcp_servers": [
         {
-          "name": "plugin:findex:findex",
+          "name": "plugin:codaris:codaris",
           "status": "connected",
           "source": "plugin"
         },
@@ -273,17 +273,17 @@
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__plugin_findex_findex__findex_find_symbol",
-        "mcp__plugin_findex_findex__findex_impact",
-        "mcp__plugin_findex_findex__findex_search",
-        "mcp__plugin_findex_findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__plugin_codaris_codaris__codaris_find_symbol",
+        "mcp__plugin_codaris_codaris__codaris_impact",
+        "mcp__plugin_codaris_codaris__codaris_search",
+        "mcp__plugin_codaris_codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
-          "name": "findex",
-          "path": "%FINDEX_VALIDATION_HOME%\\claude\\integration-20261011T210034Z-6730f7a14f26\\dist\\plugin",
-          "source": "findex@inline",
+          "name": "codaris",
+          "path": "%CODARIS_VALIDATION_HOME%\\claude\\integration-20261011T210034Z-6730f7a14f26\\dist\\plugin",
+          "source": "codaris@inline",
           "version": "0.1.0"
         },
         {

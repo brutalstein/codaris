@@ -1,16 +1,16 @@
 {
   "status": "PASS",
   "client": "Codex app-server",
-  "server": "findex",
+  "server": "codaris",
   "tools": [
-    "findex_capabilities",
-    "findex_context",
-    "findex_find_symbol",
-    "findex_graph_symbol",
-    "findex_impact",
-    "findex_overview",
-    "findex_search",
-    "findex_symbols"
+    "codaris_capabilities",
+    "codaris_context",
+    "codaris_find_symbol",
+    "codaris_graph_symbol",
+    "codaris_impact",
+    "codaris_overview",
+    "codaris_search",
+    "codaris_symbols"
   ],
   "source_evidence": "PASS",
   "model_sessions": 0,

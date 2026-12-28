@@ -303,14 +303,14 @@ test tests::injected_change_updates_symbol_names_and_respects_admission ... ok
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
 
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
-     Running unittests src\main.rs (target\debug\deps\findex-ff84b1dc4716283d.exe)
+     Running unittests src\main.rs (target\debug\deps\codaris-ff84b1dc4716283d.exe)
      Running tests\cli_integration.rs (target\debug\deps\cli_integration-82c042faca0a4f60.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_core-c46bb6f594b6614f.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_index-d8440f2abe2eef52.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_core-c46bb6f594b6614f.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_index-d8440f2abe2eef52.exe)
      Running tests\windows_fs.rs (target\debug\deps\windows_fs-6423cd8493d54585.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_mcp-3b87c09c56a8ff2b.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_relations-111a6d3496d5b909.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_mcp-3b87c09c56a8ff2b.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_relations-111a6d3496d5b909.exe)
      Running tests\semantic_position.rs (target\debug\deps\semantic_position-7bb8f3f6201627c1.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_syntax-3bbf6d55beea7782.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_syntax-3bbf6d55beea7782.exe)
      Running unittests examples\syntax_throughput.rs (target\debug\examples\syntax_throughput-a37ef5aeb7fdc11f.exe)
-     Running unittests src\lib.rs (target\debug\deps\findex_watch-ba8b3b2f2e22a6e4.exe)
+     Running unittests src\lib.rs (target\debug\deps\codaris_watch-ba8b3b2f2e22a6e4.exe)

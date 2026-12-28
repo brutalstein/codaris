@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions
 follow [Semantic Versioning](https://semver.org/); before 1.0, a minor version
 may change CLI output, MCP tool output and the index schema. An index written
-by a newer Findex is refused, not misread; `findex forget` rebuilds it.
+by a newer Codaris is refused, not misread; `codaris forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## [0.3.0] — 2026-12-28
@@ -11,23 +11,23 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 Production engine performance, semantic accuracy/completeness fixes, and global packaging release.
 
 ### Engine performance & watcher architecture
-- **All 14 DB-backed MCP tools routed through warm watcher sessions (`findex-mcp`, `findex-watch`, `findex-relations`, `findex-index`):** `findex_overview`, `findex_rank`, `findex_benchmark`, `findex_impact`, `findex_blast_radius`, `findex_graph_symbol`, and `findex_refresh_semantic` now reuse `SessionBackend::warm(root)` + `*_in_db` + `cached_connect` instead of triggering full workspace rescans on every call. Guarded `findex-relations` schema DDL behind `user_version < RELATIONS_SCHEMA` so reads never acquire a `BEGIN IMMEDIATE` write lock.
-  - Measured p50 speedups on 5,000-file polyglot repo (native Windows x64): `findex_refresh_semantic` `267.3 -> 1.66 ms` (**161×**), `findex_graph_symbol` `250.5 -> 1.82 ms` (**138×**), `findex_overview` `261.8 -> 4.55 ms` (**58×**), `findex_benchmark` `261.8 -> 10.17 ms` (**26×**), `findex_rank` `260.8 -> 11.92 ms` (**22×**), `findex_blast_radius`/`findex_impact` `286–292 -> 23.5–23.7 ms` (**12×**), `findex_find_symbol` `1.27 -> 0.47 ms` (**2.7×**), `findex_symbols` `1.37 -> 0.62 ms` (**2.2×**).
-- **Cached architecture graph + parallel cold import parsing (`findex-index::architecture`):** Bounded LRU cache keyed by `(DbIdentity, PRAGMA data_version, write_epoch)` with live per-request disk BLAKE3 verification intact; bulk SQLite body read + `std::thread::scope` parallel import parsing on cold builds. Warm `findex_architecture` overview dropped from `55.48 -> 0.75 ms` (**74.0×**) and word queries from `80.58 -> 14.80 ms` (**5.4×**).
-- **Parallel cold/batch indexing (`findex-syntax::Analyzer`, `findex-index`):** Reusable per-thread Tree-sitter parsers, parallel file read + BLAKE3 + AST analysis + `identifier_terms` + in-memory `Summary` computation across `std::thread::scope` into a single atomic SQLite write transaction (eliminating the post-commit full read-back pass), plus fast ASCII `camel_parts`, `PRAGMA synchronous=NORMAL`, `temp_store=MEMORY`, and `cache_size=-32768`.
-  - Cold indexing sped up **1.79×** on the real `findex` repo (`2.50 -> 1.39 s`) and **1.46×–1.74×** across 1k/5k/10k polyglot repos (`15.76 -> 10.77 s` at 10k; honest tradeoff: 10k cold peak RSS rose `32.4 -> 49.7 MB` from the 32 MiB SQLite cache).
+- **All 14 DB-backed MCP tools routed through warm watcher sessions (`codaris-mcp`, `codaris-watch`, `codaris-relations`, `codaris-index`):** `codaris_overview`, `codaris_rank`, `codaris_benchmark`, `codaris_impact`, `codaris_blast_radius`, `codaris_graph_symbol`, and `codaris_refresh_semantic` now reuse `SessionBackend::warm(root)` + `*_in_db` + `cached_connect` instead of triggering full workspace rescans on every call. Guarded `codaris-relations` schema DDL behind `user_version < RELATIONS_SCHEMA` so reads never acquire a `BEGIN IMMEDIATE` write lock.
+  - Measured p50 speedups on 5,000-file polyglot repo (native Windows x64): `codaris_refresh_semantic` `267.3 -> 1.66 ms` (**161×**), `codaris_graph_symbol` `250.5 -> 1.82 ms` (**138×**), `codaris_overview` `261.8 -> 4.55 ms` (**58×**), `codaris_benchmark` `261.8 -> 10.17 ms` (**26×**), `codaris_rank` `260.8 -> 11.92 ms` (**22×**), `codaris_blast_radius`/`codaris_impact` `286–292 -> 23.5–23.7 ms` (**12×**), `codaris_find_symbol` `1.27 -> 0.47 ms` (**2.7×**), `codaris_symbols` `1.37 -> 0.62 ms` (**2.2×**).
+- **Cached architecture graph + parallel cold import parsing (`codaris-index::architecture`):** Bounded LRU cache keyed by `(DbIdentity, PRAGMA data_version, write_epoch)` with live per-request disk BLAKE3 verification intact; bulk SQLite body read + `std::thread::scope` parallel import parsing on cold builds. Warm `codaris_architecture` overview dropped from `55.48 -> 0.75 ms` (**74.0×**) and word queries from `80.58 -> 14.80 ms` (**5.4×**).
+- **Parallel cold/batch indexing (`codaris-syntax::Analyzer`, `codaris-index`):** Reusable per-thread Tree-sitter parsers, parallel file read + BLAKE3 + AST analysis + `identifier_terms` + in-memory `Summary` computation across `std::thread::scope` into a single atomic SQLite write transaction (eliminating the post-commit full read-back pass), plus fast ASCII `camel_parts`, `PRAGMA synchronous=NORMAL`, `temp_store=MEMORY`, and `cache_size=-32768`.
+  - Cold indexing sped up **1.79×** on the real `codaris` repo (`2.50 -> 1.39 s`) and **1.46×–1.74×** across 1k/5k/10k polyglot repos (`15.76 -> 10.77 s` at 10k; honest tradeoff: 10k cold peak RSS rose `32.4 -> 49.7 MB` from the 32 MiB SQLite cache).
 - **Zero-score-change ranker/dense hot-loop wins:** Eliminated duplicate report parsing, combined candidate `files`+`summaries` `LEFT JOIN`, removed per-passage `Vec` allocations, reused file bodies between `functions.rs` and `closer.rs`, and added fixed-size `[u8; ROW]` `cosine()` + branchless top-4 insertion in `dense.rs`.
-- **Modularized `crates/findex-index/src/context.rs`** (4,396 lines) cleanly into `context/{mod,router,lexer,render}.rs` with zero API changes.
+- **Modularized `crates/codaris-index/src/context.rs`** (4,396 lines) cleanly into `context/{mod,router,lexer,render}.rs` with zero API changes.
 
-### Semantic accuracy, completeness & tail-latency fixes (`findex-semantics`, `findex-relations`)
+### Semantic accuracy, completeness & tail-latency fixes (`codaris-semantics`, `codaris-relations`)
 - **Fixed multi-hop false-completeness bug:** Tracked unresolved/dynamic calls, unresolved `Via::Passes` references, unresolved `Via::Extends` bases, and reached syntax-error files (`opaque_steps`, `parse_errors`), fixed stage `spent |= reached.capped` accumulation, and matched `.py/.pyi` and `.js/.d.ts` stub twins in `Walker::connect`. Missing paths blocked by unknown receivers or dynamic callbacks are now honestly marked incomplete (`searched_every_known_step: false`).
 - **Fixed possible dispatch recall gaps:** Class-hierarchy-driven `replacing()` for high-frequency method names (>300 files such as `set`/`read`/`close`), `overridden()` traversing `implements` through abstract ancestor classes, and `.py`/`.pyi` stub twin matching.
 - **Fixed TypeScript & Python resolution gaps:** `.d.ts` callable constant declarations (`export declare const fn: FnType`) beside `.js` with NodeNext `.js -> .d.ts` priority, multi-level unbuilt workspace paths (`dist/esm/types`, `esm5`/`esm2015`/`fesm2022`), dead `continue -> break` in `source_of_built()`, and sibling Python monorepo packages discovered from nested `pyproject.toml`/`setup.cfg`/`setup.py`.
 - **Semantic tail latency:** FTS5 pre-filtered `scan_ambient()` (`containing("declare")` union `*.d.ts`), thread-local reusable Tree-sitter parsers, exhausted top-level `Ask` memoization, bounded retry budget in `resolve::answer`, bounded 3-project semantic engine LRU pool, and bounded plain-word seed expansion in `investigate::around`. Cold first TS query improved `89.95 -> 39.62 ms` (**2.27×**) and post-edit TS query `71.32 -> 22.81 ms` (**3.13×**); targeted semantic regression suite rose from **4/11 to 11/11**.
 
 ### CLI, global packaging, CI & benchmarks
-- Added `findex doctor --json`, `findex status --json` (with OS-normalized paths and index byte size), `findex completions <bash|zsh|fish|powershell>`, and `-V`.
-- Added deterministic timestamps/uid/gid and `--verify` archive checks to `scripts/package-release.py`, atomic swap + TLS 1.2 + retry + ARM64 x64-emulation fallback to `scripts/install.ps1`, retry/TLS flags to `scripts/install.sh`, Homebrew formula (`packaging/homebrew/findex.rb`), Scoop manifest (`packaging/scoop/findex.json`), and `[package.metadata.binstall]`.
+- Added `codaris doctor --json`, `codaris status --json` (with OS-normalized paths and index byte size), `codaris completions <bash|zsh|fish|powershell>`, and `-V`.
+- Added deterministic timestamps/uid/gid and `--verify` archive checks to `scripts/package-release.py`, atomic swap + TLS 1.2 + retry + ARM64 x64-emulation fallback to `scripts/install.ps1`, retry/TLS flags to `scripts/install.sh`, Homebrew formula (`packaging/homebrew/codaris.rb`), Scoop manifest (`packaging/scoop/codaris.json`), and `[package.metadata.binstall]`.
 - Added offline cross-platform production benchmark suite (`validation/harness/production_bench.py`) and paired native Windows x64 results (`validation/results/20261228-production-benchmarks/`).
 - Upgraded CI to verify packaged archives on all 3 OSes, attest Claude plugin bundles, and run `section5_stress.py` across Windows, macOS, and Linux.
 
@@ -37,12 +37,12 @@ First cross-platform release (Windows, macOS, Linux).
 
 ### Cross-platform support, architecture hardening & release packaging (2026-12-28)
 - Full **macOS (arm64 & x64)** and **Linux (x64 & arm64)** compatibility alongside **Windows (x64)**:
-  - New `findex-core::platform` module for OS-native state directories (`%LOCALAPPDATA%\Findex`, `~/Library/Application Support/Findex`, `~/.local/share/Findex`, `FINDEX_STATE_DIR`), Unix `0700`/`0600` index storage permissions, macOS APFS `SF_DATALESS`/`.icloud` placeholder exclusion, and cross-platform executable discovery.
-  - Linux `findex-watch` uses non-recursive directory watches skipping excluded trees (`target`, `node_modules`, `.venv`, etc.) to prevent exhausting `inotify` limits.
-  - Safe bounded worker stack cascade in `findex-index::semantic` for constrained Linux/macOS environments; cross-platform asset/model/plugin lookup (`../share/findex/`).
+  - New `codaris-core::platform` module for OS-native state directories (`%LOCALAPPDATA%\Codaris`, `~/Library/Application Support/Codaris`, `~/.local/share/Codaris`, `CODARIS_STATE_DIR`), Unix `0700`/`0600` index storage permissions, macOS APFS `SF_DATALESS`/`.icloud` placeholder exclusion, and cross-platform executable discovery.
+  - Linux `codaris-watch` uses non-recursive directory watches skipping excluded trees (`target`, `node_modules`, `.venv`, etc.) to prevent exhausting `inotify` limits.
+  - Safe bounded worker stack cascade in `codaris-index::semantic` for constrained Linux/macOS environments; cross-platform asset/model/plugin lookup (`../share/codaris/`).
   - Cross-platform plugins (`plugin/scripts/start-mcp.sh`, `plugin/scripts/install-codex.sh`), one-line installers (`scripts/install.sh`, `scripts/install.ps1`), deterministic packager (`scripts/package-release.py`), multi-target `deny.toml`, and 3-OS GitHub Actions CI & Release pipeline.
-- Modularized `findex-mcp` (`transport`, `schema`, `tools`, `lib`), unified protocol-version enforcement across all 15 tools, bounded watched session pool, and fixed `saved_repository` notification/canonicalize edge cases and argument validation consistency.
-- Fixed bounded + inode-validated SQLite connection pooling in `findex-index`, canonicalized `storage_dir()` keys to prevent macOS `/var` vs `/private/var` split-brain databases, fixed duplicate path normalization in SCIP/LSP importers, added missing `is_disallowed_project_path`/`is_cloud_only` checks to `findex-syntax::inspect_file`, and verified all hop endpoint paths in `findex-relations::investigate`.
+- Modularized `codaris-mcp` (`transport`, `schema`, `tools`, `lib`), unified protocol-version enforcement across all 15 tools, bounded watched session pool, and fixed `saved_repository` notification/canonicalize edge cases and argument validation consistency.
+- Fixed bounded + inode-validated SQLite connection pooling in `codaris-index`, canonicalized `storage_dir()` keys to prevent macOS `/var` vs `/private/var` split-brain databases, fixed duplicate path normalization in SCIP/LSP importers, added missing `is_disallowed_project_path`/`is_cloud_only` checks to `codaris-syntax::inspect_file`, and verified all hop endpoint paths in `codaris-relations::investigate`.
 - Centralized `[workspace.dependencies]` in root `Cargo.toml`, removed unused crate dependencies, moved router testdata out of `src/`, and removed leftover scratch files and personal machine paths.
 
 ### Robustness (2026-12-28)
@@ -50,33 +50,33 @@ First cross-platform release (Windows, macOS, Linux).
 - Fixed: one folder without read access made every query of the project fail. It is now skipped and counted, and its text leaves the index until it can be read again.
 - Fixed: `"type": "function"` and similar fields were masked as a cloud credential. Only `"type": "service_account"` is.
 - Fixed: the text of a private key was shown below its masked header. Its lines are now masked too. `id_ecdsa`, `id_dsa` and `*.ppk` files are never indexed.
-- Fixed: a refused path given to `findex_symbols` ended file watching for the rest of the session, so every later query scanned the whole project.
-- A question that panics now gets an error answer; the MCP server keeps running. `findex_symbols` no longer calls a file outside the index an unsupported language.
+- Fixed: a refused path given to `codaris_symbols` ended file watching for the rest of the session, so every later query scanned the whole project.
+- A question that panics now gets an error answer; the MCP server keeps running. `codaris_symbols` no longer calls a file outside the index an unsupported language.
 
 ### Session hooks in large projects (2026-12-28)
 - The session map of a project with more than 150 source files now also names its folders and files, not only the most imported ones. On django, cargo and scikit-learn: 30% fewer tool calls and 29% less cost than with the first map.
 - A prompt's plain words count as code only where they are used as a name. Ordinary prompts no longer pull in unrelated code (25 of 150 before, 0 now), and short names such as "who calls compose" are found. [Numbers and limits](validation/results/20261228-hooks-large-projects/NOTE.md).
 
 ### Claude Code hooks, prototype (2026-12-28)
-- New, off unless you register it: `findex hook session-start` adds a code map built from import statements, `findex hook prompt` the code a prompt names. `findex hook settings` prints the block to add. The plugin itself registers no hooks.
+- New, off unless you register it: `codaris hook session-start` adds a code map built from import statements, `codaris hook prompt` the code a prompt names. `codaris hook settings` prints the block to add. The plugin itself registers no hooks.
 - Measured in live sessions: 20 to 32% fewer tool calls with no fewer right answers, but no saving in money (about 55% more for a single question) and about the same time. [Method, numbers and limits](validation/results/20261228-session-hooks/NOTE.md).
 
 ### What a project is made of (2026-12-26)
-- New: `findex architecture` and the MCP tool `findex_architecture` show a project's parts, their packages, purposes, interfaces and entry points, which part imports which with the line, and
-  circles, for the whole project, one part or a question. Rust, TypeScript, JavaScript and Python; other languages get folders only. `findex look` ends its map with it.
-- 47 fresh projects: 99.5% of the dependencies right and 99.2% found (Rust 98.3% and 92.9%); 90.5% of the key facts of 426 questions named within 4,000 tokens, Graphify 59.8%, Findex before 78.7%.
-- Parts match the maintainers' components with a pair F1 of 75.9%: Graphify 10.9%, its clustering on Findex's graph 40.0%, second-level folders 70.7%. The target of 85% was missed.
-- `findex overview` stays better for a bare list of packages in 1,000 tokens, `findex context` as good for finding what a sentence is about.
-- Fixed: `findex investigate` could exceed its budget by a few tokens. Its `--json` now says `searched_every_known_step` instead of `complete`, and what a missing path means.
+- New: `codaris architecture` and the MCP tool `codaris_architecture` show a project's parts, their packages, purposes, interfaces and entry points, which part imports which with the line, and
+  circles, for the whole project, one part or a question. Rust, TypeScript, JavaScript and Python; other languages get folders only. `codaris look` ends its map with it.
+- 47 fresh projects: 99.5% of the dependencies right and 99.2% found (Rust 98.3% and 92.9%); 90.5% of the key facts of 426 questions named within 4,000 tokens, Graphify 59.8%, Codaris before 78.7%.
+- Parts match the maintainers' components with a pair F1 of 75.9%: Graphify 10.9%, its clustering on Codaris's graph 40.0%, second-level folders 70.7%. The target of 85% was missed.
+- `codaris overview` stays better for a bare list of packages in 1,000 tokens, `codaris context` as good for finding what a sentence is about.
+- Fixed: `codaris investigate` could exceed its budget by a few tokens. Its `--json` now says `searched_every_known_step` instead of `complete`, and what a missing path means.
   [Method, tables and limits](validation/results/20261226-architecture/NOTE.md).
 
 ### How one definition leads to another (2026-12-26)
-- New: `findex investigate` and the MCP tool `findex_investigate` show how two definitions in TypeScript, JavaScript or Python are connected: calls, base classes, methods that may
+- New: `codaris investigate` and the MCP tool `codaris_investigate` show how two definitions in TypeScript, JavaScript or Python are connected: calls, base classes, methods that may
   replace the one called, and functions handed over, each step with its line. Without names it takes a question in plain words and guesses the ends.
-- 840 compiler-made questions, 39 fresh repositories: 92.7% right, `findex_trace path` 69.6%, Codegraph's graph 63.6%, Repowise's 62.9%. 99.7% of the steps are ones the compiler has.
-- 117 questions in plain words at 2,000 tokens: 68.3% of the functions on the chain are shown, 9.7% with `findex_context`; the whole chain in 32.5%.
-- On SWE-QA, whose questions name what they are about, `findex_context` stays better (48.9% to 38.2%). A missing path is not proof that there is none.
-- Fixed: `findex_trace path` printed unrelated callers as the path when its search hit a limit.
+- 840 compiler-made questions, 39 fresh repositories: 92.7% right, `codaris_trace path` 69.6%, Codegraph's graph 63.6%, Repowise's 62.9%. 99.7% of the steps are ones the compiler has.
+- 117 questions in plain words at 2,000 tokens: 68.3% of the functions on the chain are shown, 9.7% with `codaris_context`; the whole chain in 32.5%.
+- On SWE-QA, whose questions name what they are about, `codaris_context` stays better (48.9% to 38.2%). A missing path is not proof that there is none.
+- Fixed: `codaris_trace path` printed unrelated callers as the path when its search hit a limit.
 - Fixed: a Python field declared as a base class was read as the subclass first assigned to it. [Method, tables and limits](validation/results/20261226-multi-hop-investigation/NOTE.md).
 
 ### Better order of suspect functions, for less (2026-12-26)
@@ -84,12 +84,12 @@ First cross-platform release (Windows, macOS, Linux).
   change the order; they are still shown for the listed functions.
 - On 232 fresh reports from 93 repositories a changed function comes first in 50.0%, 45.3% before; among the first five in 81.9%, 80.2% before, which is within chance.
   SweRankEmbed-Small, run on the same reports: 33.2% and 66.4%.
-- The list in `findex_context` ends where functions fall behind, and its header is shorter. Answers show as many needed lines as before the list was added, more at small budgets.
+- The list in `codaris_context` ends where functions fall behind, and its header is shorter. Answers show as many needed lines as before the list was added, more at small budgets.
 - Peak memory of the largest answers halved (84 to 40 MiB) and the slowest take a third less time. The median answer is not faster.
   [Method, tables and limits](validation/results/20261226-function-localization-2/NOTE.md).
 
 ### Functions a bug report points to (2026-12-25)
-- New: `findex locate` takes a bug report and lists the functions its fix most likely changes, each with lines, reasons and relations. `findex_context` starts its answer to a
+- New: `codaris locate` takes a bug report and lists the functions its fix most likely changes, each with lines, reasons and relations. `codaris_context` starts its answer to a
   pasted report with the same list. No language model is called.
 - On 261 held-out reports from 94 repositories, scored once: a changed function comes first in 47.9% and is among the first five in 73.2%; 16.5% and 42.5% before.
 - Against SweRankEmbed-Small on 213 of them: 47.4% to 28.6% first, 73.2% to 57.7% in the first five. On SWE-bench Lite it is behind that model's published numbers
@@ -98,10 +98,10 @@ First cross-platform release (Windows, macOS, Linux).
   [Method, tables and limits](validation/results/20261225-function-localization/NOTE.md).
 
 ### Who calls what, bound to the right definition (2026-12-25)
-- New: `findex trace` and the MCP tool `findex_trace` list callers, callees, references, implementations, impact and call paths in TypeScript, JavaScript and
+- New: `codaris trace` and the MCP tool `codaris_trace` list callers, callees, references, implementations, impact and call paths in TypeScript, JavaScript and
   Python. Each row has its line and says how it is known: `inferred`, `possible` or `unresolved`. No compiler or language server is needed.
-- `findex_context` uses the same analysis: calls that belong to a namesake are left out and counted.
-- `findex_impact` no longer needs an imported index in these languages.
+- `codaris_context` uses the same analysis: calls that belong to a namesake are left out and counted.
+- `codaris_impact` no longer needs an imported index in these languages.
 - Two held-out sets, 32 repositories, against TypeScript and Pyright, precision / recall of caller-to-callee pairs: 99.7 / 98.0 on the first,
   92.7 / 90.5 on the second. Codegraph 94.8 / 87.2 and 93.6 / 83.4; Repowise 99.9 / 81.6 and 99.5 / 81.9.
 - On the second set call-site precision as registered is only 69%, below both, mostly because of names TypeScript types as `any`; without judging those, 99%.
@@ -110,7 +110,7 @@ First cross-platform release (Windows, macOS, Linux).
 - Fixed: on Linux the watcher took its own reads for changes and scanned the project again and again.
 
 ### Lines chosen by evidence (2026-12-25)
-- `findex_context` no longer shows a fixed number of lines per file or keeps a place for a test. It spends the budget where it expects
+- `codaris_context` no longer shows a fixed number of lines per file or keeps a place for a test. It spends the budget where it expects
   the most useful lines: one more file, or more of a likely file already open. File order is unchanged.
 - Answers fit the budget they were given: 1 of 3,328 benchmark answers exceeds it, 453 before. The token estimate now counts
   words and punctuation, so `used_tokens` is higher than before for the same text.
@@ -121,15 +121,15 @@ First cross-platform release (Windows, macOS, Linux).
 - Answers take 2 to 3 ms longer at the median. [Method, controls and limits](validation/results/20261225-region-budget/NOTE.md).
 
 ### Whole bug reports (2026-12-25)
-- `findex_context` reads a pasted issue report as a document: title, prose, code blocks, stack frames, file paths and links
+- `codaris_context` reads a pasted issue report as a document: title, prose, code blocks, stack frames, file paths and links
   each count for what they are. Before, words such as "calls" or "test" inside a report sent it to the wrong kind of search.
 - It answers with up to ten likely files and calls them suspects.
 - On 237 reports from 32 repositories never used for fitting, scored once: a file the fix changed comes first in 53.6%
   (44.3% before, Semble 38.4%), and is among the first five in 83.5% (66.2%, 63.7%). With the model 54.4% and 85.2%.
 - Short questions are untouched: 3,753 benchmark answers rank the same files in the same order as before.
 
-### `findex look` (2026-12-25)
-- `findex look https://github.com/owner/name` keeps a GitHub repository on this computer, indexed, with a map of its parts,
+### `codaris look` (2026-12-25)
+- `codaris look https://github.com/owner/name` keeps a GitHub repository on this computer, indexed, with a map of its parts,
   central files and most used definitions. Later calls need no network. `--ref` picks a branch, tag or commit. `--update` and `--remove` do what they say, and
   refuse when you have edited the copy.
 - MCP tools take `repo: "owner/name"` for a saved repository. The property only appears once something is saved.
@@ -141,7 +141,7 @@ First cross-platform release (Windows, macOS, Linux).
 - `serde_json` 1.0.157 and `rustix` 1.1.7 fix RUSTSEC-2026-0649, -0650, -0659 and -0486.
 
 ### Plain-language ranking (2026-12-25)
-- `findex_context` and `findex_rank` share a new ranker with fitted weights in place of the hand-tuned
+- `codaris_context` and `codaris_rank` share a new ranker with fitted weights in place of the hand-tuned
   multipliers described below. On 42 benchmark repositories never used for fitting: NDCG@10 0.878 without a
   model, 0.897 with it, Semble 0.865.
 - Instructions around a subject (`Find the code for X. I need to modify it, so list the files first.`, in English or
@@ -149,13 +149,13 @@ First cross-platform release (Windows, macOS, Linux).
 - The ranker learns from the project while answering: files that define what the best matches use, or sit beside
   them, move up. It adds no file and stores nothing.
 - Each file's words are counted once, when it is indexed. Median answer 17.9 ms to 6.1 ms on 21 repositories.
-- `findex_context` accepts tasks up to 8,000 bytes (was 1,000), and a long report that names an identifier is
+- `codaris_context` accepts tasks up to 8,000 bytes (was 1,000), and a long report that names an identifier is
   ranked as a report.
-- Optional local embedding table in `findex-model/`; checksum-pinned, never downloaded, not required.
+- Optional local embedding table in `codaris-model/`; checksum-pinned, never downloaded, not required.
 - A question that mentions a type or the word "test" is ranked as a question. Tests are shown when asked for
   (`tests for ...`, `which tests ...`, or any test word beside quoted code). A bare name defined in several files
   lists those files in rank order.
-- `findex_rank` hits now carry `line`, `score`, `reason` and `excerpt`; `bm25_score` and `signals` are gone.
+- `codaris_rank` hits now carry `line`, `score`, `reason` and `excerpt`; `bm25_score` and `signals` are gone.
 - Known loss: without the model, the 65 issues the old multipliers were tuned on go from hit@1 0.585 to 0.462
   (hit@10 0.923 to 0.985). The 55 later issues go from 0.382 to 0.418 (hit@10 0.800 to 0.909).
 
@@ -198,7 +198,7 @@ First cross-platform release (Windows, macOS, Linux).
 - Concept-task text output opens with `ranked files, most likely first: ...`
   (five files, rank order); packing groups snippets by kind, so the rank was
   not visible. The JSON report carries the same list in a `ranked` field. In a live Claude Haiku study on eight
-  held-out issues, Findex-only sessions went from 4/8 to 6/8 correct and from
+  held-out issues, Codaris-only sessions went from 4/8 to 6/8 correct and from
   420k to 143k tokens each (same issues the change was designed on; not an
   independent test).
 
@@ -207,7 +207,7 @@ First cross-platform release (Windows, macOS, Linux).
   the existing JSON object format remains the default.
 - Exact-symbol `truncated` diagnostic for unexamined candidates, including
   stale candidates that exhaust the bounded verification window.
-- `findex_context` / `findex context`: one call returns a name's definition,
+- `codaris_context` / `codaris context`: one call returns a name's definition,
   call sites with their enclosing function, or its tests, with a coverage line
   checked against `git grep`. Intent routing in English and Turkish.
 - Owner-qualified call sites (`Type::method`, `self.method`, generics), with
@@ -218,7 +218,7 @@ First cross-platform release (Windows, macOS, Linux).
 - Persistent Tree-sitter definitions (Rust, Python, TypeScript/JavaScript, C++),
   SCIP and captured-LSP reference imports, bounded file impact.
 - Watcher-backed MCP server (ReadDirectoryChangesW) with safe fallbacks.
-- `findex forget`: deletes this project's cached indexes; imported SCIP/LSP
+- `codaris forget`: deletes this project's cached indexes; imported SCIP/LSP
   evidence must be imported again.
 - Release ZIPs with a CycloneDX SBOM, SHA-256 files and build-provenance
   attestation.
@@ -231,7 +231,7 @@ First cross-platform release (Windows, macOS, Linux).
 - Evaluation guards freeze corpus/tool identities, count interrupted live
   attempts, require successful MCP evidence and correct nDCG duplicate ranks.
 - Cloud-only OneDrive (Cloud Files) placeholders are no longer read, so
-  indexing no longer downloads them. `findex index` reports how many were left
+  indexing no longer downloads them. `codaris index` reports how many were left
   out.
 - MCP tool errors no longer contain engine text or local paths.
 - Removed, excluded or access-denied file text no longer survives in SQLite

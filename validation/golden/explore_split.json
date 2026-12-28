@@ -1,5 +1,5 @@
 {
-  "rule": "repositories by sha256('findex-explore-1:'+name), tuned-on ones forced to dev; at most 12 issues each",
+  "rule": "repositories by sha256('codaris-explore-1:'+name), tuned-on ones forced to dev; at most 12 issues each",
   "dataset": "SWE-Explore-Bench/SWE-Explore-Bench@bdb0ae45d7c337d9e1dc3ebfe2a0af6bc7c1fbd9",
   "dev": {
     "apache/lucene": [

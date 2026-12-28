@@ -30,7 +30,7 @@ def show(three, sign=False):
     return f"{a:{plus}.1f} [{low:{plus}.1f}, {high:{plus}.1f}]"
 
 
-def groups(path, base="findex"):
+def groups(path, base="codaris"):
     rows = json.load(open(path))
     systems = list(dict.fromkeys(s for r in rows.values() for s in r))
     keys = ("f1", "ari", "mojofm", "a2a", "c2c", "precision", "recall", "assigned")

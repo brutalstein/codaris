@@ -10,7 +10,7 @@ Covers traversal and Windows path forms through MCP (`..`, absolute,
 handling, no sockets opened, SCIP/LSP fuzzing (200 random SCIP payloads,
 mutated LSP captures), corrupt-DB rebuild and kill -9 during indexing at
 0.2/0.6/1.5 s. NTFS junctions, long paths and Unicode names are covered by
-`crates/findex-index/tests/windows_fs.rs`.
+`crates/codaris-index/tests/windows_fs.rs`.
 
 ## Changes in this campaign
 

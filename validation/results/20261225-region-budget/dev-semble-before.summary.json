@@ -3,7 +3,7 @@
  "semble_commit": "b470e8324fa2c6b942d3b5abf318913f05845fa8",
  "queries": 419,
  "tokenizer": "cl100k_base",
- "findex_sha256": {
+ "codaris_sha256": {
   "base": "e614889cd11d6611c37c64d3d1fde385ad9c744953b2b8cefb5cb91fcdd535c4",
   "base-lex": "e614889cd11d6611c37c64d3d1fde385ad9c744953b2b8cefb5cb91fcdd535c4"
  },

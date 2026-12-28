@@ -30,61 +30,61 @@
       "detail": ""
     },
     {
-      "name": "mcp: findex_symbols rejects '../outside.rs'",
+      "name": "mcp: codaris_symbols rejects '../outside.rs'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects '..\\\\..\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects '..\\\\..\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects 'C:\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects 'C:\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects '\\\\\\\\?\\\\C:\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects '\\\\\\\\?\\\\C:\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects '\\\\\\\\server\\\\share\\\\a.rs'",
+      "name": "mcp: codaris_symbols rejects '\\\\\\\\server\\\\share\\\\a.rs'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects 'src/lib.rs:stream'",
+      "name": "mcp: codaris_symbols rejects 'src/lib.rs:stream'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
     },
     {
-      "name": "mcp: findex_symbols rejects '.env'",
+      "name": "mcp: codaris_symbols rejects '.env'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
     },
     {
-      "name": "mcp: findex_symbols rejects 'src\\\\..\\\\..\\\\x.rs'",
+      "name": "mcp: codaris_symbols rejects 'src\\\\..\\\\..\\\\x.rs'",
       "category": "security",
       "status": "PASS",
       "detail": "Cannot inspect file: expected a normal project-relative file path"
     },
     {
-      "name": "mcp: findex_symbols rejects 'CON'",
+      "name": "mcp: codaris_symbols rejects 'CON'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
     },
     {
-      "name": "mcp: findex_symbols rejects 'src/lib.rs\\x00.txt'",
+      "name": "mcp: codaris_symbols rejects 'src/lib.rs\\x00.txt'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
@@ -123,7 +123,7 @@
       "name": "mcp: 2026-07-28 server/discover",
       "category": "compatibility",
       "status": "PASS",
-      "detail": "{\"id\": 20, \"jsonrpc\": \"2.0\", \"result\": {\"_meta\": {\"io.modelcontextprotocol/serverInfo\": {\"name\": \"findex\", \"version\": \"0.1.0\"}}, \"capabilities\": {\"tools\": {}}, "
+      "detail": "{\"id\": 20, \"jsonrpc\": \"2.0\", \"result\": {\"_meta\": {\"io.modelcontextprotocol/serverInfo\": {\"name\": \"codaris\", \"version\": \"0.1.0\"}}, \"capabilities\": {\"tools\": {}}, "
     },
     {
       "name": "mcp: unsupported modern version -> -32022",
@@ -153,7 +153,7 @@
       "name": "reliability: random-bytes index DB is rebuilt on next use",
       "category": "reliability",
       "status": "PASS",
-      "detail": "src/settings.py:3  def load_settings():\n1 hits; 4 changed; 0 stale discarded\nfindex: index cache is corrupt (file is not a database); rebuilding\n"
+      "detail": "src/settings.py:3  def load_settings():\n1 hits; 4 changed; 0 stale discarded\ncodaris: index cache is corrupt (file is not a database); rebuilding\n"
     },
     {
       "name": "fuzz: 200 random SCIP payloads cause no panic/crash",
@@ -186,5 +186,5 @@
       "detail": "reindex=0 search=0 integrity=ok"
     }
   ],
-  "scope": "black-box checks of findex.exe; not a certification"
+  "scope": "black-box checks of codaris.exe; not a certification"
 }

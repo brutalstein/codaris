@@ -8,11 +8,11 @@ by the closing commit, search at the parent commit. Disjoint from the 65 exposed
 Composition: requests 19, ripgrep 25, fmt 11, zod 0 (zod had no further qualifying closing commits).
 Languages are therefore Python, Rust and C++ only. Dev/test split by issue-number parity (28 / 27), as in v1.
 
-Systems: git grep words, frozen `main` lexical search (caf33fa), and `findex context` from release
+Systems: git grep words, frozen `main` lexical search (caf33fa), and `codaris context` from release
 build `6528a1423f14` (the binary before the report-routing change). 8,000-token rendered budget
 (the harness default), JSON consumption through `ranked` + evidence paths.
 
-Result for `findex context`, all 55: hit@1 0.364, hit@3 0.691, hit@10 0.745, gold recall@10 0.706,
+Result for `codaris context`, all 55: hit@1 0.364, hit@3 0.691, hit@10 0.745, gold recall@10 0.706,
 MRR 0.529. Exposed v1 with the same binary: hit@1 0.585, recall@10 0.869. The 22-point hit@1 gap is the
 optimism of tuning on a set that was examined over many rounds, not a regression.
 

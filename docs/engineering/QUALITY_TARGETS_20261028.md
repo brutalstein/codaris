@@ -46,7 +46,7 @@ tokens or successful edits.
 
 Each row uses 80 historical heldout functions and a regenerated rust-analyzer
 SCIP oracle. The same oracle is used for both binaries; it is not imported into
-Findex. Its macro/configuration limitations remain. The historical screenshot's
+Codaris. Its macro/configuration limitations remain. The historical screenshot's
 Tokio 56.7% is not the baseline for this regenerated paired experiment.
 
 | Corpus / metric | Predecessor | Candidate |
@@ -80,7 +80,7 @@ Seed-7 dev and disjoint seed-11 heldout results are retained separately.
 
 All 115 public search/symbol hit lists match the previous binary; all 115
 compact roundtrips and competitor parser equivalence checks pass. The reused
-55-query subset remains at 98.18% hit@1; Findex compact averages 222 output
+55-query subset remains at 98.18% hit@1; Codaris compact averages 222 output
 tokens against codebase-memory tree's 240. The historical subset and individual
 corpora still include token losses. These are tool outputs, not billed money or
 whole-session usage. No general superiority follows.

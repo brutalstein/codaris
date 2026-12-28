@@ -16,19 +16,19 @@ Official Codex uses ChatGPT subscription login and the unchanged native
 
 | Tool | Passed / starts | Total input + output | Cached input | Uncached input | Output | Model seconds | Setup seconds | Grader seconds |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Findex | 2/2 | 494,954 | 431,360 | 60,608 | 2,986 | 80.951 | 17.828 | 3.197 |
+| Codaris | 2/2 | 494,954 | 431,360 | 60,608 | 2,986 | 80.951 | 17.828 | 3.197 |
 | Graphify | 2/2 | 723,857 | 638,336 | 82,816 | 2,705 | 71.073 | 29.736 | 3.272 |
 | codebase-memory | 2/2 | 419,689 | 351,616 | 65,033 | 3,040 | 70.904 | 29.708 | 3.424 |
 
-Findex uses **31.6% fewer total tokens than Graphify**, but **17.9% more than
-codebase-memory**. Findex's uncached input is 6.8% below codebase-memory; that
+Codaris uses **31.6% fewer total tokens than Graphify**, but **17.9% more than
+codebase-memory**. Codaris's uncached input is 6.8% below codebase-memory; that
 does not cancel its higher total count or determine subscription quota/currency
 cost. It is slower during the model sessions than both alternatives. Its lower
 setup time produces similar component totals (setup + model + grader: about
 102.0 / 104.1 / 104.0 seconds respectively); this small difference on two tasks
 is not a general latency win.
 
-Findex has three completed MCP calls and 16 native commands; Graphify three and
+Codaris has three completed MCP calls and 16 native commands; Graphify three and
 10; codebase-memory nine and 10. Command totals mix source reads, editing and
 verification. They indicate where to investigate follow-up work, not proof that
 every additional command is redundant or the cause of the timing difference.
@@ -39,7 +39,7 @@ Per-arm counts, time and token comparisons are in `analysis.json`.
 - Fresh red/green upstream-fix oracles pass before models start. Equal source
   tree and reproduction hashes, model profile, executables and tool surfaces
   are frozen in `pilot-manifest.json`.
-- Semantic preparation is explicitly **not requested**. Ordinary Findex task
+- Semantic preparation is explicitly **not requested**. Ordinary Codaris task
   navigation is lexical/syntactic. The earlier Rust SCIP preparation cost is
   removed by omitting that work, not by claiming equivalent semantics for free.
   Compiler-backed lookup still has its own native fixture evidence elsewhere.

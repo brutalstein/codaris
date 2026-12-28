@@ -1,8 +1,8 @@
-"""Weights that decide which files and lines an answer shows (crates/findex-index/src/ranker/region_weights.rs).
+"""Weights that decide which files and lines an answer shows (crates/codaris-index/src/ranker/region_weights.rs).
 
 Two logistic models, both on the development half of explore_split.json: the chance that a contending file is a core
 file, and the chance that a line of a core file is a core line. Signals come from the Rust code
-(`cargo build --release --example region_signals -p findex-index`). Trees and indexes are those that
+(`cargo build --release --example region_signals -p codaris-index`). Trees and indexes are those that
 `region_bench.py score --split dev` keeps. Every file counts once, whatever its length. With and without the
 embedding model the same weights are used, so both rankings are fitted together. Test and fresh issues are never read.
 Usage: python fit_regions.py --example PATH --model DIR [--write]
@@ -26,7 +26,7 @@ from common import REPO, WORK
 import explore_bench as explore
 from region_bench import chosen
 
-OUT = REPO / "crates" / "findex-index" / "src" / "ranker" / "region_weights.rs"
+OUT = REPO / "crates" / "codaris-index" / "src" / "ranker" / "region_weights.rs"
 KEPT = explore.HOME / "kept"
 L2 = 1.0
 
@@ -38,12 +38,12 @@ def collect(example: Path, model: Path) -> list[dict]:
         home.mkdir(parents=True, exist_ok=True)
         shutil.copy2(example, home / "region_signals")
         if mode == "model":
-            shutil.copytree(model, home / "findex-model", dirs_exist_ok=True)
+            shutil.copytree(model, home / "codaris-model", dirs_exist_ok=True)
 
     def one(job: tuple[str, str]) -> list[dict]:
         repo, name = job
         tree = KEPT / explore.digest(name)[:12] / "t"
-        database = KEPT / "state" / "Findex" / "indexes" / blake3.blake3(str(tree).encode()).hexdigest() / "index.sqlite3"
+        database = KEPT / "state" / "Codaris" / "indexes" / blake3.blake3(str(tree).encode()).hexdigest() / "index.sqlite3"
         core = explore.lines_of(truth[name]["read_core_regions"], tree)
         rows = []
         for home in homes.values():

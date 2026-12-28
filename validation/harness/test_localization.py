@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from localization import findex_rank
+from localization import codaris_rank
 
 
 class LocalizationTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class LocalizationTests(unittest.TestCase):
         log = Mock()
         log.run.return_value = subprocess.CompletedProcess([], code, stdout, "failure")
         with tempfile.TemporaryDirectory() as folder:
-            return findex_rank(log, Path("findex.exe"), Path(folder), Path(folder) / "state",
+            return codaris_rank(log, Path("codaris.exe"), Path(folder), Path(folder) / "state",
                                ["context", "--json", "example issue"])
 
     def test_failed_command_is_not_scored_as_empty_retrieval(self):

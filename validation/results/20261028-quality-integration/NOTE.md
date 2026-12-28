@@ -11,7 +11,7 @@ All commands run natively on Windows; no model calls or paid APIs.
 | `cargo fmt --all -- --check` | PASS | `gates.json` |
 | `cargo clippy --workspace --all-targets -- -D warnings` | PASS | `gates.json` |
 | `cargo test --workspace --all-targets` | PASS: 167 tests | `gates.json`, `tests-summary.json` |
-| `cargo build --release -p findex` | PASS | `gates.json`, `manifest.json` |
+| `cargo build --release -p codaris` | PASS | `gates.json`, `manifest.json` |
 | MSRV 1.85.0 all-target workspace tests | PASS: 167 tests | `tests-summary.json` |
 | Offline Python discovery | PASS: 42 tests | `tests-summary.json` |
 | Native security quick suite | PASS: 29, zero skipped | [security](../20261028-quality-security/security.json) |

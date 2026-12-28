@@ -1,4 +1,4 @@
-# Findex Release Readiness
+# Codaris Release Readiness
 
 Mark checks as passed only when evidence exists. `NOT MEASURED` or `UNKNOWN`
 is used when no data is available; never estimated.
@@ -12,13 +12,13 @@ is used when no data is available; never estimated.
 | Correctness | All workspace unit + integration tests pass | PASS | 211 pass, 0 fail | 0490018 |
 | Correctness | Clippy `-D warnings` clean | PASS | clippy clean | 0490018 |
 | Correctness | `cargo fmt --check` clean | PASS | fmt clean | 0490018 |
-| Correctness | Release build passes | PASS | `cargo build --release -p findex` | 0490018 |
+| Correctness | Release build passes | PASS | `cargo build --release -p codaris` | 0490018 |
 | Correctness | Property-based tests (path safety, redaction, FTS safety) | PASS | 4 prop tests (core) + 2 (index) | 84fbfbd |
 | Correctness | CLI integration tests | PASS | 9 tests | 0490018 |
 | Security | Threat model documented (T1-T8, S1-S4) | PASS | validation/security/THREAT_MODEL.md | f6fe954 |
-| Security | Secret redaction expanded (Azure, GCP, Datadog, Stripe, SendGrid, Slack) | PASS | crates/findex-core/src/lib.rs | f6fe954 |
-| Security | Evidence text sanitization (escape_evidence_line) | PASS | crates/findex-index/src/context.rs | f6fe954 |
-| Security | Path traversal / sensitive path rejection tests | PASS | crates/findex-core tests | PENDING |
+| Security | Secret redaction expanded (Azure, GCP, Datadog, Stripe, SendGrid, Slack) | PASS | crates/codaris-core/src/lib.rs | f6fe954 |
+| Security | Evidence text sanitization (escape_evidence_line) | PASS | crates/codaris-index/src/context.rs | f6fe954 |
+| Security | Path traversal / sensitive path rejection tests | PASS | crates/codaris-core tests | PENDING |
 | Security | No raw secrets committed | PASS | audit of working tree | 0490018 |
 | Regression tests | Every confirmed defect has a regression test | PARTIAL | Some findings from AUDIT have fixes+tests; ranking defects open | 0490018 |
 | Performance | Cold/incremental indexing time measured | NOT MEASURED | None | — |
@@ -28,7 +28,7 @@ is used when no data is available; never estimated.
 | Retrieval quality | recall@10 >= 90% | FAIL | ~80.8% (historical, commit 501bbae) | 501bbae |
 | Index recovery | Stale/corrupt index detection | PASS | schema user_version check (schema 4) | edd41bf |
 | Index recovery | secure_delete on SQLite/FTS5 | PASS | schema 4 | edd41bf |
-| MCP compatibility | JSON-RPC stdio; fail-closed; hash-verified evidence | PASS | crates/findex-mcp/src/lib.rs | PENDING |
+| MCP compatibility | JSON-RPC stdio; fail-closed; hash-verified evidence | PASS | crates/codaris-mcp/src/lib.rs | PENDING |
 | Platform validation | Windows native | PASS | CI + local tests | 0490018 |
 | Documentation | README, SECURITY, FINARCH, architecture, roadmap accurate | PARTIAL | Some docs updated (D1-D4 fixed); engineering audit trail new | 0490018 |
 | Documentation | Engineering audit trail (this directory) | PASS | 8 documents created | 0490018 |

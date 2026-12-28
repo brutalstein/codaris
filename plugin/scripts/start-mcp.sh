@@ -1,5 +1,5 @@
 #!/bin/sh
-# Findex plugin MCP bootstrap for macOS and Linux.
+# Codaris plugin MCP bootstrap for macOS and Linux.
 # Local, fail-closed, no network downloads or credential access.
 # Claude Code and Codex start this from the user's current project directory.
 set -eu
@@ -8,7 +8,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PLUGIN_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 
 fail() {
-    printf 'findex-plugin: %s\n' "$1" >&2
+    printf 'codaris-plugin: %s\n' "$1" >&2
     exit 127
 }
 
@@ -26,32 +26,32 @@ canonical_file() {
 
 select_binary() {
     # 1. Explicit absolute override (for development or pinned deployments).
-    if [ -n "${FINDEX_BIN:-}" ]; then
-        case "$FINDEX_BIN" in
+    if [ -n "${CODARIS_BIN:-}" ]; then
+        case "$CODARIS_BIN" in
             /*) ;;
-            *) fail 'FINDEX_BIN must point to an existing absolute findex binary path.' ;;
+            *) fail 'CODARIS_BIN must point to an existing absolute codaris binary path.' ;;
         esac
-        if [ ! -f "$FINDEX_BIN" ] || [ ! -x "$FINDEX_BIN" ]; then
-            fail 'FINDEX_BIN must point to an existing executable findex binary.'
+        if [ ! -f "$CODARIS_BIN" ] || [ ! -x "$CODARIS_BIN" ]; then
+            fail 'CODARIS_BIN must point to an existing executable codaris binary.'
         fi
-        if [ "$(basename -- "$FINDEX_BIN")" != "findex" ]; then
-            fail 'FINDEX_BIN must name a findex binary.'
+        if [ "$(basename -- "$CODARIS_BIN")" != "codaris" ]; then
+            fail 'CODARIS_BIN must name a codaris binary.'
         fi
-        canonical_file "$FINDEX_BIN" || fail 'Cannot resolve FINDEX_BIN path.'
+        canonical_file "$CODARIS_BIN" || fail 'Cannot resolve CODARIS_BIN path.'
         return 0
     fi
 
-    # 2. Self-contained release plugin bundle (plugin/bin/findex).
-    bundled="$PLUGIN_ROOT/bin/findex"
+    # 2. Self-contained release plugin bundle (plugin/bin/codaris).
+    bundled="$PLUGIN_ROOT/bin/codaris"
     if [ -f "$bundled" ] && [ -x "$bundled" ]; then
-        canonical_file "$bundled" || fail 'Cannot resolve bundled findex binary.'
+        canonical_file "$bundled" || fail 'Cannot resolve bundled codaris binary.'
         return 0
     fi
 
-    # 3. CLI release archive layout (findex adjacent to plugin/).
-    adjacent="$(dirname -- "$PLUGIN_ROOT")/findex"
+    # 3. CLI release archive layout (codaris adjacent to plugin/).
+    adjacent="$(dirname -- "$PLUGIN_ROOT")/codaris"
     if [ -f "$adjacent" ] && [ -x "$adjacent" ]; then
-        canonical_file "$adjacent" || fail 'Cannot resolve adjacent findex binary.'
+        canonical_file "$adjacent" || fail 'Cannot resolve adjacent codaris binary.'
         return 0
     fi
 
@@ -65,13 +65,13 @@ select_binary() {
             /*) ;;
             *) continue ;;
         esac
-        candidate="$dir/findex"
+        candidate="$dir/codaris"
         if [ -f "$candidate" ] && [ -x "$candidate" ]; then
             resolved=$(canonical_file "$candidate") || continue
             case "$resolved" in
                 "$cwd_real"/*)
                     IFS=$OLD_IFS
-                    fail 'PATH resolved Findex inside the untrusted working repository; install Findex outside this repository or set explicit FINDEX_BIN.'
+                    fail 'PATH resolved Codaris inside the untrusted working repository; install Codaris outside this repository or set explicit CODARIS_BIN.'
                     ;;
             esac
             IFS=$OLD_IFS
@@ -81,7 +81,7 @@ select_binary() {
     done
     IFS=$OLD_IFS
 
-    fail 'Findex runtime unavailable. Install a verified Findex release, add findex to PATH, or set FINDEX_BIN to its absolute path. No download attempted.'
+    fail 'Codaris runtime unavailable. Install a verified Codaris release, add codaris to PATH, or set CODARIS_BIN to its absolute path. No download attempted.'
 }
 
 BINARY=$(select_binary)

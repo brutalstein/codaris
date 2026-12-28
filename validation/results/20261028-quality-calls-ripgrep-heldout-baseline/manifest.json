@@ -86,5 +86,5 @@
     "rust-analyzer cargo ripgrep 14.1.1 flags/hiargs/impl#[HiArgs]printer_summary()."
   ],
   "budget_tokens": 8000,
-  "oracle_imported_into_findex": false
+  "oracle_imported_into_codaris": false
 }

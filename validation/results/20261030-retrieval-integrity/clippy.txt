@@ -1,6 +1,6 @@
-    Checking findex-index v0.2.0 (%REPO%\crates\findex-index)
-    Checking findex-relations v0.2.0 (%REPO%\crates\findex-relations)
-    Checking findex-watch v0.2.0 (%REPO%\crates\findex-watch)
-    Checking findex-mcp v0.2.0 (%REPO%\crates\findex-mcp)
-    Checking findex v0.2.0 (%REPO%\crates\findex-cli)
+    Checking codaris-index v0.2.0 (%REPO%\crates\codaris-index)
+    Checking codaris-relations v0.2.0 (%REPO%\crates\codaris-relations)
+    Checking codaris-watch v0.2.0 (%REPO%\crates\codaris-watch)
+    Checking codaris-mcp v0.2.0 (%REPO%\crates\codaris-mcp)
+    Checking codaris v0.2.0 (%REPO%\crates\codaris-cli)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.88s

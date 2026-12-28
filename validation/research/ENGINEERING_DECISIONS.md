@@ -1,4 +1,4 @@
-# Engineering decisions — Findex vNext
+# Engineering decisions — Codaris vNext
 
 Each entry: decision, evidence that forced it, alternatives rejected, how it
 is verified. Evidence paths are relative to `validation/`.
@@ -10,30 +10,30 @@ every Claude Code turn re-reads roughly 26.5k cached context tokens (system
 prompt, tool schemas, conversation). Tool output is a small fraction of the
 total. A session that needs one extra turn costs more than any plausible
 payload saving. The t2 regression in that run (+57.5 %) came from sessions
-that never called Findex at all and used 6–18 Grep turns.
+that never called Codaris at all and used 6–18 Grep turns.
 
 *Decision.* Optimise for answering a navigation question in **one** tool call.
 
-*Rejected.* Shrinking `findex_search` excerpts further (saves hundreds of
+*Rejected.* Shrinking `codaris_search` excerpts further (saves hundreds of
 tokens when a turn costs ~26k).
 
-## D2. One task-level tool, loaded upfront: `findex_context`
+## D2. One task-level tool, loaded upfront: `codaris_context`
 
-*Evidence.* Claude Code defers MCP tools: before the first Findex call, the
+*Evidence.* Claude Code defers MCP tools: before the first Codaris call, the
 model must spend a turn on `ToolSearch` (observed: `toolsearch_calls = 1` in
-every B/C session that used Findex; `results/20261012T014859Z-5f888fe5f970`).
+every B/C session that used Codaris; `results/20261012T014859Z-5f888fe5f970`).
 Claude Code honours `_meta {"anthropic/alwaysLoad": true}` per tool
 (code.claude.com/docs/en/mcp). Tool descriptions are truncated at 2048 chars.
 
-*Decision.* Add `findex_context` with `alwaysLoad`. It takes the task text and a
+*Decision.* Add `codaris_context` with `alwaysLoad`. It takes the task text and a
 token budget. One call returns definitions, call sites with enclosing
 functions, tests, and explicit `missing:` notes. Only this tool loads upfront;
 the four existing tools stay deferred and unchanged (backward compatible,
-`findex_search` still first in `tools/list`).
+`codaris_search` still first in `tools/list`).
 
 *Rejected.*
 - Marking all five tools `alwaysLoad`: adds ~4 schemas to every turn of every
-  session, including sessions that never need Findex (negative tasks n1/n2).
+  session, including sessions that never need Codaris (negative tasks n1/n2).
 - A Claude Code skill: invoking a skill costs a turn, the same cost as
   `ToolSearch`.
 - A CLAUDE.md instruction: we must not alter user settings, and the A/B arm C
@@ -42,7 +42,7 @@ the four existing tools stay deferred and unchanged (backward compatible,
 *Verified.* MCP test `only_the_task_context_tool_loads_upfront_in_claude_code`.
 The one-session pilot (D and E: 2 turns on t1/t2) did **not** replicate.
 The 120-session study refutes the hypothesis for Haiku 4.5: D used +31 %
-tokens vs built-ins only, because the model re-verified `findex_context`
+tokens vs built-ins only, because the model re-verified `codaris_context`
 results with Grep (`campaigns/vnext/CLAUDE_AB_RESULTS.md`). `alwaysLoad`
 removed the ToolSearch turn in some sessions but did not reduce turns overall.
 
@@ -80,7 +80,7 @@ language; remains optional via `graph-import-scip`).
 
 *Evidence.* Dev split: 3/37 issue titles named an identifier that does not
 exist in the tree (`iter_json`, a mangled symbol, `time_point`), and
-`findex_context` returned nothing.
+`codaris_context` returned nothing.
 
 *Decision.* When no evidence is found for any identifier, say so and run the
 concept search over the task words. Concept results rank test code after
@@ -127,14 +127,14 @@ before any result was seen: odd = dev (may be inspected), even = held-out
 ## D9. Exhaustive coverage line and a trust rule instead of forcing tool use
 
 *Evidence.* Run 3 (`397bf78`): in every D session on t1/t2 (6/6) Haiku called
-`findex_context`, then repeated the search with Grep/Glob, so Findex added
+`codaris_context`, then repeated the search with Grep/Glob, so Codaris added
 tokens (+31 %). The report gave no way to tell a complete answer from a
 partial one.
 
 *Decision.* When a report is not truncated, it states per name that every
 indexed file containing it was scanned and every code occurrence is shown
 (with omitted comment lines counted). The MCP instructions say: a complete
-report needs no Grep; if unsure, ask Findex again; if a file contradicts the
+report needs no Grep; if unsure, ask Codaris again; if a file contradicts the
 report, trust the file. No user or global Claude setting is changed; a
 system-prompt copy of the rule (arm F) was measured and adds nothing.
 

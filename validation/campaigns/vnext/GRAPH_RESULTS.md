@@ -7,13 +7,13 @@ Harness: `validation/harness/callsites.py`. Code commit `3a2e7de`.
 
 - Oracle: rust-analyzer SCIP (`rust-analyzer scip .`). For a function symbol,
   every non-definition occurrence is a true reference site. SCIP is produced
-  by the compiler front end, independently of Findex.
+  by the compiler front end, independently of Codaris.
 - Sample: 80 functions/methods per corpus with 1–200 references and names of
   3+ characters, drawn with seed 7.
-- Findex receives only `callers of `name`` (no type information) and returns
+- Codaris receives only `callers of `name`` (no type information) and returns
   `call`, `reference` and `import` sites (budget 8000 tokens).
-- Metrics: call precision (Findex `call` lines that are oracle sites), site
-  recall (oracle sites found by any Findex kind), caller-file precision and
+- Metrics: call precision (Codaris `call` lines that are oracle sites), site
+  recall (oracle sites found by any Codaris kind), caller-file precision and
   recall.
 - ripgrep was used while developing the Rust method-syntax rule (dev). tokio
   was measured once, after the commit. It is held out only for this oracle
@@ -39,15 +39,15 @@ and dominate the pool.
 
 ## Interpretation
 
-- For a uniquely named function, Findex finds every compiler-confirmed site
+- For a uniquely named function, Codaris finds every compiler-confirmed site
   (recall 1.0 on both corpora) with about 4 of 5 call lines correct.
 - For shared names, most call lines belong to other functions of the same
-  name. Findex says so in the report (`` `x` has N definitions; call sites are
+  name. Codaris says so in the report (`` `x` has N definitions; call sites are
   name matches, not type-resolved ``), but it cannot tell which ones are right.
 - Recall drops for 4+ definitions because the 8000-token budget truncates
   (11 of 27 ripgrep and 14 of 31 tokio reports were truncated, and say so).
 - A typed graph is available only through optional SCIP import
-  (`findex graph-import-scip`, `findex_impact`). Python, TypeScript and C++
+  (`codaris graph-import-scip`, `codaris_impact`). Python, TypeScript and C++
   SCIP indexers were not installed, so cross-language edge precision is
   **unmeasured** (unchanged from REMAINING_LIMITATIONS #4).
 

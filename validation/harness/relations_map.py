@@ -1,6 +1,6 @@
 """Checks the "used by" files of the project map against the compiler's answers.
 
-Usage: python relations_map.py --home DIR --split dev|holdout --findex EXE --map examples/map
+Usage: python relations_map.py --home DIR --split dev|holdout --codaris EXE --map examples/map
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--split", choices=("dev", "holdout", "holdout2"), default="dev")
-    parser.add_argument("--findex", type=Path, required=True)
+    parser.add_argument("--codaris", type=Path, required=True)
     parser.add_argument("--map", type=Path, required=True)
     args = parser.parse_args()
     home, total = args.home.resolve(), [0, 0]
@@ -33,7 +33,7 @@ def main() -> int:
                 for target in one.get("targets", ()):
                     uses.setdefault((target[0], target[4]), set()).add(file)
         tree = clean_tree(home, name)
-        subprocess.run([str(args.findex.absolute()), "index"], cwd=tree, env=env, check=True, capture_output=True)
+        subprocess.run([str(args.codaris.absolute()), "index"], cwd=tree, env=env, check=True, capture_output=True)
         text = subprocess.run([str(args.map.absolute()), str(tree)], env=env, check=True, capture_output=True, text=True, encoding="utf-8").stdout
         good = bad = 0
         for defined, path, users in re.findall(r"^- `([^`]+)` in `([^`:]+):?\d*`: used by (.*)$", text, re.M):

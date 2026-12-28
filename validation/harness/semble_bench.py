@@ -1,14 +1,14 @@
-"""Score Findex and Semble on Semble's own benchmark (63 pinned repositories, 1,251 queries).
+"""Score Codaris and Semble on Semble's own benchmark (63 pinned repositories, 1,251 queries).
 
 Queries, relevance labels, repository pins and the NDCG formula are Semble's
-(github.com/MinishLab/semble, benchmarks/, pinned in semble_split.json); Findex wrote none of them.
+(github.com/MinishLab/semble, benchmarks/, pinned in semble_split.json); Codaris wrote none of them.
 Every system indexes the same copy of each benchmark directory. The unit is a file: results are
-reduced to unique paths, because Semble returns several chunks of one file and Findex returns files.
+reduced to unique paths, because Semble returns several chunks of one file and Codaris returns files.
 Semble is also scored with its own chunk-level protocol; the better of its two numbers is the bar.
 
 The split in validation/golden/semble_split.json was fixed before any system was scored. Ranking work
 may look at `dev` only; `test` is reported in aggregate.
-Usage: semble_bench.py --split dev|test|all [--systems findex,semble] [--no-model] [--exe findex.exe] [--out DIR]
+Usage: semble_bench.py --split dev|test|all [--systems codaris,semble] [--no-model] [--exe codaris.exe] [--out DIR]
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def score(paths: list[str], targets: list[dict], spans: list | None = None) -> d
             "recall@10": sum(r <= 10 for r in ranks) / len(targets)}
 
 
-def run_findex(exe: Path, tree: Path, state: Path, queries: list[str]) -> dict:
+def run_codaris(exe: Path, tree: Path, state: Path, queries: list[str]) -> dict:
     shutil.rmtree(state, ignore_errors=True)
     env = isolated_env(state)
     started = time.perf_counter()
@@ -99,9 +99,9 @@ def run_findex(exe: Path, tree: Path, state: Path, queries: list[str]) -> dict:
     try:
         for query in queries:
             payload, text, seconds, error = server.call_tool(
-                "findex_context", {"task": query, "budget_tokens": 8000, "format": "json"})
+                "codaris_context", {"task": query, "budget_tokens": 8000, "format": "json"})
             if error or payload is None:
-                raise RuntimeError(f"findex_context failed on {query!r}: {text[:300]}")
+                raise RuntimeError(f"codaris_context failed on {query!r}: {text[:300]}")
             files = dict.fromkeys(payload["ranked"] + [e["path"] for e in payload["evidence"]])
             rows.append({"seconds": seconds, "files": list(files), "intent": payload["intent"]})
     finally:
@@ -137,9 +137,9 @@ def summarize(rows: list[dict], system: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("dev", "test", "all"), default="dev")
-    parser.add_argument("--systems", default="findex,semble")
-    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "findex.exe")
-    parser.add_argument("--no-model", action="store_true", help="score Findex without its optional embedding model")
+    parser.add_argument("--systems", default="codaris,semble")
+    parser.add_argument("--exe", type=Path, default=VALIDATION.parent / "target" / "release" / "codaris.exe")
+    parser.add_argument("--no-model", action="store_true", help="score Codaris without its optional embedding model")
     parser.add_argument("--phrasing", choices=("original", "dev", "held-out"), default="original", help="see phrasing.py")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--out", default=None)
@@ -151,12 +151,12 @@ def main() -> int:
     names = set(frozen["dev"] + frozen["test"] if args.split == "all" else frozen[args.split])
     specs = [s for s in json.loads((SOURCE / "repos.json").read_text(encoding="utf-8")) if s["name"] in names]
     frozen_exe, digest = freeze_binary(args.exe)
-    exe = HOME / "bin" / (digest[:12] + ("-lexical" if args.no_model else "-model")) / "findex.exe"
+    exe = HOME / "bin" / (digest[:12] + ("-lexical" if args.no_model else "-model")) / "codaris.exe"
     exe.parent.mkdir(parents=True, exist_ok=True)
     if not exe.exists():
         shutil.copy2(frozen_exe, exe)
-    if not args.no_model and not (exe.parent / "findex-model").exists():
-        shutil.copytree(MODELS / "blink-code-16M-int8", exe.parent / "findex-model")
+    if not args.no_model and not (exe.parent / "codaris-model").exists():
+        shutil.copytree(MODELS / "blink-code-16M-int8", exe.parent / "codaris-model")
     systems = args.systems.split(",")
     templates = {"dev": phrasing.DEV, "held-out": phrasing.HELD_OUT}.get(args.phrasing)
 
@@ -172,7 +172,7 @@ def main() -> int:
         root = f"{spec['benchmark_root']}/" if spec.get("benchmark_root") else ""
         results = {}
         for system in systems:
-            results[system] = run_semble(tree, queries) if system == "semble" else run_findex(
+            results[system] = run_semble(tree, queries) if system == "semble" else run_codaris(
                 exe, tree, HOME / "state" / exe.parent.name / spec["name"], queries)
         rows = []
         for i, task in enumerate(tasks):
@@ -199,7 +199,7 @@ def main() -> int:
         rows = [row for part in pool.map(one, specs) for row in part]
     summary = {s: summarize(rows, s) for s in systems}
     write_json(out / "semble-bench.json", {"status": "EXECUTED", "split": args.split, "phrasing": args.phrasing, "semble_commit": frozen["semble_commit"],
-                                           "findex_sha256": digest, "findex_model": None if args.no_model else "minishlab/blink-code-16M-int8@fab6ed20",
+                                           "codaris_sha256": digest, "codaris_model": None if args.no_model else "minishlab/blink-code-16M-int8@fab6ed20",
                                            "split_sha256": sha256_file(SPLIT), "workers": args.workers,
                                            "latency_note": "measured with parallel workers; not a speed benchmark",
                                            "systems": summary, "per_query": rows})

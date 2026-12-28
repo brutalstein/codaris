@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "findex": {
+    "codaris": {
       "type": "stdio",
-      "command": "findex",
+      "command": "codaris",
       "args": ["mcp"]
     }
   }

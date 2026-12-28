@@ -2,7 +2,7 @@
   "model_calls": 0,
   "checks": [
     {
-      "tool": "findex",
+      "tool": "codaris",
       "task": "requests-5223",
       "pass": true,
       "checks": [

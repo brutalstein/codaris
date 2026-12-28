@@ -18,7 +18,7 @@ commands = [
     ('fmt', ['cargo', 'fmt', '--all', '--', '--check']),
     ('clippy', ['cargo', 'clippy', '--workspace', '--all-targets', '--', '-D', 'warnings']),
     ('rust-tests', ['cargo', 'test', '--workspace', '--all-targets']),
-    ('release', ['cargo', 'build', '--release', '-p', 'findex']),
+    ('release', ['cargo', 'build', '--release', '-p', 'codaris']),
     ('python-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'validation/harness', '-p', 'test_*.py']),
 ]
 results = []
@@ -31,4 +31,4 @@ for name, command in commands:
     print(name, result.returncode, (result.stdout + result.stderr)[-800:], flush=True)
     if result.returncode:
         raise SystemExit(result.returncode)
-write_json(out/'binary.json', {'sha256':hashlib.sha256((root/'target/release/findex.exe').read_bytes()).hexdigest()})
+write_json(out/'binary.json', {'sha256':hashlib.sha256((root/'target/release/codaris.exe').read_bytes()).hexdigest()})

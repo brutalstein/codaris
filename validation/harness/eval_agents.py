@@ -1,12 +1,12 @@
-"""Multi-model agent evaluation harness for Findex.
+"""Multi-model agent evaluation harness for Codaris.
 
 Simulates different agent configurations (query style, budget, output format)
 against the frozen golden datasets and reports hit@k, MRR, latency, and token
-usage. No live model/API calls required — the harness drives the findex MCP
+usage. No live model/API calls required — the harness drives the codaris MCP
 server directly with parameterized agent profiles.
 
 Usage:
-    python eval_agents.py [--corpora findex,ripgrep,requests,zod,fmt,pybind11,tokio]
+    python eval_agents.py [--corpora codaris,ripgrep,requests,zod,fmt,pybind11,tokio]
                           [--split all|dev|heldout]
                           [--limit N]
                           [--out DIR]
@@ -29,15 +29,15 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from common import CORPORA, REPO, VALIDATION, WORK, CommandLog, findex_binary, isolated_env, percentiles, results_dir, write_json
+from common import CORPORA, REPO, VALIDATION, WORK, CommandLog, codaris_binary, isolated_env, percentiles, results_dir, write_json
 from mcp_client import McpProcess
 
 # Agent profiles: (name, query_template, budget_tokens, format, tool)
 PROFILES = [
-    ("minimal",  "{query}", 1200, "text", "findex_context"),
-    ("balanced", "{query}", 2000, "text", "findex_context"),
-    ("thorough", "{query}", 4000, "json", "findex_context"),
-    ("strict",   "{query}",  800, "text", "findex_context"),
+    ("minimal",  "{query}", 1200, "text", "codaris_context"),
+    ("balanced", "{query}", 2000, "text", "codaris_context"),
+    ("thorough", "{query}", 4000, "json", "codaris_context"),
+    ("strict",   "{query}",  800, "text", "codaris_context"),
 ]
 
 GOLDEN = VALIDATION / "golden" / "symbol_navigation.jsonl"
@@ -173,7 +173,7 @@ def summarize(results: list[dict]) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Multi-model agent evaluation for Findex")
+    parser = argparse.ArgumentParser(description="Multi-model agent evaluation for Codaris")
     parser.add_argument("--corpora", default="",
                         help="Comma-separated corpus filter (default: all)")
     parser.add_argument("--split", default="all",
@@ -196,10 +196,10 @@ def main() -> int:
         by_corpus[q["corpus"]].append(q)
     roots = {c: CORPORA / c for c in by_corpus}
 
-    exe = findex_binary("current")
+    exe = codaris_binary("current")
     if not exe.exists():
-        print(f"Findex binary not found: {exe}", file=sys.stderr)
-        print("Build with: cargo build --release -p findex", file=sys.stderr)
+        print(f"Codaris binary not found: {exe}", file=sys.stderr)
+        print("Build with: cargo build --release -p codaris", file=sys.stderr)
         return 1
 
     report = {
@@ -210,7 +210,7 @@ def main() -> int:
         "note": "No model/API calls. Agent profiles drive the MCP server directly.",
     }
 
-    for system_name in ["findex-current"]:
+    for system_name in ["codaris-current"]:
         exe_path = exe
         state = WORK / "state" / "eval_agents" / system_name
         if state.exists():
@@ -218,9 +218,9 @@ def main() -> int:
         env = isolated_env(state)
         started = time.perf_counter()
 
-        # Warm-up: index findex repo itself, then run one context call
+        # Warm-up: index codaris repo itself, then run one context call
         client = McpProcess(exe_path, REPO, env)
-        _, _, _, _ = client.call_tool("findex_context",
+        _, _, _, _ = client.call_tool("codaris_context",
                                       {"task": "warmup", "budget_tokens": 200, "format": "text"})
         client.close()
 

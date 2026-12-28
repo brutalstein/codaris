@@ -1,10 +1,10 @@
 {
   "sessions": [
     {
-      "key": "requests-5223:findex",
+      "key": "requests-5223:codaris",
       "client": "codex",
       "task": "requests-5223",
-      "tool": "findex",
+      "tool": "codaris",
       "status": "complete",
       "valid": true,
       "correct": true,
@@ -211,10 +211,10 @@
       "scope": "Unchanged real-issue reproduction; not the full upstream test suite"
     },
     {
-      "key": "ripgrep-2659:findex",
+      "key": "ripgrep-2659:codaris",
       "client": "codex",
       "task": "ripgrep-2659",
-      "tool": "findex",
+      "tool": "codaris",
       "status": "complete",
       "valid": true,
       "correct": true,

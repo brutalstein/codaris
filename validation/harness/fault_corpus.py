@@ -6,10 +6,10 @@
     python validation/harness/fault_corpus.py fetch   --home DIR --split S  check out snapshots, cut units, label them
 
 Splits `train`, `dev`, `holdout` and `holdout2` share no repository, neither with each other nor with any repository of an
-earlier Findex benchmark or of a public localization benchmark. They come from SWE-rebench-V2 (CC-BY-4.0). `lite`, `loc` and `poly-*` are the
+earlier Codaris benchmark or of a public localization benchmark. They come from SWE-rebench-V2 (CC-BY-4.0). `lite`, `loc` and `poly-*` are the
 public benchmarks: SWE-bench Lite and LocBench as SWERank reads them, SWE-PolyBench as SpIDER reads it.
 
-A unit is a function or method of the snapshot, cut by `ast` (Python) or tree-sitter (TypeScript, JavaScript), never by Findex.
+A unit is a function or method of the snapshot, cut by `ast` (Python) or tree-sitter (TypeScript, JavaScript), never by Codaris.
 Only the issue text and the snapshot before the fix are inputs. Patches are read here and nowhere else.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ MAX_FILE = 512 * 1024
 
 
 def rank(name: str) -> str:
-    return hashlib.sha256(f"findex-fault-1:{name}".encode()).hexdigest()
+    return hashlib.sha256(f"codaris-fault-1:{name}".encode()).hexdigest()
 
 
 def key(name: str) -> str:
@@ -101,8 +101,8 @@ def freeze(home: Path) -> None:
         for repo in list(pool[language]):
             if owner.setdefault(repo.lower(), language) != language:
                 del pool[language][repo]
-    out: dict = {"rule": f"SWE-rebench-V2 issues marked as a bug, {MIN_WORDS} words or more, of repositories no earlier Findex benchmark and no public "
-                 "localization benchmark uses; per language repositories in the order of sha256('findex-fault-1:'+name), first 32 holdout, next 32 holdout2, "
+    out: dict = {"rule": f"SWE-rebench-V2 issues marked as a bug, {MIN_WORDS} words or more, of repositories no earlier Codaris benchmark and no public "
+                 "localization benchmark uses; per language repositories in the order of sha256('codaris-fault-1:'+name), first 32 holdout, next 32 holdout2, "
                  "next 40 dev, the rest train; at most 4 issues of one repository (train 12), in the same order",
                  "sources": SOURCES, **{split: {} for split in PER_REPO}}
     for language, repos in sorted(pool.items()):

@@ -62,6 +62,6 @@ make up for it only partly. Wall-clock time changed by about a second or less.
   run 3, which showed that Go methods were missing; that general defect was fixed first.
 - Small and medium projects (130 to 561 tracked files). On a large one the map can list
   only a small part.
-- Measured on Linux without the Findex MCP server or a project instruction file, so it
+- Measured on Linux without the Codaris MCP server or a project instruction file, so it
   says nothing about the hooks on top of those. Windows CI runs the hook tests only.
 - Few repetitions for the larger models; most per-model intervals are wide.

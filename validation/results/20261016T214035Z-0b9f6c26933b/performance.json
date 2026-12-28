@@ -1,5 +1,5 @@
 {
-  "build": "release (cargo build --release -p findex)",
+  "build": "release (cargo build --release -p codaris)",
   "systems": {
     "baseline": {
       "status": "EXECUTED",

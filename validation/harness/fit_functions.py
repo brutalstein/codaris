@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Fits the order of suspect functions (crates/findex-index/src/ranker/function_weights.rs) on the `train` issues of fault_corpus.json.
+"""Fits the order of suspect functions (crates/codaris-index/src/ranker/function_weights.rs) on the `train` issues of fault_corpus.json.
 
-    python validation/harness/fit_functions.py mine   --home DIR --out DIR --findex EXE --signals EXAMPLE [--split train]
+    python validation/harness/fit_functions.py mine   --home DIR --out DIR --codaris EXE --signals EXAMPLE [--split train]
     python validation/harness/fit_functions.py alone  --out DIR [--write]  # then rebuild and mine again: ALONE decides who gets a closer look
     python validation/harness/fit_functions.py closer --out DIR [--write]  # the final order, with cross-validation by repository
 
 `mine` fetches a snapshot, indexes it, keeps the signals that the Rust code computes and deletes the snapshot again; no code of it is run.
 ALONE is a linear model of a function's own signals. The leading functions are ordered by small trees over these and the closer look; they learn
 from the functions that lead, so from the hard cases only. `dev` is only printed; holdout splits are never read here. The example is
-`cargo build --release -p findex-index --example function_signals`.
+`cargo build --release -p codaris-index --example function_signals`.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import fault_corpus as corpus
 from fault_corpus import key
 from fault_bench import matched
 
-RUST = Path(__file__).resolve().parents[2] / "crates" / "findex-index" / "src" / "ranker"
+RUST = Path(__file__).resolve().parents[2] / "crates" / "codaris-index" / "src" / "ranker"
 FOLDS = 5
 L2 = 0.002
 TREES = dict(objective="lambdarank", n_estimators=150, num_leaves=16, learning_rate=0.07, min_child_samples=100, subsample=0.8, subsample_freq=1,
@@ -44,7 +44,7 @@ OWN, CLOSER = names("functions.rs"), names("closer.rs")
 
 
 def mine_one(job: tuple) -> str:
-    home, split, row, findex, example, out = job
+    home, split, row, codaris, example, out = job
     target = out / split / (key(row["id"]) + ".npz")
     if target.exists():
         return ""
@@ -61,7 +61,7 @@ def mine_one(job: tuple) -> str:
             return ""
         state.mkdir(parents=True, exist_ok=True)
         env = {"PATH": os.environ["PATH"], "XDG_CACHE_HOME": str(state), "LOCALAPPDATA": str(state), "HOME": str(state)}
-        subprocess.run([findex, "index"], cwd=tree, env=env, check=True, capture_output=True)
+        subprocess.run([codaris, "index"], cwd=tree, env=env, check=True, capture_output=True)
         database = next(state.glob("**/index.sqlite3"))
         done = subprocess.run([example, str(database)], input=issue["issue"].encode(), env=env, check=True, capture_output=True)
         rows = [json.loads(line) for line in done.stdout.decode().splitlines()]
@@ -226,7 +226,7 @@ def main() -> int:
     parser.add_argument("command", choices=("mine", "alone", "closer"))
     parser.add_argument("--out", type=Path)
     parser.add_argument("--home", type=Path)
-    parser.add_argument("--findex")
+    parser.add_argument("--codaris")
     parser.add_argument("--signals")
     parser.add_argument("--split", action="append")
     parser.add_argument("--workers", type=int, default=6)
@@ -236,7 +236,7 @@ def main() -> int:
         home = args.home.resolve()
         for split in args.split or ["train", "dev"]:
             assert split in ("train", "dev"), "nothing is fitted on or tuned with other splits"
-            jobs = [(home, split, row, str(Path(args.findex).resolve()), str(Path(args.signals).resolve()), args.out.resolve()) for row in sorted(corpus.instances(home, split), key=lambda r: corpus.rank(r["id"]))]
+            jobs = [(home, split, row, str(Path(args.codaris).resolve()), str(Path(args.signals).resolve()), args.out.resolve()) for row in sorted(corpus.instances(home, split), key=lambda r: corpus.rank(r["id"]))]
             with ProcessPoolExecutor(args.workers) as pool:
                 for at, said in enumerate(pool.map(mine_one, jobs), 1):
                     if said or at % 200 == 0:

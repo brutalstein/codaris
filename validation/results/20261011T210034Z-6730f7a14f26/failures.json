@@ -3,12 +3,12 @@
   "BLOCKED": [
     {
       "component": "compatibility",
-      "check": "claude: genuine tools/call reached findex",
+      "check": "claude: genuine tools/call reached codaris",
       "detail": "plan usage limit reached; []"
     },
     {
       "component": "compatibility",
-      "check": "claude: correct answer from Findex evidence",
+      "check": "claude: correct answer from Codaris evidence",
       "detail": "plan usage limit reached; You've hit your session limit \u00b7 resets 2:50am (Europe/Istanbul)"
     },
     {
@@ -23,7 +23,7 @@
     },
     {
       "component": "compatibility",
-      "check": "findex claude launcher: forwards args, loads plugin, answer correct",
+      "check": "codaris claude launcher: forwards args, loads plugin, answer correct",
       "detail": "plan usage limit reached; {'exit': 1, 'calls': [], 'answer': \"You've hit your session limit \u00b7 resets 2:50am (Europe/Istanbul)\", 'stderr': ''}"
     },
     {

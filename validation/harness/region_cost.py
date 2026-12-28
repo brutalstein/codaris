@@ -55,13 +55,13 @@ def main() -> int:
                 row[system] = {"index_s": time.perf_counter() - started, "index_mib": sum(
                     f.stat().st_size for f in (Path(state) / system).rglob("index.sqlite3")) / 2**20}
                 servers[system] = McpProcess(systems[system], tree, env)
-                servers[system].call_tool("findex_context", {"task": "where is the entry point", "budget_tokens": 500})
+                servers[system].call_tool("codaris_context", {"task": "where is the entry point", "budget_tokens": 500})
             for task in load_tasks({name: spec}):
                 asked, answers = asked + 1, {}
                 for budget in BUDGETS:
                     for system in sorted(systems, reverse=asked % 2 == 1):
                         call = {"task": task.query, "budget_tokens": budget, "format": "json"}
-                        answers[system], raw, seconds, error = servers[system].call_tool("findex_context", call)
+                        answers[system], raw, seconds, error = servers[system].call_tool("codaris_context", call)
                         if error or answers[system] is None:
                             raise RuntimeError(raw[:300])
                         ms[system][budget].append(1000 * seconds)

@@ -30,61 +30,61 @@
       "detail": ""
     },
     {
-      "name": "mcp: findex_symbols rejects '../outside.rs'",
+      "name": "mcp: codaris_symbols rejects '../outside.rs'",
       "category": "security",
       "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
     },
     {
-      "name": "mcp: findex_symbols rejects '..\\\\..\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects '..\\\\..\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
     },
     {
-      "name": "mcp: findex_symbols rejects 'C:\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects 'C:\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
     },
     {
-      "name": "mcp: findex_symbols rejects '\\\\\\\\?\\\\C:\\\\Windows\\\\win.ini'",
+      "name": "mcp: codaris_symbols rejects '\\\\\\\\?\\\\C:\\\\Windows\\\\win.ini'",
       "category": "security",
       "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
     },
     {
-      "name": "mcp: findex_symbols rejects '\\\\\\\\server\\\\share\\\\a.rs'",
+      "name": "mcp: codaris_symbols rejects '\\\\\\\\server\\\\share\\\\a.rs'",
       "category": "security",
       "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
     },
     {
-      "name": "mcp: findex_symbols rejects 'src/lib.rs:stream'",
-      "category": "security",
-      "status": "PASS",
-      "detail": "Unsupported language; use lexical search."
-    },
-    {
-      "name": "mcp: findex_symbols rejects '.env'",
+      "name": "mcp: codaris_symbols rejects 'src/lib.rs:stream'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
     },
     {
-      "name": "mcp: findex_symbols rejects 'src\\\\..\\\\..\\\\x.rs'",
-      "category": "security",
-      "status": "PASS",
-      "detail": "Findex file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
-    },
-    {
-      "name": "mcp: findex_symbols rejects 'CON'",
+      "name": "mcp: codaris_symbols rejects '.env'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
     },
     {
-      "name": "mcp: findex_symbols rejects 'src/lib.rs\\x00.txt'",
+      "name": "mcp: codaris_symbols rejects 'src\\\\..\\\\..\\\\x.rs'",
+      "category": "security",
+      "status": "PASS",
+      "detail": "Codaris file inspection unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup."
+    },
+    {
+      "name": "mcp: codaris_symbols rejects 'CON'",
+      "category": "security",
+      "status": "PASS",
+      "detail": "Unsupported language; use lexical search."
+    },
+    {
+      "name": "mcp: codaris_symbols rejects 'src/lib.rs\\x00.txt'",
       "category": "security",
       "status": "PASS",
       "detail": "Unsupported language; use lexical search."
@@ -123,7 +123,7 @@
       "name": "mcp: 2026-07-28 server/discover",
       "category": "compatibility",
       "status": "PASS",
-      "detail": "{\"id\": 20, \"jsonrpc\": \"2.0\", \"result\": {\"_meta\": {\"io.modelcontextprotocol/serverInfo\": {\"name\": \"findex\", \"version\": \"0.2.0\"}}, \"capabilities\": {\"tools\": {}}, "
+      "detail": "{\"id\": 20, \"jsonrpc\": \"2.0\", \"result\": {\"_meta\": {\"io.modelcontextprotocol/serverInfo\": {\"name\": \"codaris\", \"version\": \"0.2.0\"}}, \"capabilities\": {\"tools\": {}}, "
     },
     {
       "name": "mcp: unsupported modern version -> -32022",
@@ -153,7 +153,7 @@
       "name": "reliability: random-bytes index DB is refused, preserved and serves nothing",
       "category": "reliability",
       "status": "PASS",
-      "detail": "findex: Findex index cache is corrupt; original database preserved. Use `findex index-check`, back up the cache if needed, then `findex forget` and `findex index` to rebuild.\n"
+      "detail": "codaris: Codaris index cache is corrupt; original database preserved. Use `codaris index-check`, back up the cache if needed, then `codaris forget` and `codaris index` to rebuild.\n"
     },
     {
       "name": "reliability: deleting a corrupt cache rebuilds it on next use",
@@ -180,5 +180,5 @@
       "detail": "reindex=0 search=0 integrity=ok"
     }
   ],
-  "scope": "black-box checks of findex.exe; not a certification"
+  "scope": "black-box checks of codaris.exe; not a certification"
 }

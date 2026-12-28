@@ -86,5 +86,5 @@
     "rust-analyzer cargo tokio 1.40.0 runtime/time/impl#[Inner]is_shutdown()."
   ],
   "budget_tokens": 8000,
-  "oracle_imported_into_findex": false
+  "oracle_imported_into_codaris": false
 }

@@ -37,7 +37,7 @@ def main() -> int:
     issues = [json.loads(line) for name in ("issue_localization.jsonl", "issue_localization_v2.jsonl")
               for line in (GOLDEN / name).read_text(encoding="utf-8").splitlines()]
     corpora = sorted({t["corpus"] for t in issues},
-                     key=lambda name: hashlib.sha256(f"findex-commit-split-1:{name}".encode()).hexdigest())
+                     key=lambda name: hashlib.sha256(f"codaris-commit-split-1:{name}".encode()).hexdigest())
     dev = set(corpora[: len(corpora) // 2])
     used, rows = {t["fix_commit"] for t in issues}, []
     history = {}

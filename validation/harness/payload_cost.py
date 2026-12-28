@@ -20,7 +20,7 @@ from mcp_client import McpProcess
 from retrieval import score
 from tool_comparison import CORPORA, GOLDEN, cbm_hits, corpus_identity, graphify_hits, superiority, tool_identity
 
-MODES = ("findex-baseline-json", "findex-json", "findex-compact",
+MODES = ("codaris-baseline-json", "codaris-json", "codaris-compact",
          "codebase-json", "codebase-tree", "graphify-mcp")
 
 
@@ -71,7 +71,7 @@ def cbm_tree_hits(text: str) -> list[dict]:
 def identity(args) -> dict:
     return {"corpora": {c: corpus_identity(args.corpora / c) for c in CORPORA},
             "tools": {name: tool_identity(path) for name, path in (
-                ("findex", args.findex), ("baseline", args.baseline),
+                ("codaris", args.codaris), ("baseline", args.baseline),
                 ("codebase-memory", args.cbm), ("graphify", args.graphify))},
             "graphs": {c: hashlib.sha256((args.work / "graphify" / c / "graphify-out/graph.json").read_bytes()).hexdigest()
                        for c in CORPORA}}
@@ -97,7 +97,7 @@ def prepare(args) -> None:
         "golden_sha256": hashlib.sha256(GOLDEN.read_bytes()).hexdigest(),
         "projects": {s["corpus"]: s["codebase_project"] for s in setups},
         "modes": MODES, "budget_tokens": 2000, "limit": 10, "tokenizer": "o200k_base",
-        "policy": "Exact symbols: normalized Findex lookup, anchored codebase regex; other queries: lexical/BM25. Graphify code-only native MCP depth=2. No tuning on these results."})
+        "policy": "Exact symbols: normalized Codaris lookup, anchored codebase regex; other queries: lexical/BM25. Graphify code-only native MCP depth=2. No tuning on these results."})
     print(f"Frozen {len(queries)} queries; {sum(q['evaluation_set'] == 'new-55' for q in queries)} new", flush=True)
 
 
@@ -120,10 +120,10 @@ def run(args) -> None:
         raw_dir.mkdir(parents=True)
         with ExitStack() as stack:
             clients = {}
-            for name, binary in (("baseline", args.baseline), ("findex", args.findex), ("cbm", args.cbm), ("graphify", args.python)):
+            for name, binary in (("baseline", args.baseline), ("codaris", args.codaris), ("cbm", args.cbm), ("graphify", args.python)):
                 env = dict(os.environ)
                 server_args = []
-                if name in ("baseline", "findex"):
+                if name in ("baseline", "codaris"):
                     env["LOCALAPPDATA"] = str((args.work / "payload-cost" / name / corpus).resolve())
                     Path(env["LOCALAPPDATA"]).mkdir(parents=True, exist_ok=True)
                     server_args = ["mcp"]
@@ -131,21 +131,21 @@ def run(args) -> None:
                     server_args = ["-m", "graphify.serve", str((args.work / "graphify" / corpus / "graphify-out/graph.json").resolve())]
                 clients[name] = McpProcess(binary, root, env, server_args=server_args)
                 stack.callback(clients[name].close)
-                if name in ("baseline", "findex"):
-                    if clients[name].call_tool("findex_search", {"query": "warmup_marker", "limit": 1})[3]:
+                if name in ("baseline", "codaris"):
+                    if clients[name].call_tool("codaris_search", {"query": "warmup_marker", "limit": 1})[3]:
                         raise RuntimeError(f"{name} index warmup failed")
             for query in (q for q in manifest["queries"] if q["corpus"] == corpus):
                 evidence = {}
                 offset = int(hashlib.sha256(query["id"].encode()).hexdigest(), 16) % len(MODES)
                 for mode in MODES[offset:] + MODES[:offset]:
                     exact = query["type"] == "symbol_exact"
-                    if mode.startswith("findex"):
-                        client = clients["baseline" if "baseline" in mode else "findex"]
+                    if mode.startswith("codaris"):
+                        client = clients["baseline" if "baseline" in mode else "codaris"]
                         arguments = {"name" if exact else "query": query["query"], "limit": manifest["limit"]}
-                        if mode == "findex-compact":
+                        if mode == "codaris-compact":
                             arguments["format"] = "compact"
-                        payload, text, seconds, error = client.call_tool("findex_find_symbol" if exact else "findex_search", arguments)
-                        if mode == "findex-compact" and "columns" not in (payload or {}):
+                        payload, text, seconds, error = client.call_tool("codaris_find_symbol" if exact else "codaris_search", arguments)
+                        if mode == "codaris-compact" and "columns" not in (payload or {}):
                             raise AssertionError("Production compact dispatch missing")
                         expanded = expand_hits(payload or {})
                         evidence[mode] = expanded
@@ -172,9 +172,9 @@ def run(args) -> None:
                         "visible_tokens": min(len(tokens), manifest["budget_tokens"]), "seconds": seconds,
                         "error": error, "over_budget": over, "hits": hits[:manifest["limit"]],
                         "scores": score(query, [] if error else visible[:manifest["limit"]])})
-                if evidence["findex-json"] != evidence["findex-compact"]:
+                if evidence["codaris-json"] != evidence["codaris-compact"]:
                     raise AssertionError(f"Lossless roundtrip failed: {query['id']}")
-                if not same_hits(evidence["findex-baseline-json"]["hits"], evidence["findex-json"]["hits"]):
+                if not same_hits(evidence["codaris-baseline-json"]["hits"], evidence["codaris-json"]["hits"]):
                     raise AssertionError(f"Ranking/source changed: {query['id']}")
                 if evidence["codebase-json"] != evidence["codebase-tree"]:
                     raise AssertionError(f"Competitor parser mismatch: {query['id']}")
@@ -197,7 +197,7 @@ def save_summary(out: Path, manifest: dict, records: list[dict]) -> None:
                 "latency_s": percentiles([r["seconds"] for r in rows]),
                 "errors": sum(r["error"] for r in rows), "over_budget": sum(r["over_budget"] for r in rows)}
     gates = {scope: superiority({tool: dict(values[mode], mean_tokens=values[mode]["mean_raw_tokens"])
-                              for tool, mode in (("findex", "findex-compact"), ("codebase-memory", "codebase-tree"), ("graphify", "graphify-mcp"))})
+                              for tool, mode in (("codaris", "codaris-compact"), ("codebase-memory", "codebase-tree"), ("graphify", "graphify-mcp"))})
              for scope, values in summary.items()}
     write_json(out / "summary.json", {"summary": summary, "gate": gates["new-55"], "gates_by_scope": gates, "lossless_roundtrips": len(manifest["queries"]),
         "baseline_hit_equivalence": len(manifest["queries"]), "competitor_parser_equivalence": len(manifest["queries"]),
@@ -209,8 +209,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["prepare", "run"])
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--findex", type=Path, default=REPO / "target/release/findex.exe")
-    parser.add_argument("--baseline", type=Path, default=REPO / "target/token-baseline/findex.exe")
+    parser.add_argument("--codaris", type=Path, default=REPO / "target/release/codaris.exe")
+    parser.add_argument("--baseline", type=Path, default=REPO / "target/token-baseline/codaris.exe")
     parser.add_argument("--corpora", type=Path, default=REPO / "target/tool-comparison/corpora")
     parser.add_argument("--work", type=Path, default=REPO / "target/tool-comparison/state")
     parser.add_argument("--historical", type=Path, default=REPO / "validation/results/20261026-codex-comparison")

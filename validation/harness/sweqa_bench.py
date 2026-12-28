@@ -118,7 +118,7 @@ def one(job: tuple) -> list[dict]:
         server = McpProcess(Path(exe), tree, env)
         for i, question, wanted in asked:
             for budget in BUDGETS:
-                tool, key = ("findex_context", "task") if system.startswith("context") else ("findex_investigate", "question")
+                tool, key = ("codaris_context", "task") if system.startswith("context") else ("codaris_investigate", "question")
                 began = time.perf_counter()
                 reply = server.request("tools/call", {"name": tool, "arguments": {key: question, "budget_tokens": budget}})[0]["result"]
                 text = reply["content"][0]["text"]

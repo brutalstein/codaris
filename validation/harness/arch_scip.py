@@ -1,8 +1,8 @@
-"""Judges Findex's Rust edges by rust-analyzer's index: arch_scip.py REPO GRAPH.json INDEX.scip
+"""Judges Codaris's Rust edges by rust-analyzer's index: arch_scip.py REPO GRAPH.json INDEX.scip
 or, for all: arch_scip.py REPOS GRAPHS INDEXES OUT.json
 
 An edge is right when some name on its lines is defined in, or is the module of, the file it leads to. A `use`
-statement that rust-analyzer binds to another file of the project is found when Findex has a right edge from it.
+statement that rust-analyzer binds to another file of the project is found when Codaris has a right edge from it.
 Build scripts and procedural macros are not run, so what they generate is unknown to both and left out."""
 import collections, json, pathlib, re, sys
 

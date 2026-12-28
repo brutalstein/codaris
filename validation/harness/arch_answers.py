@@ -2,7 +2,7 @@
 
     arch_answers.py SYSTEM QUESTIONS.json OUT.jsonl key=value...
 
-SYSTEM: `findex` (arch=<example binary>, repos=, plain=, db=), `findex-before` (bin=<earlier findex>, ...) or
+SYSTEM: `codaris` (arch=<example binary>, repos=, plain=, db=), `codaris-before` (bin=<earlier codaris>, ...) or
 `graphify` (graphs=, plain_graphs=; run with Graphify's Python). `plain` are the snapshots without documents.
 Every answer is cut to the budget by one estimate, whichever system gave it. One line per question and budget."""
 import gzip, json, os, pathlib, re, subprocess, sys, tempfile, time
@@ -12,7 +12,7 @@ PATH = re.compile(r"[\w@.\-]+(?:/[\w@.\-\[\]()+$]+)+")
 
 
 def tokens(text):
-    """Findex's own estimate, for every system: words in sixes, signs in pairs, and never under a quarter of the bytes."""
+    """Codaris's own estimate, for every system: words in sixes, signs in pairs, and never under a quarter of the bytes."""
     words = sum((len(w) + 5) // 6 for w in re.findall(r"\w+", text))
     signs = sum((len(s) + 1) // 2 for s in re.findall(r"[^\w\s]+", text))
     return max(words + signs + text.count("\n"), (len(text.encode()) + 3) // 4)
@@ -52,7 +52,7 @@ def judge(question, text):
 LOADED = {}
 
 
-def findex(question, budget, o):
+def codaris(question, budget, o):
     split = "plain" if question["kind"] == "document" else "repos"
     root = pathlib.Path(o[split]) / question["repo"]
     db = pathlib.Path(o["plain_db" if split == "plain" else "db"]) / f"{question['repo']}.sqlite3"
@@ -69,7 +69,7 @@ def findex(question, budget, o):
     return question["texts"][budget]
 
 
-def findex_before(question, budget, o):
+def codaris_before(question, budget, o):
     split = "plain" if question["kind"] == "document" else "repos"
     root = pathlib.Path(o[split]) / question["repo"]
     env = {**os.environ, "XDG_CACHE_HOME": str(pathlib.Path(o["home"]) / split)}
@@ -94,7 +94,7 @@ def graphify(question, budget, o):
 def main():
     system, questions, out = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]
     o = dict(a.split("=", 1) for a in sys.argv[4:])
-    ask = {"findex": findex, "findex-before": findex_before, "graphify": graphify}[system]
+    ask = {"codaris": codaris, "codaris-before": codaris_before, "graphify": graphify}[system]
     with open(out, "w") as sink:
         for question in questions:
             for budget in [int(b) for b in o["budgets"].split(",")] if "budgets" in o else BUDGETS:

@@ -34,7 +34,7 @@ def delta(metric, base, cur, higher_better, tolerance):
 def regressions(data: dict) -> list[dict]:
     rows = []
     systems = (data.get("retrieval") or {}).get("systems", {})
-    base, cur = systems.get("findex-baseline", {}), systems.get("findex-current", {})
+    base, cur = systems.get("codaris-baseline", {}), systems.get("codaris-current", {})
     for group in sorted(set(base.get("overall", {})) & set(cur.get("overall", {}))):
         b, c = base["overall"][group], cur["overall"][group]
         for metric in HIGHER_BETTER + LOWER_BETTER:
@@ -89,7 +89,7 @@ def failures(data: dict) -> dict:
     for session in (data.get("tokens") or {}).get("sessions", []):
         if session.get("status") == "INVALID":
             found["FAIL"].append({"component": "tokens", "session": f"{session['task']}/{session['arm']}/{session['rep']}",
-                                  "detail": "Findex MCP server not connected; session excluded from comparisons"})
+                                  "detail": "Codaris MCP server not connected; session excluded from comparisons"})
         elif session.get("status") == "BLOCKED":
             found["BLOCKED"].append({"component": "tokens", "session": f"{session['task']}/{session['arm']}/{session['rep']}",
                                      "reason": session.get("reason")})

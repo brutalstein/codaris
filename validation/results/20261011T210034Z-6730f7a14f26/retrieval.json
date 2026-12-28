@@ -514,7 +514,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "file_recall@1": 0.9231,
           "span_recall@1": 0.8242,
           "file_precision@1": 0.9231,
@@ -810,7 +810,7 @@
         }
       }
     },
-    "findex-baseline": {
+    "codaris-baseline": {
       "status": "EXECUTED",
       "overall": {
         "all": {
@@ -1319,7 +1319,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "cold_first_query_s": 0.093455800000811,
           "cold_error": false,
           "memory_at_end": {
@@ -1664,7 +1664,7 @@
         }
       }
     },
-    "findex-current": {
+    "codaris-current": {
       "status": "EXECUTED",
       "overall": {
         "all": {
@@ -2173,7 +2173,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "cold_first_query_s": 0.10795580000558402,
           "cold_error": false,
           "memory_at_end": {
@@ -2518,7 +2518,7 @@
         }
       }
     },
-    "findex-current-symbol": {
+    "codaris-current-symbol": {
       "status": "EXECUTED",
       "overall": {
         "all": {
@@ -2775,7 +2775,7 @@
         }
       },
       "per_corpus": {
-        "findex": {
+        "codaris": {
           "cold_first_query_s": 0.10274560000107158,
           "cold_error": false,
           "memory_at_end": {

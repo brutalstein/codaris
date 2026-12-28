@@ -3,7 +3,7 @@
  "issues": 167,
  "failed": [],
  "reference": "v6",
- "findex_sha256": {
+ "codaris_sha256": {
   "v6": "9456891c8858da189535faf46821959b83a899e83ffc093590210b8834d02a4f",
   "v6-lex": "9456891c8858da189535faf46821959b83a899e83ffc093590210b8834d02a4f"
  },

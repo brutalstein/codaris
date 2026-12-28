@@ -7,9 +7,9 @@ queries (`../20261026-token-hardening/`). No ranking change was made.
 
 | New 55 queries | File hit@1 | Definition span@1 | Mean raw output tokens | Warm median ms |
 |---|---:|---:|---:|---:|
-| Previous Findex JSON | 54/55 | 54/55 | 310.05 | 3.24 |
-| Current Findex JSON | 54/55 | 54/55 | 312.96 | 3.02 |
-| Current Findex compact | 54/55 | 54/55 | 260.07 | 2.99 |
+| Previous Codaris JSON | 54/55 | 54/55 | 310.05 | 3.24 |
+| Current Codaris JSON | 54/55 | 54/55 | 312.96 | 3.02 |
+| Current Codaris compact | 54/55 | 54/55 | 260.07 | 2.99 |
 | Codebase-memory JSON | 47/55 | 40/55 | 271.89 | 14.68 |
 | Codebase-memory tree | 47/55 | 40/55 | 240.31 | 17.90 |
 | Graphify code-only MCP | 48/55 | 42/55 | 2663.47 | 24.85 |
@@ -32,12 +32,12 @@ anchored `name_pattern` for exact symbols and BM25 for other queries; both
 JSON and tree modes are measured. This is a stronger exact-symbol baseline
 than the historical all-BM25 comparison. Graphify 0.9.61 uses its existing
 code-only graph, native `query_graph` with depth 2 and token_budget 2000.
-Findex 0.2.0 uses exact symbols or lexical search with its existing ranking.
+Codaris 0.2.0 uses exact symbols or lexical search with its existing ranking.
 
 Accuracy sees a maximum 2000-token prefix, including any complete Graphify
 source anchors in that prefix. 23/55 Graphify outputs exceed this bound;
 the raw token column counts **everything returned**, not just the visible
-prefix. Findex and codebase do not exceed the bound. No output truncation
+prefix. Codaris and codebase do not exceed the bound. No output truncation
 is hidden. These tokenizer counts are tool text, not entire model sessions.
 
 The author-created golden and four-language navigation scope limit external
@@ -48,7 +48,7 @@ No statistical claim about the population of coding tasks is made.
 The first attempt (`../20261027-payload-cost/`) stopped when a parser assertion
 detected quoted C++ template names in codebase tree output. The adapter was
 fixed with a failing-then-passing regression; the same query hash was preserved
-for this complete run. No Findex code or ranking was tuned from that failure.
+for this complete run. No Codaris code or ranking was tuned from that failure.
 Failed-attempt data is retained, not silently replaced.
 
 Reproduction (native Windows; pinned corpora and prebuilt graph/CBM indexes
@@ -65,6 +65,6 @@ python validation/harness/payload_cost.py run @common
 
 Requires psutil and tiktoken in the harness Python; Graphify in the specified
 Python. `--baseline` selects the saved pre-hardening binary (default
-`target/token-baseline/findex.exe`, built from 88fd423). Identity/graph/source
+`target/token-baseline/codaris.exe`, built from 88fd423). Identity/graph/source
 hashes are in `manifest.json` and checked again before run. Results may not be
 overwritten. Raw public-source responses remain local in ignored `raw/`.

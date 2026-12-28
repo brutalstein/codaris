@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Claude Code sessions with and without the Findex hooks, on the same tasks.
+"""Real Claude Code sessions with and without the Codaris hooks, on the same tasks.
 
 Each session gets a fresh copy of a pinned public project and only Read, Grep, Glob and
 Edit. Arms differ in the hooks registered through --settings and in nothing else. This
@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-# An arm is `name` or `name=path-to-findex`. The name decides which hooks are registered:
+# An arm is `name` or `name=path-to-codaris`. The name decides which hooks are registered:
 # `none` none, `prompt-only` the prompt hook alone, anything else the map and the prompt hook.
 def events_of(arm: str) -> list[str]:
     if arm == "none":
@@ -31,12 +31,12 @@ def events_of(arm: str) -> list[str]:
 EVENTS = {"SessionStart": "session-start", "UserPromptSubmit": "prompt"}
 
 
-def settings(events: list[str], findex: Path, log: Path) -> str:
+def settings(events: list[str], codaris: Path, log: Path) -> str:
     hooks = {}
     for event in events:
         script = '"$0" hook "$1" | tee -a "$2"'
         handler = {"type": "command", "command": "bash", "timeout": 60,
-                   "args": ["-c", script, str(findex), EVENTS[event], str(log)]}
+                   "args": ["-c", script, str(codaris), EVENTS[event], str(log)]}
         group = {"hooks": [handler]}
         if event == "SessionStart":
             group["matcher"] = "startup|clear|compact"
@@ -58,7 +58,7 @@ def session(task: dict, arm: str, model: str, rep: int, args: argparse.Namespace
     log = box / "hooks.jsonl"
     log.touch()
     env = dict(os.environ, LOCALAPPDATA=str(box / "state"))
-    findex = args.arms.get(arm)
+    codaris = args.arms.get(arm)
     prompts = task.get("prompts") or [task["prompt"]]
     conversation = str(uuid.uuid4())
     tools: dict[str, int] = {}
@@ -69,7 +69,7 @@ def session(task: dict, arm: str, model: str, rep: int, args: argparse.Namespace
         command = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
                    "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                    "--tools", "Read,Grep,Glob,Edit", "--permission-mode", "acceptEdits",
-                   "--max-budget-usd", "1", "--settings", settings(events_of(arm), findex, log),
+                   "--max-budget-usd", "1", "--settings", settings(events_of(arm), codaris, log),
                    "--session-id" if number == 0 else "--resume", conversation]
         done = subprocess.run(command, cwd=project, env=env, capture_output=True, text=True,
                               stdin=subprocess.DEVNULL, timeout=600)

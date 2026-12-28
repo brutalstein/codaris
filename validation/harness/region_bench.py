@@ -42,7 +42,7 @@ def freeze() -> None:
         if issue["repo"].lower() in split["test"] and name not in used and truth[name]["main_files"]:
             fresh.setdefault(issue["repo"].lower(), []).append(name)
     write_json(FRESH, {"rule": "issues of the test repositories of explore_split.json that it left out, by "
-                               f"sha256('findex-explore-1:'+name), at most {FRESH_PER_REPO} per repository",
+                               f"sha256('codaris-explore-1:'+name), at most {FRESH_PER_REPO} per repository",
                        "dataset": split["dataset"],
                        "fresh": {r: sorted(sorted(ids, key=explore.digest)[:FRESH_PER_REPO]) for r, ids in sorted(fresh.items())}})
 
@@ -133,14 +133,14 @@ def one(job: tuple) -> dict:
             subprocess.run([str(exe), "index"], cwd=tree, env=env, capture_output=True, check=True, timeout=900)
             server = McpProcess(exe, tree, env)
             try:
-                server.call_tool("findex_context", {"task": text, "budget_tokens": 500})
+                server.call_tool("codaris_context", {"task": text, "budget_tokens": 500})
                 got: dict = {"ms": []}
                 for budget in BUDGETS:
                     call = {"task": text, "budget_tokens": budget}
-                    payload, raw, seconds, error = server.call_tool("findex_context", {**call, "format": "json"})
+                    payload, raw, seconds, error = server.call_tool("codaris_context", {**call, "format": "json"})
                     if error or payload is None:
                         raise RuntimeError(raw[:300])
-                    _, answer, _, _ = server.call_tool("findex_context", call)
+                    _, answer, _, _ = server.call_tool("codaris_context", call)
                     units = [([e["path"], e["line"], min(e["end_line"], e["line"] + e["text"].count("\n"))], e["text"]) for e in payload["evidence"]]
                     got[str(budget)] = {**rate(units, budget), "answer_tokens": len(enc.encode(answer, disallowed_special=())),
                                         "shown": [r for r, _ in units]}
@@ -248,7 +248,7 @@ def main() -> int:
     if args.resume:
         # Issues that failed before they were scored, never a second try at a score.
         before = json.loads(args.resume.read_text(encoding="utf-8"))
-        if before["findex_sha256"] != {n: d for n, (_, d) in args.systems.items()} or before["split"] != args.split:
+        if before["codaris_sha256"] != {n: d for n, (_, d) in args.systems.items()} or before["split"] != args.split:
             raise SystemExit("--resume needs the same split and the same executables")
         known = before["rows"]
     scored = {r["id"] for r in known}
@@ -274,7 +274,7 @@ def main() -> int:
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         write_json(args.out, {"split": args.split, "issues": len(every), "failed": failed, "reference": systems[0],
-                              "findex_sha256": {n: d for n, (_, d) in args.systems.items()}, "summary": summary,
+                              "codaris_sha256": {n: d for n, (_, d) in args.systems.items()}, "summary": summary,
                               "against_reference": against, "rows": rows})
     return 0
 

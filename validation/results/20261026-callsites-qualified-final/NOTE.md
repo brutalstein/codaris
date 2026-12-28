@@ -67,6 +67,6 @@ tier (it counts confident calls only), for example tokio
 - `coverage_check.py`: 279/279 exhaustiveness claims hold on 7 corpora.
   Lines excluded through an external crate are reported and counted like
   method-syntax exclusions.
-- `localization.py` (65 tasks), findex-context: hit@1 0.308 -> 0.308,
+- `localization.py` (65 tasks), codaris-context: hit@1 0.308 -> 0.308,
   MRR 0.426 -> 0.428, gold recall@10 0.646 -> 0.662.
 - `budget_check.py`: 0 reports over budget.

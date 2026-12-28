@@ -4,7 +4,7 @@ Claude Code `haiku` through a claude.ai Pro subscription (no API key), Windows, 
 Eight held-out issues (two per corpus: fmt, requests, ripgrep, zod; test split, fixed hash order
 `loc-live-v1`, never chosen by outcome). Each session gets only the issue title in a checkout of the
 fix's parent commit and must name at most three source files. Scored against the gold files of the
-closing commit. Arms: Findex (`findex_context`), Graphify MCP, codebase-memory MCP, and no tool
+closing commit. Arms: Codaris (`codaris_context`), Graphify MCP, codebase-memory MCP, and no tool
 (Read, Grep, Glob only). 32 sessions, 20 turns each. An invalid session (turn cap, timeout, no
 answer) counts as a failure.
 
@@ -12,19 +12,19 @@ answer) counts as a failure.
 
 | Arm | Correct first file | Valid sessions | Mean turns | Tokens per session |
 |---|---:|---:|---:|---:|
-| Findex | 4/8 | 5/8 | 13.1 | 420,352 |
+| Codaris | 4/8 | 5/8 | 13.1 | 420,352 |
 | codebase-memory | 4/8 | 4/8 | 20.0 | 716,021 |
 | Graphify | 3/8 | 6/8 | 17.6 | 657,830 |
 | No tool | 3/8 | 4/8 | 21.0 | 631,956 |
 
-Findex ties codebase-memory on accuracy and uses 33-41% fewer tokens than the other three arms
+Codaris ties codebase-memory on accuracy and uses 33-41% fewer tokens than the other three arms
 (tokens include cache reads). With eight issues and one repetition the accuracy differences are
 within noise; the token gap is large but also single-run.
 
-## What went wrong for Findex
+## What went wrong for Codaris
 
-Three Findex sessions (requests-3844, zod-1046, zod-2184) ran out of turns and one (ripgrep-2122)
-answered the wrong files. Offline, `findex context` ranks the gold file first for seven of these
+Three Codaris sessions (requests-3844, zod-1046, zod-2184) ran out of turns and one (ripgrep-2122)
+answered the wrong files. Offline, `codaris context` ranks the gold file first for seven of these
 eight issues (zod-2184: rank 16). So the live loss was not retrieval: the output listed doc-comment
 snippets grouped by kind, never said which file ranked first, and the model kept searching or
 discarded the top file. R11 (`20261030-localization-live-ranked`) tests the fix.

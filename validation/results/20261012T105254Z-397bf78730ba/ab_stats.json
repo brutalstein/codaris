@@ -49,7 +49,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "n2_no_repository_needed": {
           "tokens": {
@@ -73,7 +73,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t1_find_function": {
           "tokens": {
@@ -97,7 +97,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t2_identify_callers": {
           "tokens": {
@@ -121,7 +121,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t3_explain_concept": {
           "tokens": {
@@ -145,7 +145,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t4_cross_file_trace": {
           "tokens": {
@@ -169,7 +169,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t5_fix_bug": {
           "tokens": {
@@ -193,7 +193,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t6_feature_with_test": {
           "tokens": {
@@ -217,7 +217,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         }
       }
     },
@@ -267,7 +267,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "n2_no_repository_needed": {
           "tokens": {
@@ -291,7 +291,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t1_find_function": {
           "tokens": {
@@ -315,7 +315,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t2_identify_callers": {
           "tokens": {
@@ -339,7 +339,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t3_explain_concept": {
           "tokens": {
@@ -363,7 +363,7 @@
             3,
             3
           ],
-          "findex_used": 2
+          "codaris_used": 2
         },
         "t4_cross_file_trace": {
           "tokens": {
@@ -387,7 +387,7 @@
             3,
             3
           ],
-          "findex_used": 2
+          "codaris_used": 2
         },
         "t5_fix_bug": {
           "tokens": {
@@ -411,7 +411,7 @@
             3,
             3
           ],
-          "findex_used": 1
+          "codaris_used": 1
         },
         "t6_feature_with_test": {
           "tokens": {
@@ -435,7 +435,7 @@
             3,
             3
           ],
-          "findex_used": 1
+          "codaris_used": 1
         }
       }
     },
@@ -485,7 +485,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "n2_no_repository_needed": {
           "tokens": {
@@ -509,7 +509,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t1_find_function": {
           "tokens": {
@@ -533,7 +533,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t2_identify_callers": {
           "tokens": {
@@ -557,7 +557,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t3_explain_concept": {
           "tokens": {
@@ -581,7 +581,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t4_cross_file_trace": {
           "tokens": {
@@ -605,7 +605,7 @@
             3,
             3
           ],
-          "findex_used": 2
+          "codaris_used": 2
         },
         "t5_fix_bug": {
           "tokens": {
@@ -629,7 +629,7 @@
             3,
             3
           ],
-          "findex_used": 2
+          "codaris_used": 2
         },
         "t6_feature_with_test": {
           "tokens": {
@@ -653,7 +653,7 @@
             3,
             3
           ],
-          "findex_used": 1
+          "codaris_used": 1
         }
       }
     },
@@ -703,7 +703,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "n2_no_repository_needed": {
           "tokens": {
@@ -727,7 +727,7 @@
             3,
             3
           ],
-          "findex_used": 0
+          "codaris_used": 0
         },
         "t1_find_function": {
           "tokens": {
@@ -751,7 +751,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t2_identify_callers": {
           "tokens": {
@@ -775,7 +775,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t3_explain_concept": {
           "tokens": {
@@ -799,7 +799,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t4_cross_file_trace": {
           "tokens": {
@@ -823,7 +823,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t5_fix_bug": {
           "tokens": {
@@ -847,7 +847,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         },
         "t6_feature_with_test": {
           "tokens": {
@@ -871,7 +871,7 @@
             3,
             3
           ],
-          "findex_used": 3
+          "codaris_used": 3
         }
       }
     }

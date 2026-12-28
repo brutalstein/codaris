@@ -1,15 +1,15 @@
 {
   "checks": [
     {
-      "name": "findex --version",
+      "name": "codaris --version",
       "status": "PASS",
-      "detail": "findex 0.1.0",
+      "detail": "codaris 0.1.0",
       "evidence": null
     },
     {
       "name": "plugin absent: doctor reports missing plugin",
       "status": "PASS",
-      "detail": "['Plugin beside executable: missing (Claude runs without Findex tools)', 'Native Claude CLI (claude.exe): found']",
+      "detail": "['Plugin beside executable: missing (Claude runs without Codaris tools)', 'Native Claude CLI (claude.exe): found']",
       "evidence": null
     },
     {
@@ -19,15 +19,15 @@
       "evidence": null
     },
     {
-      "name": "claude: findex MCP server connected",
+      "name": "claude: codaris MCP server connected",
       "status": "PASS",
-      "detail": "[{'name': 'findex', 'status': 'connected', 'source': 'dynamic'}]",
+      "detail": "[{'name': 'codaris', 'status': 'connected', 'source': 'dynamic'}]",
       "evidence": null
     },
     {
-      "name": "claude: findex tools discovered",
+      "name": "claude: codaris tools discovered",
       "status": "PASS",
-      "detail": "['mcp__findex__findex_find_symbol', 'mcp__findex__findex_impact', 'mcp__findex__findex_search', 'mcp__findex__findex_symbols']",
+      "detail": "['mcp__codaris__codaris_find_symbol', 'mcp__codaris__codaris_impact', 'mcp__codaris__codaris_search', 'mcp__codaris__codaris_symbols']",
       "evidence": null
     },
     {
@@ -37,15 +37,15 @@
       "evidence": null
     },
     {
-      "name": "claude: genuine tools/call reached findex",
+      "name": "claude: genuine tools/call reached codaris",
       "status": "PASS",
-      "detail": "['findex_find_symbol']",
+      "detail": "['codaris_find_symbol']",
       "evidence": null
     },
     {
-      "name": "claude: correct answer from Findex evidence",
+      "name": "claude: correct answer from Codaris evidence",
       "status": "PASS",
-      "detail": "crates/findex-watch/src/lib.rs:91",
+      "detail": "crates/codaris-watch/src/lib.rs:91",
       "evidence": null
     },
     {
@@ -57,19 +57,19 @@
     {
       "name": "claude --plugin-dir: plugin MCP tools discovered",
       "status": "PASS",
-      "detail": "['mcp__plugin_findex_findex__findex_find_symbol', 'mcp__plugin_findex_findex__findex_impact', 'mcp__plugin_findex_findex__findex_search', 'mcp__plugin_findex_findex__findex_symbols']",
+      "detail": "['mcp__plugin_codaris_codaris__codaris_find_symbol', 'mcp__plugin_codaris_codaris__codaris_impact', 'mcp__plugin_codaris_codaris__codaris_search', 'mcp__plugin_codaris_codaris__codaris_symbols']",
       "evidence": null
     },
     {
       "name": "claude --plugin-dir: tool invoked and answer correct",
       "status": "PASS",
-      "detail": "{'calls': ['ToolSearch', 'mcp__plugin_findex_findex__findex_find_symbol'], 'answer': 'crates/findex-watch/src/lib.rs:91'}",
+      "detail": "{'calls': ['ToolSearch', 'mcp__plugin_codaris_codaris__codaris_find_symbol'], 'answer': 'crates/codaris-watch/src/lib.rs:91'}",
       "evidence": null
     },
     {
-      "name": "findex claude launcher: forwards args, loads plugin, answer correct",
+      "name": "codaris claude launcher: forwards args, loads plugin, answer correct",
       "status": "PASS",
-      "detail": "{'exit': 0, 'calls': ['ToolSearch', 'mcp__plugin_findex_findex__findex_find_symbol'], 'answer': 'crates/findex-watch/src/lib.rs:91', 'stderr': ''}",
+      "detail": "{'exit': 0, 'calls': ['ToolSearch', 'mcp__plugin_codaris_codaris__codaris_find_symbol'], 'answer': 'crates/codaris-watch/src/lib.rs:91', 'stderr': ''}",
       "evidence": null
     }
   ],
@@ -106,7 +106,7 @@
       },
       "tool_calls": [
         "ToolSearch",
-        "mcp__findex__findex_find_symbol"
+        "mcp__codaris__codaris_find_symbol"
       ],
       "tool_call_count": 2,
       "mcp_call_count": 1,
@@ -114,17 +114,17 @@
       "tool_result_bytes": 720,
       "init_mcp_servers": [
         {
-          "name": "findex",
+          "name": "codaris",
           "status": "connected",
           "source": "dynamic"
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__findex__findex_find_symbol",
-        "mcp__findex__findex_impact",
-        "mcp__findex__findex_search",
-        "mcp__findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__codaris__codaris_find_symbol",
+        "mcp__codaris__codaris_impact",
+        "mcp__codaris__codaris_search",
+        "mcp__codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
@@ -139,7 +139,7 @@
         }
       ],
       "claude_code_version": "2.1.281",
-      "final_text": "crates/findex-watch/src/lib.rs:91"
+      "final_text": "crates/codaris-watch/src/lib.rs:91"
     },
     "plugin_dir": {
       "limit_hit": false,
@@ -173,7 +173,7 @@
       },
       "tool_calls": [
         "ToolSearch",
-        "mcp__plugin_findex_findex__findex_find_symbol"
+        "mcp__plugin_codaris_codaris__codaris_find_symbol"
       ],
       "tool_call_count": 2,
       "mcp_call_count": 1,
@@ -181,7 +181,7 @@
       "tool_result_bytes": 734,
       "init_mcp_servers": [
         {
-          "name": "plugin:findex:findex",
+          "name": "plugin:codaris:codaris",
           "status": "connected",
           "source": "plugin"
         },
@@ -222,17 +222,17 @@
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__plugin_findex_findex__findex_find_symbol",
-        "mcp__plugin_findex_findex__findex_impact",
-        "mcp__plugin_findex_findex__findex_search",
-        "mcp__plugin_findex_findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__plugin_codaris_codaris__codaris_find_symbol",
+        "mcp__plugin_codaris_codaris__codaris_impact",
+        "mcp__plugin_codaris_codaris__codaris_search",
+        "mcp__plugin_codaris_codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
-          "name": "findex",
-          "path": "%FINDEX_VALIDATION_HOME%\\claude\\integration-20261012T001625Z-bf4967d90524\\dist\\plugin",
-          "source": "findex@inline",
+          "name": "codaris",
+          "path": "%CODARIS_VALIDATION_HOME%\\claude\\integration-20261012T001625Z-bf4967d90524\\dist\\plugin",
+          "source": "codaris@inline",
           "version": "0.1.0"
         },
         {
@@ -247,7 +247,7 @@
         }
       ],
       "claude_code_version": "2.1.281",
-      "final_text": "crates/findex-watch/src/lib.rs:91"
+      "final_text": "crates/codaris-watch/src/lib.rs:91"
     },
     "launcher": {
       "limit_hit": false,
@@ -281,7 +281,7 @@
       },
       "tool_calls": [
         "ToolSearch",
-        "mcp__plugin_findex_findex__findex_find_symbol"
+        "mcp__plugin_codaris_codaris__codaris_find_symbol"
       ],
       "tool_call_count": 2,
       "mcp_call_count": 1,
@@ -289,7 +289,7 @@
       "tool_result_bytes": 734,
       "init_mcp_servers": [
         {
-          "name": "plugin:findex:findex",
+          "name": "plugin:codaris:codaris",
           "status": "connected",
           "source": "plugin"
         },
@@ -330,17 +330,17 @@
         }
       ],
       "init_model": "claude-haiku-4-5-20251001",
-      "init_tools_findex": [
-        "mcp__plugin_findex_findex__findex_find_symbol",
-        "mcp__plugin_findex_findex__findex_impact",
-        "mcp__plugin_findex_findex__findex_search",
-        "mcp__plugin_findex_findex__findex_symbols"
+      "init_tools_codaris": [
+        "mcp__plugin_codaris_codaris__codaris_find_symbol",
+        "mcp__plugin_codaris_codaris__codaris_impact",
+        "mcp__plugin_codaris_codaris__codaris_search",
+        "mcp__plugin_codaris_codaris__codaris_symbols"
       ],
       "init_plugins": [
         {
-          "name": "findex",
-          "path": "%FINDEX_VALIDATION_HOME%\\claude\\integration-20261012T001625Z-bf4967d90524\\dist\\plugin",
-          "source": "findex@inline",
+          "name": "codaris",
+          "path": "%CODARIS_VALIDATION_HOME%\\claude\\integration-20261012T001625Z-bf4967d90524\\dist\\plugin",
+          "source": "codaris@inline",
           "version": "0.1.0"
         },
         {
@@ -355,7 +355,7 @@
         }
       ],
       "claude_code_version": "2.1.281",
-      "final_text": "crates/findex-watch/src/lib.rs:91"
+      "final_text": "crates/codaris-watch/src/lib.rs:91"
     }
   },
   "note": "trace proxy stores protocol metadata only; no tool payloads"

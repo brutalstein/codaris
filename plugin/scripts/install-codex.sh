@@ -7,7 +7,7 @@ BINARY=""
 CODEX="codex"
 
 usage() {
-    printf 'Usage: %s --binary /abs/path/to/findex [--codex codex]\n' "$0" >&2
+    printf 'Usage: %s --binary /abs/path/to/codaris [--codex codex]\n' "$0" >&2
     exit 2
 }
 
@@ -36,11 +36,11 @@ done
 
 case "$BINARY" in
     /*) ;;
-    *) printf 'findex-codex: --binary must be an absolute path to findex.\n' >&2; exit 1 ;;
+    *) printf 'codaris-codex: --binary must be an absolute path to codaris.\n' >&2; exit 1 ;;
 esac
 
-if [ ! -f "$BINARY" ] || [ ! -x "$BINARY" ] || [ "$(basename -- "$BINARY")" != "findex" ]; then
-    printf 'findex-codex: --binary must be an existing executable findex binary.\n' >&2
+if [ ! -f "$BINARY" ] || [ ! -x "$BINARY" ] || [ "$(basename -- "$BINARY")" != "codaris" ]; then
+    printf 'codaris-codex: --binary must be an existing executable codaris binary.\n' >&2
     exit 1
 fi
 
@@ -50,27 +50,27 @@ sha256_file() {
     elif command -v shasum >/dev/null 2>&1; then
         shasum -a 256 "$1" | awk '{print tolower($1)}'
     else
-        printf 'findex-codex: neither sha256sum nor shasum found.\n' >&2
+        printf 'codaris-codex: neither sha256sum nor shasum found.\n' >&2
         exit 1
     fi
 }
 
 state_root() {
-    if [ -n "${FINDEX_STATE_DIR:-}" ]; then
-        printf '%s\n' "$FINDEX_STATE_DIR"
+    if [ -n "${CODARIS_STATE_DIR:-}" ]; then
+        printf '%s\n' "$CODARIS_STATE_DIR"
         return 0
     fi
     case "$(uname -s)" in
         Darwin)
-            [ -n "${HOME:-}" ] || { printf 'findex-codex: HOME is not set.\n' >&2; exit 1; }
-            printf '%s/Library/Application Support/Findex\n' "$HOME"
+            [ -n "${HOME:-}" ] || { printf 'codaris-codex: HOME is not set.\n' >&2; exit 1; }
+            printf '%s/Library/Application Support/Codaris\n' "$HOME"
             ;;
         *)
             if [ -n "${XDG_DATA_HOME:-}" ]; then
-                printf '%s/Findex\n' "$XDG_DATA_HOME"
+                printf '%s/Codaris\n' "$XDG_DATA_HOME"
             else
-                [ -n "${HOME:-}" ] || { printf 'findex-codex: HOME is not set.\n' >&2; exit 1; }
-                printf '%s/.local/share/Findex\n' "$HOME"
+                [ -n "${HOME:-}" ] || { printf 'codaris-codex: HOME is not set.\n' >&2; exit 1; }
+                printf '%s/.local/share/Codaris\n' "$HOME"
             fi
             ;;
     esac
@@ -90,7 +90,7 @@ chmod 700 "$STATE" 2>/dev/null || true
 DIGEST=$(sha256_file "$RUNTIME")
 BOUND_DIR="$STATE/codex-runtimes/$DIGEST"
 mkdir -p "$BOUND_DIR"
-BOUND_RUNTIME="$BOUND_DIR/findex"
+BOUND_RUNTIME="$BOUND_DIR/codaris"
 
 if [ ! -f "$BOUND_RUNTIME" ]; then
     cp "$RUNTIME" "$BOUND_RUNTIME"
@@ -98,7 +98,7 @@ if [ ! -f "$BOUND_RUNTIME" ]; then
 fi
 
 if [ "$(sha256_file "$BOUND_RUNTIME")" != "$DIGEST" ]; then
-    printf 'findex-codex: installed runtime SHA-256 mismatch; existing MCP configuration preserved.\n' >&2
+    printf 'codaris-codex: installed runtime SHA-256 mismatch; existing MCP configuration preserved.\n' >&2
     exit 1
 fi
 
@@ -122,7 +122,7 @@ BOUND_ESC=$(json_escape "$BOUND_RUNTIME")
 cat > "$INSTALLED/.mcp.codex.json" <<EOF
 {
   "mcpServers": {
-    "findex": {
+    "codaris": {
       "type": "stdio",
       "command": "$BOUND_ESC",
       "args": ["mcp"]
@@ -135,10 +135,10 @@ CATALOG_DIR="$MARKETPLACE/.agents/plugins"
 mkdir -p "$CATALOG_DIR"
 cat > "$CATALOG_DIR/marketplace.json" <<'EOF'
 {
-  "name": "findex-local",
+  "name": "codaris-local",
   "plugins": [
     {
-      "name": "findex",
+      "name": "codaris",
       "source": {
         "source": "local",
         "path": "./plugin"
@@ -154,4 +154,4 @@ cat > "$CATALOG_DIR/marketplace.json" <<'EOF'
 EOF
 
 "$CODEX" plugin marketplace add "$MARKETPLACE" --json
-"$CODEX" plugin add "findex@findex-local" --json
+"$CODEX" plugin add "codaris@codaris-local" --json

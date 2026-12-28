@@ -1,6 +1,6 @@
 # One authorized diagnostic retry
 
-After the six-arm primary study timed out on Findex/Rust, the user explicitly
+After the six-arm primary study timed out on Codaris/Rust, the user explicitly
 approved **one** additional diagnostic Codex subscription session. The original
 timeout remains in primary scoring. No additional live starts follow this retry.
 
@@ -10,7 +10,7 @@ probes, and the harness now streams output to files instead of losing partial
 output on timeout. These differences prevent treating this as an independent
 replacement or a second paired study.
 
-The session completes in **34.104 s**, uses one successful `findex_context` call
+The session completes in **34.104 s**, uses one successful `codaris_context` call
 and produces a source-only fix passing the independent native host regression.
 It uses **210,660 input tokens** (184,448 cached; 26,212 uncached) and **915 output
 tokens**, 211,575 total. Model-side compilation/tests are explicitly left to the

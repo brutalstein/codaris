@@ -14,7 +14,7 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(progress.verdict(1, {}, 1), "no rival measured")
 
     def test_change_arrow_follows_metric_polarity(self):
-        rounds = lambda a, b: [{"data": {"live": {"findex": {"tokens": v}}}} for v in (a, b)]
+        rounds = lambda a, b: [{"data": {"live": {"codaris": {"tokens": v}}}} for v in (a, b)]
         self.assertTrue(progress.delta(rounds(100, 80), "live", "tokens", ",.0f", -1).startswith("▲"))
         self.assertTrue(progress.delta(rounds(80, 100), "live", "tokens", ",.0f", -1).startswith("▼"))
         self.assertEqual(progress.delta(rounds(5, 5), "live", "tokens", ",.0f", -1), "no change")

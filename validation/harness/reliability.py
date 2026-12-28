@@ -1,12 +1,12 @@
 """Windows reliability checks not covered by security.py.
 
-1. branch-switch: a running `findex mcp` (native watcher) serves a ripgrep
+1. branch-switch: a running `codaris mcp` (native watcher) serves a ripgrep
    worktree; `git checkout` swaps it between two releases (hundreds of files
-   change at once). Afterwards, `findex_context` must find a function that
+   change at once). Afterwards, `codaris_context` must find a function that
    exists only in the new checkout and must not cite one that exists only in
    the old one. Symbols are chosen mechanically from `git grep` at each
    revision. Repeated both ways.
-2. onedrive: index the Findex repository where it lives (a OneDrive-synced
+2. onedrive: index the Codaris repository where it lives (a OneDrive-synced
    folder) read-only and compare the indexed file count with the admission
    rule; cited files must be hash-verified (no stale results).
 Usage: reliability.py  -> reliability.json
@@ -20,7 +20,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from common import REPO, WORK, CommandLog, findex_binary, isolated_env, results_dir, write_json
+from common import REPO, WORK, CommandLog, codaris_binary, isolated_env, results_dir, write_json
 from golden import admitted_files
 from issues import HISTORY
 from mcp_client import McpProcess
@@ -39,7 +39,7 @@ def functions(repo: Path, rev: str) -> set[str]:
 
 
 def cites(mcp: McpProcess, name: str) -> tuple[bool, float]:
-    _, text, seconds, error = mcp.call_tool("findex_context", {"task": f"where is `{name}` defined"})
+    _, text, seconds, error = mcp.call_tool("codaris_context", {"task": f"where is `{name}` defined"})
     assert not error, text
     return bool(re.search(rf"^definition \S+ .*\b{name}\b", text, re.M)), seconds
 
@@ -69,7 +69,7 @@ def branch_switch(log: CommandLog) -> dict:
     only_new, only_old = sorted(new_fns - old_fns)[0], sorted(old_fns - new_fns)[0]
     state = WORK / "reliability" / "state"
     shutil.rmtree(state, ignore_errors=True)
-    mcp = McpProcess(findex_binary("current"), tree, isolated_env(state))
+    mcp = McpProcess(codaris_binary("current"), tree, isolated_env(state))
     try:
         initial = wait_for(mcp, only_new, only_old)
         steps = []
@@ -87,7 +87,7 @@ def onedrive(log: CommandLog) -> dict:
     root = REPO
     if "onedrive" not in str(root).lower():
         return {"status": "SKIPPED", "reason": f"repository is not in a OneDrive folder: {root}"}
-    exe = findex_binary("current")
+    exe = codaris_binary("current")
     state = WORK / "reliability" / "onedrive-state"
     shutil.rmtree(state, ignore_errors=True)
     proc = log.run([str(exe), "index"], cwd=root, env=isolated_env(state), timeout=600)

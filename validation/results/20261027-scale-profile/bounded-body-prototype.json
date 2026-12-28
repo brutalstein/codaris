@@ -1,5 +1,5 @@
 {
-  "scope": "SQL prototype only, not native Findex performance",
+  "scope": "SQL prototype only, not native Codaris performance",
   "sqlite_version": "3.53.2",
   "files": 8000,
   "body_bytes_per_file": 8221,

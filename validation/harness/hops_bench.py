@@ -267,8 +267,8 @@ def place(node: list) -> str:
 
 
 def trace_questions(tasks: list) -> list:
-    """The Findex of Phase 3.1: `findex_trace path`, which follows calls."""
-    return [("findex_trace", {"symbol": place(t["to"]), "from": place(t["from"]), "relationship": "path", "depth": 5, "format": "json"}) for t in tasks]
+    """The Codaris of Phase 3.1: `codaris_trace path`, which follows calls."""
+    return [("codaris_trace", {"symbol": place(t["to"]), "from": place(t["from"]), "relationship": "path", "depth": 5, "format": "json"}) for t in tasks]
 
 
 def trace_answer(answer: dict) -> dict:
@@ -280,7 +280,7 @@ def trace_answer(answer: dict) -> dict:
 
 
 def investigate_questions(tasks: list) -> list:
-    return [("findex_investigate", {"from": place(t["from"]), "to": place(t["to"]), "depth": 5, "format": "json"}) for t in tasks]
+    return [("codaris_investigate", {"from": place(t["from"]), "to": place(t["to"]), "depth": 5, "format": "json"}) for t in tasks]
 
 
 def investigate_answer(answer: dict) -> dict:
@@ -391,7 +391,7 @@ def grade(job: tuple) -> list[dict]:
 # ---------------------------------------------------------------- questions in plain words
 
 def shown_by_text(text: str) -> tuple[dict, set]:
-    """Lines an answer of Findex shows as `  12: source` or below `match path:12-40`, and places it lists as `path:12-40`, by file."""
+    """Lines an answer of Codaris shows as `  12: source` or below `match path:12-40`, and places it lists as `path:12-40`, by file."""
     lines, places, file = defaultdict(set), set(), None
     for row in text.split("\n"):
         if m := re.match(r"\s*(\d+)[:|]\s?", row):
@@ -405,7 +405,7 @@ def shown_by_text(text: str) -> tuple[dict, set]:
             places.add((file, int(m[1]), int(m[2])))
             continue
         for path, first, last in re.findall(r"([\w@./$+\[\]()-]+\.(?:pyi?|[mc]?[jt]sx?)):(\d+)(?:-(\d+))?", row):
-            if row.startswith("match "):  # findex_context: the whole range follows
+            if row.startswith("match "):  # codaris_context: the whole range follows
                 lines[path].update(range(int(first), int(last or first) + 1))
                 continue
             places.add((path, int(first), int(last or first)))
@@ -415,8 +415,8 @@ def shown_by_text(text: str) -> tuple[dict, set]:
 
 def words_questions(system: str, task: dict, budget: int) -> tuple:
     if system.startswith("context"):
-        return "findex_context", {"task": task["question"], "budget_tokens": budget}
-    return "findex_investigate", {"question": task["question"], "budget_tokens": budget}
+        return "codaris_context", {"task": task["question"], "budget_tokens": budget}
+    return "codaris_investigate", {"question": task["question"], "budget_tokens": budget}
 
 
 def words_answer(job: tuple) -> list[dict]:

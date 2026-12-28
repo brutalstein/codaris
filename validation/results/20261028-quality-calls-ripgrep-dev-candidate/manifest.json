@@ -86,5 +86,5 @@
     "rust-analyzer cargo globset 0.4.15 impl#[MultiStrategyBuilder]suffix()."
   ],
   "budget_tokens": 8000,
-  "oracle_imported_into_findex": false
+  "oracle_imported_into_codaris": false
 }

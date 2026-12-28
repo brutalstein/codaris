@@ -3,7 +3,7 @@
 Independent labels: the query is the reporter's issue title (fetched from
 GitHub), the gold answer is the set of non-test source files changed by the
 commit that closed the issue, and the search runs on that commit's parent.
-Neither the labeler nor Findex wrote any of them. Selection is mechanical and
+Neither the labeler nor Codaris wrote any of them. Selection is mechanical and
 fixed before any system is evaluated; the dataset is never tuned against.
 
 Usage: issues.py [--per-repo 25]  (needs network and an authenticated `gh`)

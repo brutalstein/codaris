@@ -55,7 +55,7 @@
           "first_query_incl_watch_sync_s": 0.023994000000129745,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0023003999999673397,
@@ -74,7 +74,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.003273400000125548,
@@ -90,7 +90,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 0,
               "seconds": 0.00221689999989394,
@@ -109,7 +109,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 0,
               "seconds": 0.0021424000001388777,
@@ -125,7 +125,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 0,
               "seconds": 0.0021094999997330888,
@@ -144,7 +144,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 0,
               "seconds": 0.002173999999740772,
@@ -224,7 +224,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0020091999999749532,
@@ -243,7 +243,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.0021655999998984043,
@@ -259,7 +259,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 1,
               "seconds": 0.0022211000000424974,
@@ -278,7 +278,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 1,
               "seconds": 0.002066699999886623,
@@ -294,7 +294,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 1,
               "seconds": 0.0021235999997770705,
@@ -313,7 +313,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 1,
               "seconds": 0.002087899999878573,
@@ -393,7 +393,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.002134599999862985,
@@ -412,7 +412,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.002212899999904039,
@@ -428,7 +428,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 2,
               "seconds": 0.002060100000107923,
@@ -447,7 +447,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 2,
               "seconds": 0.0019800000000032014,
@@ -463,7 +463,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 2,
               "seconds": 0.002051099999789585,
@@ -482,7 +482,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 2,
               "seconds": 0.002041800000370131,
@@ -562,7 +562,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.0020813999999518273,
@@ -581,7 +581,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.002065499999844178,
@@ -597,7 +597,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 3,
               "seconds": 0.0020266000001356588,
@@ -616,7 +616,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 3,
               "seconds": 0.0020298999997976352,
@@ -632,7 +632,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 3,
               "seconds": 0.0020615999997062318,
@@ -651,7 +651,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 3,
               "seconds": 0.0019919999999729043,
@@ -731,7 +731,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0020735000002787274,
@@ -750,7 +750,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.002101600000059989,
@@ -766,7 +766,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 4,
               "seconds": 0.0021467999999913445,
@@ -785,7 +785,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 4,
               "seconds": 0.002019800000198302,
@@ -801,7 +801,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 4,
               "seconds": 0.0020634000002246466,
@@ -820,7 +820,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 4,
               "seconds": 0.002055599999948754,
@@ -901,7 +901,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0021119866666291878,
               "variance": 6.560581234504865e-09,
@@ -912,7 +912,7 @@
               "p99": 0.0023003999999673397,
               "max": 0.0023003999999673397
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0021606066666511954,
               "variance": 9.937930925564728e-08,
@@ -998,7 +998,7 @@
           "first_query_incl_watch_sync_s": 0.016601299999820185,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0021877999997741426,
@@ -1017,7 +1017,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.003299100000276667,
@@ -1033,7 +1033,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 0,
               "seconds": 0.00222349999967264,
@@ -1052,7 +1052,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 0,
               "seconds": 0.0020425999996405153,
@@ -1068,7 +1068,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 0,
               "seconds": 0.0020564999999805877,
@@ -1087,7 +1087,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 0,
               "seconds": 0.0019694000002346,
@@ -1167,7 +1167,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0019409999999879801,
@@ -1186,7 +1186,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.0019779999997808773,
@@ -1202,7 +1202,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 1,
               "seconds": 0.0019250999998803309,
@@ -1221,7 +1221,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 1,
               "seconds": 0.0019723999998859654,
@@ -1237,7 +1237,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 1,
               "seconds": 0.0019664000001284876,
@@ -1256,7 +1256,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 1,
               "seconds": 0.0019942999997510924,
@@ -1336,7 +1336,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.0019687999997586303,
@@ -1355,7 +1355,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0018966000002365035,
@@ -1371,7 +1371,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 2,
               "seconds": 0.0019615999999587075,
@@ -1390,7 +1390,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 2,
               "seconds": 0.001781800000117073,
@@ -1406,7 +1406,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 2,
               "seconds": 0.0017320000001745939,
@@ -1425,7 +1425,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 2,
               "seconds": 0.001830100000006496,
@@ -1505,7 +1505,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.0018516000000090571,
@@ -1524,7 +1524,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.001878100000340055,
@@ -1540,7 +1540,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 3,
               "seconds": 0.0018179000003328838,
@@ -1559,7 +1559,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 3,
               "seconds": 0.0018448000000717002,
@@ -1575,7 +1575,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 3,
               "seconds": 0.0017990999999710766,
@@ -1594,7 +1594,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 3,
               "seconds": 0.001806600000236358,
@@ -1674,7 +1674,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0018540000000939472,
@@ -1693,7 +1693,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.0018607000001793494,
@@ -1709,7 +1709,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 100,
               "rep": 4,
               "seconds": 0.0018444000002091343,
@@ -1728,7 +1728,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 100,
               "rep": 4,
               "seconds": 0.0018620999999257037,
@@ -1744,7 +1744,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 199,
               "rep": 4,
               "seconds": 0.0018085000001519802,
@@ -1763,7 +1763,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 199,
               "rep": 4,
               "seconds": 0.0017996000001403445,
@@ -1844,7 +1844,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0019292133333389454,
               "variance": 1.967767262744498e-08,
@@ -1855,7 +1855,7 @@
               "p99": 0.00222349999967264,
               "max": 0.00222349999967264
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0019877466667215533,
               "variance": 1.3796700697582974e-07,
@@ -1943,7 +1943,7 @@
           "first_query_incl_watch_sync_s": 0.1632921999998871,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0020527000001493434,
@@ -1962,7 +1962,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.0030975999998190673,
@@ -1978,7 +1978,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 0,
               "seconds": 0.0020362999998724263,
@@ -1997,7 +1997,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 0,
               "seconds": 0.001991399999951682,
@@ -2013,7 +2013,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 0,
               "seconds": 0.0019108999999843945,
@@ -2032,7 +2032,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 0,
               "seconds": 0.0020076000000699423,
@@ -2112,7 +2112,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0020134999999754655,
@@ -2131,7 +2131,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.001982899999802612,
@@ -2147,7 +2147,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 1,
               "seconds": 0.0019065000001319277,
@@ -2166,7 +2166,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 1,
               "seconds": 0.0019647999997687293,
@@ -2182,7 +2182,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 1,
               "seconds": 0.0019595999997363833,
@@ -2201,7 +2201,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 1,
               "seconds": 0.0019388000000617467,
@@ -2281,7 +2281,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.0018998000000465254,
@@ -2300,7 +2300,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0023174999996626866,
@@ -2316,7 +2316,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 2,
               "seconds": 0.0020572999997057195,
@@ -2335,7 +2335,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 2,
               "seconds": 0.002012899999954243,
@@ -2351,7 +2351,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 2,
               "seconds": 0.0019505000000208383,
@@ -2370,7 +2370,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 2,
               "seconds": 0.002071200000045792,
@@ -2450,7 +2450,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.002044299999852228,
@@ -2469,7 +2469,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.0021750999999312626,
@@ -2485,7 +2485,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 3,
               "seconds": 0.0020169999997960986,
@@ -2504,7 +2504,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 3,
               "seconds": 0.002170899999782705,
@@ -2520,7 +2520,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 3,
               "seconds": 0.0019443999999566586,
@@ -2539,7 +2539,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 3,
               "seconds": 0.002020100000208913,
@@ -2619,7 +2619,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0020336000002316723,
@@ -2638,7 +2638,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.0020834000001741515,
@@ -2654,7 +2654,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 4,
               "seconds": 0.002128699999957462,
@@ -2673,7 +2673,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 4,
               "seconds": 0.0019885000001522712,
@@ -2689,7 +2689,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 4,
               "seconds": 0.002011699999911798,
@@ -2708,7 +2708,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 4,
               "seconds": 0.0019446000001153152,
@@ -2789,7 +2789,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0019977866666219296,
               "variance": 4.390209805559156e-09,
@@ -2800,7 +2800,7 @@
               "p99": 0.002128699999957462,
               "max": 0.002128699999957462
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0021178199999667413,
               "variance": 8.417007024655085e-08,
@@ -2886,7 +2886,7 @@
           "first_query_incl_watch_sync_s": 0.09249769999996715,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0021660000002157176,
@@ -2905,7 +2905,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.0031856999999035907,
@@ -2921,7 +2921,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 0,
               "seconds": 0.0020297999999456806,
@@ -2940,7 +2940,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 0,
               "seconds": 0.0021036999996795203,
@@ -2956,7 +2956,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 0,
               "seconds": 0.0019957999998041487,
@@ -2975,7 +2975,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 0,
               "seconds": 0.0019197000001440756,
@@ -3055,7 +3055,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0020039999999426072,
@@ -3074,7 +3074,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.0019012999996448343,
@@ -3090,7 +3090,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 1,
               "seconds": 0.0018810000001394656,
@@ -3109,7 +3109,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 1,
               "seconds": 0.001924300000155199,
@@ -3125,7 +3125,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 1,
               "seconds": 0.0018588999996609346,
@@ -3144,7 +3144,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 1,
               "seconds": 0.001929399999880843,
@@ -3224,7 +3224,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.0018291000001227076,
@@ -3243,7 +3243,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0019256999999015534,
@@ -3259,7 +3259,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 2,
               "seconds": 0.0019864000000779924,
@@ -3278,7 +3278,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 2,
               "seconds": 0.0019118000000162283,
@@ -3294,7 +3294,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 2,
               "seconds": 0.0018449999997756095,
@@ -3313,7 +3313,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 2,
               "seconds": 0.0020087000002604327,
@@ -3393,7 +3393,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.001963000000159809,
@@ -3412,7 +3412,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.0019689000000653323,
@@ -3428,7 +3428,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 3,
               "seconds": 0.0018819000001712993,
@@ -3447,7 +3447,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 3,
               "seconds": 0.0018663000000742613,
@@ -3463,7 +3463,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 3,
               "seconds": 0.00186119999989387,
@@ -3482,7 +3482,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 3,
               "seconds": 0.0019111999999950058,
@@ -3562,7 +3562,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0018897999998443993,
@@ -3581,7 +3581,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.001995599999645492,
@@ -3597,7 +3597,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1000,
               "rep": 4,
               "seconds": 0.0019083000001955952,
@@ -3616,7 +3616,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1000,
               "rep": 4,
               "seconds": 0.0019580000002861198,
@@ -3632,7 +3632,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 1999,
               "rep": 4,
               "seconds": 0.0018832999999176536,
@@ -3651,7 +3651,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 1999,
               "rep": 4,
               "seconds": 0.0020036000000800414,
@@ -3732,7 +3732,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0019322333333244993,
               "variance": 8.273836676267653e-09,
@@ -3743,7 +3743,7 @@
               "p99": 0.0021660000002157176,
               "max": 0.0021660000002157176
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0020342599999821688,
               "variance": 1.0484547683831852e-07,
@@ -3831,7 +3831,7 @@
           "first_query_incl_watch_sync_s": 0.7721807000002627,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0021395999997366744,
@@ -3850,7 +3850,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.0029856999999537948,
@@ -3866,7 +3866,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 0,
               "seconds": 0.0020194999997329433,
@@ -3885,7 +3885,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 0,
               "seconds": 0.015596799999912037,
@@ -3901,7 +3901,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 0,
               "seconds": 0.0026290000000699365,
@@ -3920,7 +3920,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 0,
               "seconds": 0.002116199999818491,
@@ -4000,7 +4000,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0021912999995947757,
@@ -4019,7 +4019,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.002045899999757239,
@@ -4035,7 +4035,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 1,
               "seconds": 0.0020497999998951855,
@@ -4054,7 +4054,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 1,
               "seconds": 0.002092700000048353,
@@ -4070,7 +4070,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 1,
               "seconds": 0.0020237999997334555,
@@ -4089,7 +4089,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 1,
               "seconds": 0.0020765999997820472,
@@ -4169,7 +4169,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.0020569999996951083,
@@ -4188,7 +4188,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0019001000000571366,
@@ -4204,7 +4204,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 2,
               "seconds": 0.0019362000002729474,
@@ -4223,7 +4223,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 2,
               "seconds": 0.0018726000002970977,
@@ -4239,7 +4239,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 2,
               "seconds": 0.0018638000001374166,
@@ -4258,7 +4258,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 2,
               "seconds": 0.0019235999998272746,
@@ -4338,7 +4338,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.002011699999911798,
@@ -4357,7 +4357,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.001975399999992078,
@@ -4373,7 +4373,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 3,
               "seconds": 0.0018887999999606109,
@@ -4392,7 +4392,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 3,
               "seconds": 0.0019503999997141364,
@@ -4408,7 +4408,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 3,
               "seconds": 0.002193400000123802,
@@ -4427,7 +4427,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 3,
               "seconds": 0.0018980999998348125,
@@ -4507,7 +4507,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0020509999999376305,
@@ -4526,7 +4526,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.0019315999998070765,
@@ -4542,7 +4542,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 4,
               "seconds": 0.0019388000000617467,
@@ -4561,7 +4561,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 4,
               "seconds": 0.0019186000004083326,
@@ -4577,7 +4577,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 4,
               "seconds": 0.001886000000013155,
@@ -4596,7 +4596,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 4,
               "seconds": 0.0019306999997752428,
@@ -4677,7 +4677,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0020586466665918125,
               "variance": 3.561987980153974e-08,
@@ -4688,7 +4688,7 @@
               "p99": 0.0026290000000699365,
               "max": 0.0026290000000699365
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0029476666665990098,
               "variance": 1.2318940488048396e-05,
@@ -4774,7 +4774,7 @@
           "first_query_incl_watch_sync_s": 0.37653169999975944,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.002060400000118534,
@@ -4793,7 +4793,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.003088599999955477,
@@ -4809,7 +4809,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 0,
               "seconds": 0.0019975000000158616,
@@ -4828,7 +4828,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 0,
               "seconds": 0.0019361999998182,
@@ -4844,7 +4844,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 0,
               "seconds": 0.0018952999998873565,
@@ -4863,7 +4863,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 0,
               "seconds": 0.0023713999999017688,
@@ -4943,7 +4943,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0019249000001764216,
@@ -4962,7 +4962,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.0019360000001142907,
@@ -4978,7 +4978,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 1,
               "seconds": 0.001962899999853107,
@@ -4997,7 +4997,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 1,
               "seconds": 0.0019514999999046267,
@@ -5013,7 +5013,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 1,
               "seconds": 0.002002499999889551,
@@ -5032,7 +5032,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 1,
               "seconds": 0.001943100000062259,
@@ -5112,7 +5112,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.001971900000171445,
@@ -5131,7 +5131,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0019168999997418723,
@@ -5147,7 +5147,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 2,
               "seconds": 0.0018877000002248678,
@@ -5166,7 +5166,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 2,
               "seconds": 0.0019603999999162625,
@@ -5182,7 +5182,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 2,
               "seconds": 0.0019126000001961074,
@@ -5201,7 +5201,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 2,
               "seconds": 0.0021164999998291023,
@@ -5281,7 +5281,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.0018989999998666462,
@@ -5300,7 +5300,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.0019198999998479849,
@@ -5316,7 +5316,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 3,
               "seconds": 0.001913099999910628,
@@ -5335,7 +5335,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 3,
               "seconds": 0.0019339999998919666,
@@ -5351,7 +5351,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 3,
               "seconds": 0.0018742000002021086,
@@ -5370,7 +5370,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 3,
               "seconds": 0.0018704999997680716,
@@ -5450,7 +5450,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.001950200000010227,
@@ -5469,7 +5469,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.0020035000002280867,
@@ -5485,7 +5485,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 5000,
               "rep": 4,
               "seconds": 0.001955100000031962,
@@ -5504,7 +5504,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 5000,
               "rep": 4,
               "seconds": 0.0019213999999010412,
@@ -5520,7 +5520,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 9999,
               "rep": 4,
               "seconds": 0.0019354999999450229,
@@ -5539,7 +5539,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 9999,
               "rep": 4,
               "seconds": 0.0018968999997923675,
@@ -5620,7 +5620,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0019428533333666564,
               "variance": 2.566232665181518e-09,
@@ -5631,7 +5631,7 @@
               "p99": 0.002060400000118534,
               "max": 0.002060400000118534
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0020511199999115586,
               "variance": 9.742525029605928e-08,
@@ -5695,7 +5695,7 @@
           "first_query_incl_watch_sync_s": 4.029579900000044,
           "records": [
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 0,
               "seconds": 0.0021348999998735962,
@@ -5714,7 +5714,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 0,
               "seconds": 0.003155700000206707,
@@ -5730,7 +5730,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 50000,
               "rep": 0,
               "seconds": 0.002096199999868986,
@@ -5749,7 +5749,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 50000,
               "rep": 0,
               "seconds": 0.001979399999981979,
@@ -5765,7 +5765,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 99999,
               "rep": 0,
               "seconds": 0.0021903000001657347,
@@ -5784,7 +5784,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 99999,
               "rep": 0,
               "seconds": 0.0019812000000456464,
@@ -5864,7 +5864,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 1,
               "seconds": 0.0021954999997433333,
@@ -5883,7 +5883,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 1,
               "seconds": 0.002034500000263506,
@@ -5899,7 +5899,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 50000,
               "rep": 1,
               "seconds": 0.0020475000001169974,
@@ -5918,7 +5918,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 50000,
               "rep": 1,
               "seconds": 0.002016899999944144,
@@ -5934,7 +5934,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 99999,
               "rep": 1,
               "seconds": 0.0018376999996689847,
@@ -5953,7 +5953,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 99999,
               "rep": 1,
               "seconds": 0.0019760000000133005,
@@ -6033,7 +6033,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 2,
               "seconds": 0.0021075999998174666,
@@ -6052,7 +6052,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 2,
               "seconds": 0.0022427000003517605,
@@ -6068,7 +6068,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 50000,
               "rep": 2,
               "seconds": 0.002091399999699206,
@@ -6087,7 +6087,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 50000,
               "rep": 2,
               "seconds": 0.0019760000000133005,
@@ -6103,7 +6103,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 99999,
               "rep": 2,
               "seconds": 0.0019148999999742955,
@@ -6122,7 +6122,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 99999,
               "rep": 2,
               "seconds": 0.0019522000002325512,
@@ -6202,7 +6202,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 3,
               "seconds": 0.002209999999649881,
@@ -6221,7 +6221,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 3,
               "seconds": 0.002038099999936094,
@@ -6237,7 +6237,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 50000,
               "rep": 3,
               "seconds": 0.002259200000025885,
@@ -6256,7 +6256,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 50000,
               "rep": 3,
               "seconds": 0.001916700000037963,
@@ -6272,7 +6272,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 99999,
               "rep": 3,
               "seconds": 0.0021065000000817236,
@@ -6291,7 +6291,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 99999,
               "rep": 3,
               "seconds": 0.0019497000002957066,
@@ -6371,7 +6371,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 0,
               "rep": 4,
               "seconds": 0.0021514999998544226,
@@ -6390,7 +6390,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 0,
               "rep": 4,
               "seconds": 0.0019480999999359483,
@@ -6406,7 +6406,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 50000,
               "rep": 4,
               "seconds": 0.001976600000034523,
@@ -6425,7 +6425,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 50000,
               "rep": 4,
               "seconds": 0.002002100000026985,
@@ -6441,7 +6441,7 @@
               ]
             },
             {
-              "kind": "findex_find_symbol",
+              "kind": "codaris_find_symbol",
               "number": 99999,
               "rep": 4,
               "seconds": 0.0018879999997807317,
@@ -6460,7 +6460,7 @@
               ]
             },
             {
-              "kind": "findex_search",
+              "kind": "codaris_search",
               "number": 99999,
               "rep": 4,
               "seconds": 0.0019040999995922903,
@@ -6541,7 +6541,7 @@
             }
           ],
           "latency_s": {
-            "findex_find_symbol": {
+            "codaris_find_symbol": {
               "n": 15,
               "mean": 0.0020805199998903843,
               "variance": 1.5648336006002545e-08,
@@ -6552,7 +6552,7 @@
               "p99": 0.002259200000025885,
               "max": 0.002259200000025885
             },
-            "findex_search": {
+            "codaris_search": {
               "n": 15,
               "mean": 0.0020715600000585253,
               "variance": 9.615994261133676e-08,

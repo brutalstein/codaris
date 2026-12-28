@@ -6,14 +6,14 @@ The checkout started at `28842c5` on `feat/symbol-field-live-lane`, after the R1
 study. The old HANDOFF named `351a3da`, so it was not an accurate description
 of the code being continued. Existing untracked October 29 runs were preserved.
 
-Findex's goal remains accurate source localization under a small context
+Codaris's goal remains accurate source localization under a small context
 budget, trustworthy compiler/LSP evidence, and bounded local resource use.
 Navigation pilots do not establish bug-fixing success, semantic completeness or
 arbitrary monorepo scalability. The historical 65-issue localization targets
 remain 60% hit@1 and 90% gold-file recall@10; neither is met.
 
-The investigation used Graphify's scoped context query, Findex's connected
-context/search/symbol tools, and exact source/caller reads. A broad Findex
+The investigation used Graphify's scoped context query, Codaris's connected
+context/search/symbol tools, and exact source/caller reads. A broad Codaris
 query returned tool instructions rather than the implementation; narrowing to
 an exact definition located `search_ranked_in_db`. This is a real usability
 observation, not a new retrieval-quality benchmark. The candidate was also

@@ -43,7 +43,7 @@ def main() -> int:
                 per_task[task] = {"tokens": ci([total(x) - total(a) for x, a in sub], rng),
                                   "turns": ci([(x["num_turns"] or 0) - (a["num_turns"] or 0) for x, a in sub], rng),
                                   "success": [sum(bool(x["correct"]) for x, _ in sub), sum(bool(a["correct"]) for _, a in sub), len(sub)],
-                                  "findex_used": sum(1 for x, _ in sub if x.get("mcp_call_count"))}
+                                  "codaris_used": sum(1 for x, _ in sub if x.get("mcp_call_count"))}
         result["arms"][arm] = {
             "pooled_tokens": ci([total(x) - total(a) for x, a in pairs], rng),
             "pooled_relative_tokens": sum(total(x) for x, _ in pairs) / sum(total(a) for _, a in pairs) - 1,

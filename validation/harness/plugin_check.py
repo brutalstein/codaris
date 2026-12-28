@@ -1,6 +1,6 @@
 """Offline cross-platform Claude Code & Codex plugin contract and MCP launcher checks.
 
-Validates the repository plugin and starts the *real* native findex binary via
+Validates the repository plugin and starts the *real* native codaris binary via
 the OS-native launcher script (`start-mcp.ps1` on Windows, `start-mcp.sh` on
 macOS/Linux) from a directory containing spaces. Zero Claude sessions, APIs,
 network calls, credentials, or user settings modifications.
@@ -19,10 +19,10 @@ import tempfile
 
 
 EXPECTED_TOOLS = {
-    "findex_context", "findex_search", "findex_find_symbol",
-    "findex_symbols", "findex_impact", "findex_graph_symbol", "findex_capabilities", "findex_overview",
-    "findex_rank", "findex_blast_radius", "findex_refresh_semantic", "findex_benchmark",
-    "findex_trace", "findex_investigate", "findex_architecture",
+    "codaris_context", "codaris_search", "codaris_find_symbol",
+    "codaris_symbols", "codaris_impact", "codaris_graph_symbol", "codaris_capabilities", "codaris_overview",
+    "codaris_rank", "codaris_blast_radius", "codaris_refresh_semantic", "codaris_benchmark",
+    "codaris_trace", "codaris_investigate", "codaris_architecture",
 }
 SKILLS = {"navigate", "map-project", "trace-impact", "maintenance"}
 
@@ -35,18 +35,18 @@ def validate_files(plugin: Path, marketplace: Path) -> dict:
     codex_config = json.loads((plugin / codex["mcpServers"]).read_text(encoding="utf-8"))
     config = json.loads((plugin / ".mcp.json").read_text(encoding="utf-8"))
     catalog = json.loads(marketplace.read_text(encoding="utf-8"))
-    assert manifest["name"] == "findex"
-    assert catalog["name"] == "findex-marketplace"
-    assert any(x["name"] == "findex" and x["source"] == "./plugin" for x in catalog["plugins"])
-    server = config["mcpServers"]["findex"]
-    assert server["command"] == "findex" and server["args"] == ["mcp"]
+    assert manifest["name"] == "codaris"
+    assert catalog["name"] == "codaris-marketplace"
+    assert any(x["name"] == "codaris" and x["source"] == "./plugin" for x in catalog["plugins"])
+    server = config["mcpServers"]["codaris"]
+    assert server["command"] == "codaris" and server["args"] == ["mcp"]
     assert (plugin / "scripts" / "start-mcp.ps1").is_file()
     assert (plugin / "scripts" / "start-mcp.sh").is_file()
     assert (plugin / "scripts" / "install-codex.ps1").is_file()
     assert (plugin / "scripts" / "install-codex.sh").is_file()
-    codex_server = codex_config["mcpServers"]["findex"]
+    codex_server = codex_config["mcpServers"]["codaris"]
     assert codex_server["type"] == "stdio"
-    assert codex_server["command"] == "findex" and codex_server["args"] == ["mcp"]
+    assert codex_server["command"] == "codaris" and codex_server["args"] == ["mcp"]
     assert "cwd" not in codex_server, "MCP must inherit the task's project directory"
     assert all(key not in server for key in ("url", "headers", "env"))
     assert not (plugin / "hooks").exists(), "Hooks intentionally forbidden in non-invasive release"
@@ -113,10 +113,10 @@ def main() -> None:
     runtime = args.binary.resolve(strict=True)
     report = validate_files(plugin, args.marketplace.resolve(strict=True))
     is_win = os.name == "nt"
-    bin_name = "findex.exe" if is_win else "findex"
+    bin_name = "codaris.exe" if is_win else "codaris"
     script_name = "start-mcp.ps1" if is_win else "start-mcp.sh"
 
-    with tempfile.TemporaryDirectory(prefix="findex-plugin-test-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="codaris-plugin-test-") as tmp:
         workspace = Path(tmp) / "Project with spaces"
         workspace.mkdir()
         (workspace / "main.rs").write_text(
@@ -131,7 +131,7 @@ def main() -> None:
             env["PATH"] = "/usr/bin:/bin"
         state_dir = Path(tmp) / "Local App Data"
         state_dir.mkdir()
-        env["FINDEX_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
+        env["CODARIS_STATE_DIR"] = env["LOCALAPPDATA"] = env["XDG_CACHE_HOME"] = str(state_dir)
 
         installed = Path(tmp) / "Installed Plugin With Spaces"
         (installed / "scripts").mkdir(parents=True)
@@ -149,19 +149,19 @@ def main() -> None:
              "params": {"protocolVersion": "2025-11-25"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
             {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-             "params": {"name": "findex_context",
+             "params": {"name": "codaris_context",
                         "arguments": {"task": "where is `plugin_fixture` defined",
                                       "budget_tokens": 1100}}},
         ]
-        env.pop("FINDEX_BIN", None)
+        env.pop("CODARIS_BIN", None)
         frames, _ = call_launcher(launcher, workspace, env, request)
         assert len(frames) == 3, frames
-        assert frames[0]["result"]["serverInfo"]["name"] == "findex"
+        assert frames[0]["result"]["serverInfo"]["name"] == "codaris"
         actual_tools = {t["name"] for t in frames[1]["result"]["tools"]}
         assert actual_tools == EXPECTED_TOOLS, actual_tools
         upfront = {t["name"] for t in frames[1]["result"]["tools"]
                    if t.get("_meta", {}).get("anthropic/alwaysLoad")}
-        assert upfront == {"findex_context"}, upfront
+        assert upfront == {"codaris_context"}, upfront
         assert frames[2]["result"]["isError"] is False, frames[2]
         excerpt = frames[2]["result"]["content"][0]["text"]
         assert "main.rs" in excerpt and "plugin_fixture" in excerpt, excerpt
@@ -171,14 +171,14 @@ def main() -> None:
         report["on_demand_model_context"] = "PASS"
         report["fixture_source_evidence"] = "PASS"
 
-        env["FINDEX_BIN"] = str(runtime)
+        env["CODARIS_BIN"] = str(runtime)
         frames, _ = call_launcher(launcher, workspace, env, request[:2])
-        assert len(frames) == 2 and frames[0]["result"]["serverInfo"]["name"] == "findex"
+        assert len(frames) == 2 and frames[0]["result"]["serverInfo"]["name"] == "codaris"
         report["explicit_runtime_override"] = "PASS"
 
-        env["FINDEX_BIN"] = str(workspace / "missing" / bin_name)
+        env["CODARIS_BIN"] = str(workspace / "missing" / bin_name)
         frames, errors = call_launcher(launcher, workspace, env, [], expected_rc=127)
-        assert frames == [] and "FINDEX_BIN" in errors, errors
+        assert frames == [] and "CODARIS_BIN" in errors, errors
         report["missing_runtime_fails_closed"] = "PASS"
 
     report.update({"status": "PASS", "model_sessions": 0, "paid_api_calls": 0})

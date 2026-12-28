@@ -4,19 +4,19 @@
 
 ## Problem
 
-`findex_context` found callers by name. In 24 development repositories that gave 86% precision and 36% recall against compiler answers,
-and a caller could not be told from a namesake. `findex_impact` needed an imported SCIP index, which few projects have.
+`codaris_context` found callers by name. In 24 development repositories that gave 86% precision and 36% recall against compiler answers,
+and a caller could not be told from a namesake. `codaris_impact` needed an imported SCIP index, which few projects have.
 
 ## Decision
 
-`crates/findex-semantics` works out what a written name refers to when somebody asks. It parses with the Tree-sitter grammars Findex already
+`crates/codaris-semantics` works out what a written name refers to when somebody asks. It parses with the Tree-sitter grammars Codaris already
 ships, lowers TypeScript, JavaScript and Python to one small representation, and evaluates it on demand:
 
 1. **Scopes and imports.** Block, function and class scopes with hoisting and shadowing; aliases, re-exports, `export *`, CommonJS, `__all__`.
 2. **Project settings.** `tsconfig` paths and references, `package.json` exports, workspaces, source folders of built files, Python roots.
 3. **Light types.** Annotations, constructors, returns, literals, callbacks' parameters, generics, narrowing, and members through bases.
 4. **Short library descriptions.** `src/library/` states what built-in and common standard-library functions return, so that a chain through
-   `map` or `open` is not lost. They were written for Findex; none are copied from TypeScript or typeshed.
+   `map` or `open` is not lost. They were written for Codaris; none are copied from TypeScript or typeshed.
 
 To answer "who calls this", the text index names the files that contain the name, or another name known to stand for it. Only
 those are resolved.

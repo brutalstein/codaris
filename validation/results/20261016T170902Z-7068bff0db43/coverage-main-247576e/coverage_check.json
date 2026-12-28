@@ -2,7 +2,7 @@
   "status": "EXECUTED",
   "truth": "git grep -n -w -I -F over golden.admitted_files; comments by tokenize (Python) or an independent whole-file scanner",
   "corpora": {
-    "findex": {
+    "codaris": {
       "names": 40,
       "claims": 40,
       "claims_hold": 39,

@@ -1,7 +1,7 @@
 """Run one isolated, non-interactive official Claude Code session.
 
 Shared by the integration test and the A/B study. Each session gets a fresh
-copy of a frozen corpus (git-initialised), its own Findex state directory and
+copy of a frozen corpus (git-initialised), its own Codaris state directory and
 an explicit MCP configuration. Credentials are never read or stored: the
 `claude` executable uses its own existing authentication.
 """
@@ -16,14 +16,14 @@ import sys
 import time
 from pathlib import Path
 
-from common import CORPORA, REPO, WORK, findex_binary
+from common import CORPORA, REPO, WORK, codaris_binary
 
 PROXY = REPO / "validation" / "harness" / "mcp_trace_proxy.py"
 
 # Live-model gate: every path that starts the official `claude` client passes
 # it first. Off by default; fails closed (NOT_RUN / BLOCKED) on anything ambiguous.
 LIVE_FLAG = "--enable-live-model-tests"
-APPROVAL_ENV = "FINDEX_LIVE_MODEL_APPROVAL"
+APPROVAL_ENV = "CODARIS_LIVE_MODEL_APPROVAL"
 APPROVAL = "I approve Claude subscription usage"
 # Variables that route Claude Code to pay-as-you-go APIs or other providers.
 BILLING_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
@@ -115,15 +115,15 @@ def fresh_workspace(corpus: str, dest: Path) -> Path:
 
 
 def mcp_config(dest: Path, binary: str, via: str = "proxy") -> Path:
-    exe = findex_binary(binary)
+    exe = codaris_binary(binary)
     if not exe.exists():  # Claude Code would only report the server as "failed"
         raise FileNotFoundError(f"{exe} missing: build it or set CARGO_TARGET_DIR")
     server = {"command": sys.executable, "args": [str(PROXY), str(exe), "mcp"],
-              "env": {"FINDEX_TRACE_FILE": str(dest / "trace.jsonl"), "LOCALAPPDATA": str(dest / "state")}}
+              "env": {"CODARIS_TRACE_FILE": str(dest / "trace.jsonl"), "LOCALAPPDATA": str(dest / "state")}}
     if via == "direct":
         server = {"command": str(exe), "args": ["mcp"], "env": {"LOCALAPPDATA": str(dest / "state")}}
     path = dest / "mcp.json"
-    path.write_text(json.dumps({"mcpServers": {"findex": server}}, indent=2), encoding="utf-8")
+    path.write_text(json.dumps({"mcpServers": {"codaris": server}}, indent=2), encoding="utf-8")
     return path
 
 
@@ -200,7 +200,7 @@ def summarize_session(session: dict, markers: tuple[str, ...] = ()) -> dict:
     init = next((e for e in session["events"] if e.get("type") == "system" and e.get("subtype") == "init"), {})
     result = next((e for e in reversed(session["events"]) if e.get("type") == "result"), {})
     tool_calls, mcp_calls, files_read, tool_result_bytes = [], 0, set(), 0
-    call_index, first_evidence, findex_inputs = {}, None, []
+    call_index, first_evidence, codaris_inputs = {}, None, []
     for event in session["events"]:
         message = event.get("message")
         content = message.get("content") if isinstance(message, dict) else None
@@ -208,8 +208,8 @@ def summarize_session(session: dict, markers: tuple[str, ...] = ()) -> dict:
             if block.get("type") == "tool_use":
                 tool_calls.append(block.get("name"))
                 call_index[block.get("id")] = len(tool_calls)
-                if "findex" in str(block.get("name")):
-                    findex_inputs.append({"tool": block.get("name"), "input": json.dumps(block.get("input"))[:300]})
+                if "codaris" in str(block.get("name")):
+                    codaris_inputs.append({"tool": block.get("name"), "input": json.dumps(block.get("input"))[:300]})
                 mcp_calls += str(block.get("name", "")).startswith("mcp__")
                 path = (block.get("input") or {}).get("file_path")
                 if block.get("name") == "Read" and path:
@@ -236,12 +236,12 @@ def summarize_session(session: dict, markers: tuple[str, ...] = ()) -> dict:
         "total_cost_usd_estimate": result.get("total_cost_usd"), "model_usage": result.get("modelUsage"),
         "tool_calls": tool_calls, "tool_call_count": len(tool_calls), "mcp_call_count": mcp_calls,
         "files_read": len(files_read), "tool_result_bytes": tool_result_bytes,
-        "first_evidence_tool_call": first_evidence, "findex_inputs": findex_inputs,
+        "first_evidence_tool_call": first_evidence, "codaris_inputs": codaris_inputs,
         "toolsearch_calls": tool_calls.count("ToolSearch"),
         "builtin_search_calls": sum(tool_calls.count(n) for n in ("Grep", "Glob")),
         "read_calls": tool_calls.count("Read"),
         "init_mcp_servers": init.get("mcp_servers"), "init_model": init.get("model"),
-        "init_tools_findex": [t for t in init.get("tools", []) if "findex" in t],
+        "init_tools_codaris": [t for t in init.get("tools", []) if "codaris" in t],
         "init_plugins": init.get("plugins"), "claude_code_version": init.get("claude_code_version"),
         "final_text": final_text[:4000],
     }

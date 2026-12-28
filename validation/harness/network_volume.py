@@ -1,4 +1,4 @@
-"""Findex on an SMB network path: index, queries, MCP watcher freshness.
+"""Codaris on an SMB network path: index, queries, MCP watcher freshness.
 
 The project is created on a local disk and opened through the loopback SMB
 administrative share (`\\\\localhost\\C$\\...`), so every file operation goes
@@ -27,7 +27,7 @@ def run(exe: Path, cwd: Path, env: dict[str, str], *args: str) -> str:
 
 
 def paths(mcp: McpProcess, query: str) -> set[str]:
-    payload, text, _, error = mcp.call_tool("findex_search", {"query": query, "limit": 10})
+    payload, text, _, error = mcp.call_tool("codaris_search", {"query": query, "limit": 10})
     assert not error and payload is not None, text
     return {hit["path"] for hit in payload["hits"]}
 
@@ -49,7 +49,7 @@ def main() -> None:
     opts = parser.parse_args()
     exe = opts.binary.resolve(strict=True)
     checks: dict[str, object] = {}
-    with tempfile.TemporaryDirectory(prefix="findex-smb-") as temp:
+    with tempfile.TemporaryDirectory(prefix="codaris-smb-") as temp:
         local = Path(temp).resolve() / "project"
         local.mkdir()
         subprocess.run(["git", "init", "-q", str(local)], check=True)
@@ -78,7 +78,7 @@ def main() -> None:
             checks["delete_seconds"] = wait_until(mcp, "smb_marker", set())
             (unc / "c.rs").write_text("pub fn smb_created_marker() {}\n", encoding="utf-8")
             checks["create_seconds"] = wait_until(mcp, "smb_created_marker", {"c.rs"})
-            payload, _, _, _ = mcp.call_tool("findex_search", {"query": "smb_created_marker"})
+            payload, _, _, _ = mcp.call_tool("codaris_search", {"query": "smb_created_marker"})
             checks["mcp_mode"] = {"retrieval": payload["retrieval"], "examined": payload["sync"]["examined"]}
         finally:
             checks["mcp_exit"] = mcp.close()

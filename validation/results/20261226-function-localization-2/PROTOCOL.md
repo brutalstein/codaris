@@ -11,7 +11,7 @@ It is ranked once by each system.
 
 | Name | What it is |
 |---|---|
-| `improved` | `findex locate`, the build of this commit |
+| `improved` | `codaris locate`, the build of this commit |
 | `phase3` | the build of the first round (main at `b79788e`) |
 | `first-order` | `improved` without the closer look: the linear order alone, in a build made for this measurement |
 | `bm25` | BM25 over functions |
@@ -25,4 +25,4 @@ larger ones, smallest hash of the report's name first, until 60 minutes are spen
 
 **Targets,** unchanged, reported whether met or not: hit@1 60%, hit@5 85%, recall@20 90%.
 
-**Regressions,** on development data: region recall of `findex context` (Phase 1), call sites and edges (Phase 2), time and memory.
+**Regressions,** on development data: region recall of `codaris context` (Phase 1), call sites and edges (Phase 2), time and memory.

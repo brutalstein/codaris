@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time, memory and size of answers to whole reports, for one or two Findex builds, one process at a time.
+"""Time, memory and size of answers to whole reports, for one or two Codaris builds, one process at a time.
 
     python validation/harness/fault_perf.py --home DIR --split dev --new PATH --old PATH [--every 6] [--out FILE]
 
@@ -40,7 +40,7 @@ def served(exe: str, tree: Path, state: Path, reports: list[str]) -> list[float]
     server = subprocess.Popen([exe, "mcp"], cwd=tree, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     out = []
     for number, report in enumerate(reports, 1):
-        call = {"jsonrpc": "2.0", "id": number, "method": "tools/call", "params": {"name": "findex_context", "arguments": {"task": report, "budget_tokens": 2000, "format": "json"}}}
+        call = {"jsonrpc": "2.0", "id": number, "method": "tools/call", "params": {"name": "codaris_context", "arguments": {"task": report, "budget_tokens": 2000, "format": "json"}}}
         started = time.perf_counter()
         server.stdin.write((json.dumps(call) + "\n").encode())
         server.stdin.flush()

@@ -1,9 +1,9 @@
 {
   "sessions": [
     {
-      "key": "ripgrep-2659:findex:diagnostic",
+      "key": "ripgrep-2659:codaris:diagnostic",
       "client": "codex",
-      "tool": "findex",
+      "tool": "codaris",
       "task": "ripgrep-2659",
       "status": "complete",
       "valid": true,

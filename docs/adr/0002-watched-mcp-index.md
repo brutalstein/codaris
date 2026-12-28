@@ -29,7 +29,7 @@
 
 ## Build churn optimization
 
-Scanner-pruned directories use one shared predicate from `findex-core`.
+Scanner-pruned directories use one shared predicate from `codaris-core`.
 The watcher ignores changes exclusively under those directories, without
 forcing a workspace-wide reconciliation. The `.git` directory is explicitly
 excepted so branch/index activity still triggers a safe full reconciliation.

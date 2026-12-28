@@ -14,11 +14,11 @@ acceptance gate. This is not a live LSP client or a compiler-verified call graph
   carry globally unique symbol IDs; a normalized local capture must explicitly
   supply the definition anchor and its reference locations.
 - LSP's `textDocument/references` result is not inherently a `calls` edge.
-  Findex must not invent one.
+  Codaris must not invent one.
 
 ## Design
 
-`findex-relations` is independently testable. It accepts a bounded (16 MiB)
+`codaris-relations` is independently testable. It accepts a bounded (16 MiB)
 user-supplied SCIP protobuf index or a normalized captured-LSP JSON snapshot,
 validates every source against the local repository's existing scanner and its
 BLAKE3 digest, and updates a dedicated WAL-backed `relations.sqlite3` graph transactionally.
