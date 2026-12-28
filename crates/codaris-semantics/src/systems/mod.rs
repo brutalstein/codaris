@@ -1,0 +1,841 @@
+//! Which function does this call reach, for Rust and Go: from source alone, without a compiler or a build.
+//!
+//! What every file declares is read once and kept while the file stays the same. The calls inside a file are bound when a
+//! question needs them. A call whose receiver could not be worked out stays `Unresolved`: it is never matched by name.
+
+mod go;
+mod rust;
+
+use crate::project::Source;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+use tree_sitter::Node;
+
+/// Nesting deeper than this is not read; generated code can nest without bound.
+const MAX_DEPTH: u32 = 300;
+/// More source than this is not taken in by one project; the answers then say that files were left out.
+const MAX_SOURCE: usize = 96 * 1024 * 1024;
+/// Files whose source is held at the same time while declarations are read.
+const BATCH: usize = 256;
+
+/// Is this a file whose calls are bound here?
+#[must_use]
+pub fn supported(path: &str) -> bool {
+    Tongue::of(path).is_some()
+}
+
+/// Build files that name packages.
+#[must_use]
+pub fn is_manifest(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name == "Cargo.toml" || name == "go.mod"
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Tongue {
+    Rust,
+    Go,
+}
+
+impl Tongue {
+    fn of(path: &str) -> Option<Self> {
+        if path.ends_with(".rs") {
+            Some(Self::Rust)
+        } else if path.ends_with(".go") {
+            Some(Self::Go)
+        } else {
+            None
+        }
+    }
+}
+
+/// A definition: its file, and its place among the definitions of that file.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct Def {
+    pub tongue: Tongue,
+    pub file: u32,
+    pub index: u32,
+}
+
+/// A definition within one language: file, index.
+type Id = (u32, u32);
+
+#[derive(Clone, Debug, PartialEq)]
+struct DefInfo {
+    name: Arc<str>,
+    /// Type, trait or interface it belongs to.
+    owner: Option<Arc<str>>,
+    kind: &'static str,
+}
+
+/// Lines, counted from 1. Kept apart from what a file declares, so that an edit inside a body leaves other files alone.
+#[derive(Clone, Copy, Debug)]
+struct Span {
+    line: u32,
+    end: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Bound {
+    /// Worked out from paths, imports and types in the source.
+    Known,
+    /// Reaches a library, a built-in, or a value that is no definition.
+    External,
+    /// What it is called on could not be worked out.
+    Unknown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Use {
+    Call,
+    /// Handed over as a value: `.map(parse)`.
+    Value,
+}
+
+#[derive(Clone, Debug)]
+struct Site {
+    line: u32,
+    /// Definition the place stands in.
+    from: Option<u32>,
+    name: Arc<str>,
+    to: Vec<Id>,
+    bound: Bound,
+    kind: Use,
+}
+
+/// A type as it is written.
+#[derive(Clone, Debug, PartialEq)]
+enum Written {
+    Unknown,
+    Path(Vec<Arc<str>>, Vec<Written>),
+    Tuple(Vec<Written>),
+    /// A struct without a name: its fields and what it embeds.
+    Record(Vec<(Arc<str>, Written)>, Vec<Written>),
+    /// Parameters, result.
+    Fn(Vec<Written>, Box<Written>),
+    /// `dyn A + B`, `impl A`.
+    Traits(Vec<Written>),
+    /// `<T as Trait>::Name`, `T::Name`.
+    Assoc(Box<Written>, Option<Box<Written>>, Arc<str>),
+    /// `Name = T` among type arguments.
+    Binding(Arc<str>, Box<Written>),
+}
+
+/// A type that has been worked out.
+#[derive(Clone, Debug, PartialEq)]
+enum Ty {
+    Unknown,
+    /// Defined in the project.
+    Own(Id, Vec<Ty>),
+    /// Defined elsewhere, by its last name.
+    Ext(Arc<str>, Vec<Ty>),
+    /// A type parameter or an opaque type: what it implements.
+    Param(Arc<str>, Vec<Ty>),
+    Tuple(Vec<Ty>),
+    Record(Vec<(Arc<str>, Ty)>, Vec<Ty>),
+    Fn(Vec<Ty>, Box<Ty>),
+}
+
+impl Ty {
+    fn ext(name: &str, args: Vec<Ty>) -> Self {
+        Ty::Ext(Arc::from(name), args)
+    }
+
+    fn arg(&self, index: usize) -> Ty {
+        match self {
+            Ty::Own(_, args) | Ty::Ext(_, args) | Ty::Tuple(args) => {
+                args.get(index).cloned().unwrap_or(Ty::Unknown)
+            }
+            _ => Ty::Unknown,
+        }
+    }
+
+    fn is_known(&self) -> bool {
+        *self != Ty::Unknown
+    }
+
+    /// Itself where it is known.
+    fn or(self, other: impl FnOnce() -> Ty) -> Ty {
+        if self.is_known() {
+            self
+        } else {
+            other()
+        }
+    }
+}
+
+/// What a language has to answer.
+trait Index: Default + Send + Sync {
+    /// What a file declares, without anything about lines.
+    type Decl: PartialEq + Send + Sync;
+    fn read(path: &str, source: &str) -> (Self::Decl, Vec<DefInfo>, Vec<Span>);
+    /// Joins the declarations of all files.
+    fn link(
+        files: &[Arc<Self::Decl>],
+        paths: &[String],
+        manifests: &BTreeMap<String, String>,
+    ) -> Self;
+    fn sites(&self, file: u32, source: &str) -> Vec<Site>;
+    /// Methods of traits or interfaces that this one implements.
+    fn replaces(&self, id: Id) -> Vec<Id>;
+    /// Methods that implement this one of a trait or interface.
+    fn replaced_by(&self, id: Id) -> Vec<Id>;
+    /// Types that implement a trait or interface.
+    fn implementors(&self, id: Id) -> Vec<Id>;
+    /// Names under which something of another name can be written.
+    fn aliases(&self, name: &str) -> Vec<Arc<str>>;
+}
+
+struct Held<L: Index> {
+    paths: Vec<String>,
+    versions: Vec<Option<String>>,
+    numbers: HashMap<String, u32>,
+    decls: Vec<Arc<L::Decl>>,
+    infos: Vec<Arc<Vec<DefInfo>>>,
+    spans: Vec<Vec<Span>>,
+    by_name: HashMap<Arc<str>, Vec<Id>>,
+    index: L,
+    sites: HashMap<u32, Arc<Vec<Site>>>,
+    unread: usize,
+    capped: bool,
+}
+
+impl<L: Index> Default for Held<L> {
+    fn default() -> Self {
+        Held {
+            paths: Vec::new(),
+            versions: Vec::new(),
+            numbers: HashMap::new(),
+            decls: Vec::new(),
+            infos: Vec::new(),
+            spans: Vec::new(),
+            by_name: HashMap::new(),
+            index: L::default(),
+            sites: HashMap::new(),
+            unread: 0,
+            capped: false,
+        }
+    }
+}
+
+fn threads(jobs: usize) -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, std::num::NonZero::get)
+        .min(8)
+        .min(jobs.div_ceil(4))
+        .max(1)
+}
+
+/// Rust and Go nest expressions deeper than a default thread stack allows.
+const STACK: usize = 16 * 1024 * 1024;
+
+/// Runs `work` over all jobs on a few threads, keeping their order.
+fn spread<J: Sync, T: Send>(jobs: &[J], work: impl Fn(&J) -> T + Sync) -> Vec<T> {
+    let count = threads(jobs.len());
+    if count == 1 {
+        return jobs.iter().map(work).collect();
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(Vec::with_capacity(jobs.len()));
+    let run = || loop {
+        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Some(job) = jobs.get(at) else { break };
+        let out = work(job);
+        done.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push((at, out));
+    };
+    std::thread::scope(|scope| {
+        for _ in 1..count {
+            // Without another thread this one does the work.
+            let _ = std::thread::Builder::new()
+                .stack_size(STACK)
+                .spawn_scoped(scope, run);
+        }
+        run();
+    });
+    let mut done = done
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    done.sort_by_key(|(at, _)| *at);
+    done.into_iter().map(|(_, out)| out).collect()
+}
+
+impl<L: Index> Held<L> {
+    fn renew(
+        self,
+        source: &dyn Source,
+        tongue: Tongue,
+        manifests: &BTreeMap<String, String>,
+    ) -> Self {
+        let paths: Vec<String> = source
+            .paths()
+            .into_iter()
+            .filter(|p| Tongue::of(p) == Some(tongue))
+            .collect();
+        if paths.is_empty() {
+            return Self::default();
+        }
+        let mut old = self;
+        type Kept<D> = (Arc<D>, Arc<Vec<DefInfo>>, Vec<Span>);
+        let mut slots: Vec<Option<Kept<L::Decl>>> = Vec::with_capacity(paths.len());
+        let mut versions = Vec::with_capacity(paths.len());
+        let mut wanted = Vec::new();
+        for (at, path) in paths.iter().enumerate() {
+            let version = source.version(path);
+            let kept = old
+                .numbers
+                .get(path)
+                .map(|n| *n as usize)
+                .filter(|n| version.is_some() && old.versions[*n] == version);
+            match kept {
+                Some(n) => slots.push(Some((
+                    old.decls[n].clone(),
+                    old.infos[n].clone(),
+                    std::mem::take(&mut old.spans[n]),
+                ))),
+                None => {
+                    slots.push(None);
+                    wanted.push(at);
+                }
+            }
+            versions.push(version);
+        }
+        let changed: HashSet<usize> = wanted.iter().copied().collect();
+        let (mut unread, mut taken, mut capped) = (0, 0usize, false);
+        for batch in wanted.chunks(BATCH) {
+            let mut texts = Vec::with_capacity(batch.len());
+            for at in batch {
+                if taken > MAX_SOURCE {
+                    capped = true;
+                    break;
+                }
+                match source.read(&paths[*at]) {
+                    Some(text) => {
+                        taken += text.len();
+                        texts.push((*at, text));
+                    }
+                    None => {
+                        unread += 1;
+                        versions[*at] = None;
+                    }
+                }
+            }
+            let read = spread(&texts, |(at, text)| L::read(&paths[*at], text));
+            for ((at, _), (decl, infos, spans)) in texts.iter().zip(read) {
+                slots[*at] = Some((Arc::new(decl), Arc::new(infos), spans));
+            }
+        }
+        // With the same declarations everywhere, only calls in edited files have to be bound again.
+        let same = old.paths == paths
+            && !capped
+            && slots.iter().enumerate().all(|(n, slot)| {
+                slot.as_ref().is_some_and(|(decl, infos, _)| {
+                    !changed.contains(&n) || (*old.decls[n] == **decl && *old.infos[n] == **infos)
+                })
+            });
+        let mut held = Held::<L> {
+            unread,
+            capped,
+            versions,
+            ..Self::default()
+        };
+        for slot in slots {
+            let (decl, infos, spans) = slot.unwrap_or_else(|| {
+                let (decl, infos, spans) = L::read("", "");
+                (Arc::new(decl), Arc::new(infos), spans)
+            });
+            held.decls.push(decl);
+            held.infos.push(infos);
+            held.spans.push(spans);
+        }
+        if same {
+            held.numbers = old.numbers;
+            held.by_name = old.by_name;
+            held.index = old.index;
+            held.sites = old.sites;
+            held.sites.retain(|n, _| !changed.contains(&(*n as usize)));
+        } else {
+            for (n, path) in paths.iter().enumerate() {
+                held.numbers.insert(path.clone(), n as u32);
+            }
+            for (file, infos) in held.infos.iter().enumerate() {
+                for (index, info) in infos.iter().enumerate() {
+                    let id = (file as u32, index as u32);
+                    held.by_name.entry(info.name.clone()).or_default().push(id);
+                }
+            }
+            held.index = L::link(&held.decls, &paths, manifests);
+        }
+        held.paths = paths;
+        held
+    }
+
+    fn info(&self, id: Id) -> Option<&DefInfo> {
+        self.infos.get(id.0 as usize)?.get(id.1 as usize)
+    }
+
+    /// Binds the calls of these files, unless that is done already.
+    fn bind(&mut self, files: &BTreeSet<u32>, source: &dyn Source) {
+        let mut texts = Vec::new();
+        for file in files.iter().filter(|f| !self.sites.contains_key(f)) {
+            let read = self.versions[*file as usize]
+                .as_ref()
+                .and_then(|_| source.read(&self.paths[*file as usize]));
+            match read {
+                Some(text) => texts.push((*file, text)),
+                None => self.unread += 1,
+            }
+        }
+        let found = spread(&texts, |(file, text)| self.index.sites(*file, text));
+        for ((file, _), sites) in texts.iter().zip(found) {
+            self.sites.insert(*file, Arc::new(sites));
+        }
+    }
+}
+
+/// A place that uses a definition.
+#[derive(Clone, Debug)]
+pub struct Usage {
+    pub path: String,
+    pub line: u32,
+    pub from: Option<Def>,
+    pub to: Vec<Def>,
+    pub name: Arc<str>,
+    pub bound: Bound,
+    pub kind: Use,
+    /// Method of a trait or interface the call is bound to, where it is not the definition asked about.
+    pub through: Option<Def>,
+}
+
+/// One call of a chain: who calls, where, and what it reaches.
+pub type Step = (Def, Usage, Def);
+
+#[derive(Default)]
+pub struct Systems {
+    rust: Held<rust::Rust>,
+    go: Held<go::Go>,
+}
+
+/// Runs the same expression for either language.
+macro_rules! held {
+    ($self:ident, $tongue:expr, $held:ident => $body:expr) => {
+        match $tongue {
+            Tongue::Rust => {
+                let $held = &$self.rust;
+                $body
+            }
+            Tongue::Go => {
+                let $held = &$self.go;
+                $body
+            }
+        }
+    };
+}
+
+impl Systems {
+    /// Takes in what changed since the last time.
+    #[must_use]
+    pub fn renew(self, source: &dyn Source) -> Self {
+        let mut manifests = BTreeMap::new();
+        for path in source.paths().into_iter().filter(|p| is_manifest(p)) {
+            if let Some(text) = source.read(&path) {
+                manifests.insert(path, text);
+            }
+        }
+        Systems {
+            rust: self.rust.renew(source, Tongue::Rust, &manifests),
+            go: self.go.renew(source, Tongue::Go, &manifests),
+        }
+    }
+
+    #[must_use]
+    pub fn unread(&self) -> usize {
+        self.rust.unread + self.go.unread
+    }
+
+    /// More source than is taken in.
+    #[must_use]
+    pub fn capped(&self) -> bool {
+        self.rust.capped || self.go.capped
+    }
+
+    fn info(&self, def: Def) -> Option<&DefInfo> {
+        held!(self, def.tongue, held => held.info((def.file, def.index)))
+    }
+
+    /// `Owner.name`
+    #[must_use]
+    pub fn qualified(&self, def: Def) -> String {
+        match self.info(def) {
+            Some(DefInfo {
+                name,
+                owner: Some(owner),
+                ..
+            }) => format!("{owner}.{name}"),
+            Some(info) => info.name.to_string(),
+            None => String::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn kind(&self, def: Def) -> &'static str {
+        self.info(def).map_or("", |i| i.kind)
+    }
+
+    /// Path, first line, last line.
+    #[must_use]
+    pub fn place(&self, def: Def) -> (String, u32, u32) {
+        held!(self, def.tongue, held => {
+            let span = held
+                .spans
+                .get(def.file as usize)
+                .and_then(|s| s.get(def.index as usize));
+            let path = held.paths.get(def.file as usize).cloned();
+            (
+                path.unwrap_or_default(),
+                span.map_or(1, |s| s.line),
+                span.map_or(1, |s| s.end),
+            )
+        })
+    }
+
+    /// Definitions with a name, in one type or one file where that is asked.
+    #[must_use]
+    pub fn named(&self, name: &str, owner: Option<&str>, path: Option<&str>) -> Vec<Def> {
+        let mut found = Vec::new();
+        for tongue in [Tongue::Rust, Tongue::Go] {
+            held!(self, tongue, held => {
+                for id in held.by_name.get(name).into_iter().flatten() {
+                    let own = |i: &DefInfo| owner.is_none_or(|o| i.owner.as_deref() == Some(o));
+                    let fits = held.info(*id).is_some_and(own)
+                        && path.is_none_or(|p| held.paths[id.0 as usize] == p);
+                    if fits {
+                        found.push(Def { tongue, file: id.0, index: id.1 });
+                    }
+                }
+            });
+        }
+        found
+    }
+
+    /// Every function and method of the project.
+    #[must_use]
+    pub fn functions(&self) -> Vec<Def> {
+        let mut out = Vec::new();
+        for tongue in [Tongue::Rust, Tongue::Go] {
+            held!(self, tongue, held => {
+                for (file, infos) in held.infos.iter().enumerate() {
+                    for (index, info) in infos.iter().enumerate() {
+                        if matches!(info.kind, "function" | "method") {
+                            out.push(Def { tongue, file: file as u32, index: index as u32 });
+                        }
+                    }
+                }
+            });
+        }
+        out
+    }
+
+    /// The innermost definition around a line.
+    #[must_use]
+    pub fn at(&self, path: &str, line: u32) -> Option<Def> {
+        let tongue = Tongue::of(path)?;
+        held!(self, tongue, held => {
+            let file = *held.numbers.get(path)?;
+            let spans = held.spans.get(file as usize)?.iter().enumerate();
+            let inside = spans.filter(|(_, s)| s.line <= line && line <= s.end);
+            let (index, _) = inside.min_by_key(|(at, s)| (s.end - s.line, usize::MAX - at))?;
+            Some(Def { tongue, file, index: index as u32 })
+        })
+    }
+
+    /// What a file defines.
+    #[must_use]
+    pub fn in_file(&self, path: &str) -> Vec<Def> {
+        let Some(tongue) = Tongue::of(path) else {
+            return Vec::new();
+        };
+        held!(self, tongue, held => {
+            let file = held.numbers.get(path).copied();
+            let all = file.and_then(|f| Some((f, held.infos.get(f as usize)?.len() as u32)));
+            all.map_or_else(Vec::new, |(file, count)| {
+                (0..count).map(|index| Def { tongue, file, index }).collect()
+            })
+        })
+    }
+
+    /// Belongs to a type, trait or interface.
+    #[must_use]
+    pub fn is_owned(&self, def: Def) -> bool {
+        self.info(def).is_some_and(|i| i.owner.is_some())
+    }
+
+    #[must_use]
+    pub fn is_type(&self, def: Def) -> bool {
+        !matches!(self.kind(def), "function" | "method")
+    }
+
+    fn defs(tongue: Tongue, ids: Vec<Id>) -> Vec<Def> {
+        let whole = |(file, index)| Def {
+            tongue,
+            file,
+            index,
+        };
+        ids.into_iter().map(whole).collect()
+    }
+
+    /// Methods that can run where a call is bound to this one of a trait or interface.
+    #[must_use]
+    pub fn replaced_by(&self, def: Def) -> Vec<Def> {
+        let ids = held!(self, def.tongue, held => held.index.replaced_by((def.file, def.index)));
+        Self::defs(def.tongue, ids)
+    }
+
+    #[must_use]
+    pub fn implementors(&self, def: Def) -> Vec<Def> {
+        let ids = held!(self, def.tongue, held => held.index.implementors((def.file, def.index)));
+        Self::defs(def.tongue, ids)
+    }
+
+    /// Binds calls in the files that write one of these names.
+    fn prepare(&mut self, tongue: Tongue, names: &BTreeSet<Arc<str>>, source: &dyn Source) {
+        let mut files = BTreeSet::new();
+        for name in names {
+            let numbers = held!(self, tongue, held => &held.numbers);
+            files.extend(
+                source
+                    .containing(name)
+                    .iter()
+                    .filter_map(|p| numbers.get(p)),
+            );
+        }
+        self.bind(tongue, &files, source);
+    }
+
+    fn bind(&mut self, tongue: Tongue, files: &BTreeSet<u32>, source: &dyn Source) {
+        match tongue {
+            Tongue::Rust => self.rust.bind(files, source),
+            Tongue::Go => self.go.bind(files, source),
+        }
+    }
+
+    /// Everything that uses a definition, and places that write its name without a known target.
+    pub fn uses(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
+        let tongue = def.tongue;
+        let id = (def.file, def.index);
+        let Some(name) = self.info(def).map(|i| i.name.clone()) else {
+            return Vec::new();
+        };
+        let through = held!(self, tongue, held => held.index.replaces(id));
+        let mut names = BTreeSet::from([name.clone()]);
+        held!(self, tongue, held => names.extend(held.index.aliases(&name)));
+        self.prepare(tongue, &names, source);
+        let mut found = Vec::new();
+        held!(self, tongue, held => {
+            let mut files: Vec<&u32> = held.sites.keys().collect();
+            files.sort_unstable();
+            for file in files {
+                for site in held.sites[file].iter() {
+                    let bound = site.to.contains(&id);
+                    let via = site.to.iter().find(|t| through.contains(t)).filter(|_| !bound);
+                    let unknown = site.bound == Bound::Unknown && names.contains(&site.name);
+                    if bound || via.is_some() || unknown {
+                        found.push(Self::usage(held, tongue, *file, site, via.copied()));
+                    }
+                }
+            }
+        });
+        found
+    }
+
+    fn usage<L: Index>(
+        held: &Held<L>,
+        tongue: Tongue,
+        file: u32,
+        site: &Site,
+        via: Option<Id>,
+    ) -> Usage {
+        let whole = |(file, index)| Def {
+            tongue,
+            file,
+            index,
+        };
+        Usage {
+            path: held.paths[file as usize].clone(),
+            line: site.line,
+            from: site.from.map(|index| whole((file, index))),
+            to: site.to.iter().copied().map(whole).collect(),
+            name: site.name.clone(),
+            bound: site.bound,
+            kind: site.kind,
+            through: via.map(whole),
+        }
+    }
+
+    /// Calls and handed-over functions inside a definition.
+    pub fn inside(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
+        self.bind(def.tongue, &BTreeSet::from([def.file]), source);
+        let is_type = self.is_type(def);
+        held!(self, def.tongue, held => {
+            let sites = held.sites.get(&def.file);
+            let span = held.spans.get(def.file as usize).and_then(|s| s.get(def.index as usize));
+            let spans = held.spans.get(def.file as usize);
+            let within = |site: &&Site| {
+                // A type holds its methods. A function written inside another is one of its own.
+                site.from == Some(def.index)
+                    || is_type && site.from.is_some_and(|from| {
+                        let inner = spans.and_then(|s| s.get(from as usize));
+                        span.zip(inner).is_some_and(|(outer, inner)| {
+                            outer.line <= inner.line && inner.end <= outer.end
+                                && (outer.line, outer.end) != (inner.line, inner.end)
+                        })
+                    })
+            };
+            let sites = sites.into_iter().flat_map(|s| s.iter()).filter(within);
+            sites
+                .map(|site| Self::usage(held, def.tongue, def.file, site, None))
+                .collect()
+        })
+    }
+
+    /// The shortest chain of calls between two definitions, preferring steps that need no run-time choice.
+    /// The flag says that the search stopped at `most` definitions.
+    pub fn way(
+        &mut self,
+        from: Def,
+        to: &[Def],
+        depth: usize,
+        most: usize,
+        source: &dyn Source,
+    ) -> (Option<Vec<Step>>, bool) {
+        let mut capped = false;
+        for dispatch in [false, true] {
+            let mut came: HashMap<Def, (Def, Usage)> = HashMap::new();
+            let mut seen = HashSet::from([from]);
+            let mut queue = VecDeque::from([(from, 0usize)]);
+            while let Some((at, steps)) = queue.pop_front() {
+                if steps >= depth {
+                    continue;
+                }
+                if seen.len() > most {
+                    capped = true;
+                    break;
+                }
+                for usage in self.inside(at, source) {
+                    if usage.kind != Use::Call || usage.from.is_none() {
+                        continue;
+                    }
+                    let mut next: Vec<(Def, Usage)> =
+                        usage.to.iter().map(|t| (*t, usage.clone())).collect();
+                    if dispatch {
+                        for target in &usage.to {
+                            for other in self.replaced_by(*target) {
+                                let mut via = usage.clone();
+                                via.through = Some(*target);
+                                next.push((other, via));
+                            }
+                        }
+                    }
+                    for (target, usage) in next {
+                        if !seen.insert(target) {
+                            continue;
+                        }
+                        came.insert(target, (at, usage));
+                        if to.contains(&target) {
+                            let mut way = Vec::new();
+                            let mut end = target;
+                            while let Some((before, usage)) = came.get(&end) {
+                                way.push((*before, usage.clone(), end));
+                                end = *before;
+                            }
+                            way.reverse();
+                            return (Some(way), capped);
+                        }
+                        queue.push_back((target, steps + 1));
+                    }
+                }
+            }
+        }
+        (None, capped)
+    }
+}
+
+/// What type parameters stand for.
+type Names = HashMap<Arc<str>, Ty>;
+
+/// Works out type parameters by laying a wanted type over a given one.
+fn unify(wanted: &Ty, given: &Ty, found: &mut Names) {
+    fn each(left: &[Ty], right: &[Ty], found: &mut Names) {
+        for (left, right) in left.iter().zip(right) {
+            unify(left, right, found);
+        }
+    }
+    match (wanted, given) {
+        (Ty::Param(name, bounds), given) if given.is_known() => {
+            if let Ty::Fn(..) = given {
+                for bound in bounds {
+                    unify(bound, given, found);
+                }
+            }
+            found.entry(name.clone()).or_insert_with(|| given.clone());
+        }
+        (Ty::Own(a, left), Ty::Own(b, right)) if a == b => each(left, right, found),
+        (Ty::Ext(a, left), Ty::Ext(b, right)) if a == b => each(left, right, found),
+        (Ty::Tuple(left), Ty::Tuple(right)) => each(left, right, found),
+        (Ty::Fn(a, left), Ty::Fn(b, right)) => {
+            each(a, b, found);
+            unify(left, right, found);
+        }
+        _ => {}
+    }
+}
+
+fn arc(text: &str) -> Arc<str> {
+    Arc::from(text)
+}
+
+fn text<'a>(node: Node, source: &'a str) -> &'a str {
+    source.get(node.byte_range()).unwrap_or_default()
+}
+
+fn line(node: Node) -> u32 {
+    node.start_position().row as u32 + 1
+}
+
+fn span(node: Node) -> Span {
+    Span {
+        line: line(node),
+        end: node.end_position().row as u32 + 1,
+    }
+}
+
+fn kids(node: Node) -> Vec<Node> {
+    crate::lower::children(node)
+}
+
+fn field<'t>(node: Node<'t>, name: &str) -> Option<Node<'t>> {
+    crate::lower::Parts::part(&node, name)
+}
+
+/// Parses with a parser that the thread keeps.
+fn parse(
+    cell: &'static std::thread::LocalKey<std::cell::RefCell<Option<tree_sitter::Parser>>>,
+    language: tree_sitter::Language,
+    source: &str,
+) -> Option<tree_sitter::Tree> {
+    cell.with(|held| {
+        let mut held = held.borrow_mut();
+        if held.is_none() {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language).ok()?;
+            *held = Some(parser);
+        }
+        held.as_mut()?
+            .parse(source, None)
+            .filter(crate::lower::is_shallow)
+    })
+}
+
+#[cfg(test)]
+mod tests;

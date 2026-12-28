@@ -115,7 +115,7 @@ fn edits_renames_deletions_and_import_changes_are_followed() {
     fs::remove_file(root.join("app/depot.py")).expect("delete");
     let gone = ask(root, Relationship::Callers, "Null.open");
     assert!(gone.definitions.is_empty() && gone.rows.is_empty());
-    assert!(gone.notes[0].contains("no TypeScript"));
+    assert!(gone.notes[0].contains("no function"));
     equals_cold(root, NAMES);
 }
 
@@ -295,8 +295,8 @@ fn file_impact_works_without_an_imported_snapshot() {
     let report = impact(root, Path::new("app/limits.py"), 1, 8).expect("impact");
     assert_eq!(report.hits[0].path, "app/user.py");
     // A language without native analysis still says that nothing was imported.
-    write(root, "lib.rs", "pub fn f() {}\n");
-    assert!(impact(root, Path::new("lib.rs"), 1, 8).is_err());
+    write(root, "lib.java", "class F {}\n");
+    assert!(impact(root, Path::new("lib.java"), 1, 8).is_err());
 }
 
 #[test]
@@ -437,4 +437,94 @@ fn trace_path_uses_forward_walker_for_overloads_and_dispatch() {
             .map(|d| d.name.as_str()),
         Some("Runner.exec")
     );
+}
+
+const RUST: &str = "mod shape;\nuse shape::{Draw, Dot};\nfn main() {\n    let dot = Dot::new();\n    dot.draw();\n    show(&dot);\n    describe(1);\n}\nfn show(d: &dyn Draw) {\n    d.draw();\n}\nfn describe(_: u8) {}\n";
+const SHAPE: &str = "pub trait Draw {\n    fn draw(&self);\n}\npub struct Dot;\nimpl Dot {\n    pub fn new() -> Self {\n        Dot\n    }\n}\nimpl Draw for Dot {\n    fn draw(&self) {}\n}\n";
+
+fn rust_sample(root: &Path) {
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(root, "src/main.rs", RUST);
+    write(root, "src/shape.rs", SHAPE);
+}
+
+#[test]
+fn rust_and_go_calls_are_bound_and_follow_edits() {
+    let dir = tempdir().expect("project");
+    let root = dir.path();
+    rust_sample(root);
+    write(root, "go.mod", "module example.com/app\n");
+    let go =
+        "package app\n\ntype T struct{}\n\nfunc (t T) Draw() {}\n\nfunc use(t T) { t.Draw() }\n";
+    write(root, "t.go", go);
+    let dispatched = ["src/main.rs:5 inferred", "src/main.rs:10 possible"];
+    assert_eq!(callers(root, "Dot.draw"), dispatched);
+    assert_eq!(callers(root, "Draw::draw"), ["src/main.rs:10 inferred"]);
+    assert_eq!(callers(root, "shape::Dot::new"), ["src/main.rs:4 inferred"]);
+    assert_eq!(callers(root, "T.Draw"), ["t.go:7 inferred"]);
+    assert_eq!(callers(root, "src/main.rs:12"), ["src/main.rs:7 inferred"]);
+    let symbols = ["Dot.draw", "show", "T.Draw", "describe", "Dot"];
+    equals_cold(root, &symbols);
+    // The call moves, then its target changes, then its file goes.
+    write(root, "src/main.rs", &format!("// moved\n{RUST}"));
+    assert_eq!(callers(root, "describe"), ["src/main.rs:8 inferred"]);
+    equals_cold(root, &symbols);
+    write(root, "src/main.rs", &RUST.replace("Dot::new()", "other()"));
+    assert_eq!(
+        callers(root, "Dot.draw"),
+        ["src/main.rs:10 possible", "src/main.rs:5 unresolved"]
+    );
+    equals_cold(root, &symbols);
+    fs::remove_file(root.join("src/shape.rs")).expect("remove");
+    assert!(callers(root, "Dot.draw").is_empty());
+    equals_cold(root, &["show", "T.Draw"]);
+}
+
+#[test]
+fn rust_chains_paths_and_file_impact() {
+    let dir = tempdir().expect("project");
+    let root = dir.path();
+    rust_sample(root);
+    let mut path = question(Relationship::Path, "Dot.draw");
+    path.from = Some("show".to_owned());
+    path.depth = 8;
+    let answer = trace(root, &path).expect("trace");
+    assert_eq!(answer.rows.len(), 1);
+    assert_eq!(answer.rows[0].line, 10);
+    assert!(answer.rows[0].bound_to.is_some());
+    path.from = Some("describe".to_owned());
+    let answer = trace(root, &path).expect("trace");
+    assert!(answer.rows.is_empty());
+    assert!(answer.notes[0].contains("no chain"), "{:?}", answer.notes);
+
+    let implementations = ask(root, Relationship::Implementations, "Draw");
+    assert_eq!(implementations.rows[0].path, "src/shape.rs");
+    let callees = ask(root, Relationship::Callees, "main");
+    let names = callees.rows.iter().map(|r| r.to[0].name.as_str());
+    assert_eq!(
+        names.collect::<Vec<_>>(),
+        ["Dot.new", "Dot.draw", "show", "describe"]
+    );
+    let report = impact(root, Path::new("src/shape.rs"), 1, 8).expect("impact");
+    assert_eq!(report.hits.len(), 1);
+    assert_eq!(report.hits[0].path, "src/main.rs");
+}
+
+#[test]
+fn a_name_in_two_languages_is_answered_for_both() {
+    let dir = tempdir().expect("project");
+    let root = dir.path();
+    write(root, "Cargo.toml", "[package]\nname = \"app\"\n");
+    write(root, "src/lib.rs", "fn run() {}\nfn a() { run() }\n");
+    write(
+        root,
+        "tool.py",
+        "def run():\n    pass\n\ndef b():\n    run()\n",
+    );
+    assert_eq!(
+        callers(root, "run"),
+        ["src/lib.rs:2 inferred", "tool.py:5 inferred"]
+    );
+    assert_eq!(callers(root, "tool.py:run"), ["tool.py:5 inferred"]);
+    assert_eq!(callers(root, "src/lib.rs:run"), ["src/lib.rs:2 inferred"]);
 }

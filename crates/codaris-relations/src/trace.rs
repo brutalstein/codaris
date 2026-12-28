@@ -1,4 +1,5 @@
-//! Callers, callees, implementations, impact and call paths of one definition, for TypeScript, JavaScript and Python.
+//! Callers, callees, implementations, impact and call paths of one definition, for TypeScript, JavaScript and Python;
+//! `systems` answers for Rust and Go.
 //!
 //! Every relationship is worked out from source that was just checked against its hash, so there is no graph that could
 //! be out of date. With `compiled`, an imported SCIP or LSP snapshot is asked first, for files whose hash it still has.
@@ -20,14 +21,14 @@ use std::fmt::Write;
 use std::path::Path;
 use std::rc::Rc;
 
-const MAX_DEFINITIONS: usize = 12;
+pub(crate) const MAX_DEFINITIONS: usize = 12;
 pub const MAX_STEPS: usize = 8;
 pub const MAX_ROWS: usize = 5000;
 /// Definitions followed while looking for a path between two.
-const MAX_FOLLOWED: usize = 400;
+pub(crate) const MAX_FOLLOWED: usize = 400;
 /// Inference step budget for a single `Relationship::Path` query.
 const PATH_WORK: u64 = 1_000_000;
-const MAX_LINE: usize = 160;
+pub(crate) const MAX_LINE: usize = 160;
 /// Places shown that share only the name.
 const MAX_UNRESOLVED: usize = 8;
 
@@ -206,14 +207,29 @@ pub fn trace(project: &Path, question: &Question) -> Result<Answer> {
 
 /// Answers from an index that is already up to date.
 pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<Answer> {
-    let compiled: Option<Snapshot> = question.compiled.then(|| {
-        let (project, index) = (project.to_path_buf(), index.to_path_buf());
-        Box::new(move || snapshot(&project, &index)) as Snapshot
-    });
-    let asked = question.clone();
-    let mut answer = ask(project, index, compiled, move |program| {
-        run(program, &asked)
-    })?;
+    // A path says which language is meant; a bare name can stand in either.
+    let ends = [Some(&question.symbol), question.from.as_ref()];
+    let within = |known: fn(&str) -> bool| {
+        let path = |s: &&String| {
+            s.rsplit_once(':')
+                .is_some_and(|(p, _)| known(p.trim_end_matches(':')))
+        };
+        ends.iter().flatten().any(path)
+    };
+    let systems = within(codaris_semantics::systems::supported);
+    let mut answer = match systems {
+        true => Answer::new(question.relationship),
+        false => trace_typed(project, index, question)?,
+    };
+    if systems || !within(supported) {
+        answer = answer.join(crate::systems::trace(project, index, question)?, question);
+    }
+    if answer.definitions.is_empty() {
+        answer.notes.insert(0, format!(
+            "no function, method, class or type named `{}` in TypeScript, JavaScript, Python, Rust or Go; for variables and other languages: codaris_context",
+            question.symbol
+        ));
+    }
     let paths: BTreeSet<String> = answer
         .rows
         .iter()
@@ -225,9 +241,20 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
     if !changed.is_empty() {
         answer.rows.retain(|r| !changed.contains(&r.path));
         answer.definitions.retain(|d| !changed.contains(&d.path));
-        note_unread(changed.len(), &mut answer);
+        answer.note_unread(changed.len());
     }
     Ok(answer)
+}
+
+fn trace_typed(project: &Path, index: &Path, question: &Question) -> Result<Answer> {
+    let compiled: Option<Snapshot> = question.compiled.then(|| {
+        let (project, index) = (project.to_path_buf(), index.to_path_buf());
+        Box::new(move || snapshot(&project, &index)) as Snapshot
+    });
+    let asked = question.clone();
+    ask(project, index, compiled, move |program| {
+        run(program, &asked)
+    })
 }
 
 /// The hashes of files that are still what was indexed, and the files that are not.
@@ -261,16 +288,7 @@ pub(crate) fn live(
 fn run(program: &mut Program, question: &Question) -> Answer {
     let limit = question.limit.clamp(1, MAX_ROWS);
     let depth = question.depth.clamp(1, MAX_STEPS);
-    let mut answer = Answer {
-        relationship: question.relationship,
-        definitions: Vec::new(),
-        rows: Vec::new(),
-        external: Vec::new(),
-        unresolved: 0,
-        digests: BTreeMap::new(),
-        truncated: false,
-        notes: Vec::new(),
-    };
+    let mut answer = Answer::new(question.relationship);
     let wanted = find(program, &question.symbol);
     answer.definitions = wanted
         .iter()
@@ -278,17 +296,10 @@ fn run(program: &mut Program, question: &Question) -> Answer {
         .map(|at| definition(program, *at))
         .collect();
     if wanted.is_empty() {
-        answer.notes.push(format!(
-            "no TypeScript, JavaScript or Python function, method, class or type named `{}`; for variables and other languages: codaris_context",
-            question.symbol
-        ));
         return answer;
     }
     if wanted.len() > MAX_DEFINITIONS {
-        answer.notes.push(format!(
-            "{} definitions of that name; ask for one of them as Owner.name or path:line",
-            wanted.len()
-        ));
+        answer.note_several(wanted.len());
         return answer;
     }
     match question.relationship {
@@ -314,7 +325,7 @@ fn uses(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answer)
     };
     let found = program.uses_filtered(wanted, kind);
     answer.truncated = found.capped;
-    note_unread(found.unread, answer);
+    answer.note_unread(found.unread);
     if !found.names.is_empty() {
         let names = found.names.iter().take(8).cloned().collect::<Vec<_>>();
         answer
@@ -341,36 +352,7 @@ fn uses(program: &mut Program, wanted: &[At], limit: usize, answer: &mut Answer)
         let row = row(program, relation, 1, wanted);
         answer.rows.push(row);
     }
-    // What is known comes first: a cut must not hide it behind guesses.
-    answer
-        .rows
-        .sort_by(|a, b| (a.tier, &a.path, a.line).cmp(&(b.tier, &b.path, b.line)));
-    if answer.unresolved > MAX_UNRESOLVED {
-        let known = answer
-            .rows
-            .partition_point(|r| r.tier < Some(Tier::Unresolved));
-        answer.rows.truncate(known + MAX_UNRESOLVED);
-        answer.notes.push(format!(
-            "{} more places write the name but could not be bound; codaris_context lists them",
-            answer.unresolved - MAX_UNRESOLVED
-        ));
-    }
-    if answer.rows.len() > limit {
-        answer
-            .notes
-            .push(format!("{} of {} places shown", limit, answer.rows.len()));
-        answer.rows.truncate(limit);
-        answer.truncated = true;
-    }
-}
-
-fn note_unread(unread: usize, answer: &mut Answer) {
-    if unread > 0 {
-        answer.truncated = true;
-        answer.notes.push(format!(
-            "{unread} files changed since they were indexed or could not be read, and are left out"
-        ));
-    }
+    answer.settle(limit);
 }
 
 fn chains(
@@ -383,7 +365,7 @@ fn chains(
 ) {
     let found = program.reach(wanted, None, all, depth, limit);
     answer.truncated = found.capped;
-    note_unread(found.unread, answer);
+    answer.note_unread(found.unread);
     for step in &found.steps {
         let mut row = row(program, &step.relation, step.depth, wanted);
         if step.depth > 1 {
@@ -464,10 +446,7 @@ fn path(program: &mut Program, wanted: &[At], question: &Question, answer: &mut 
     let start = question.from.as_deref().unwrap_or_default();
     let sources = find(program, start);
     let [source] = sources[..] else {
-        answer.notes.push(format!(
-            "`{start}` names {} definitions; a path needs one: Owner.name or path:line",
-            sources.len()
-        ));
+        answer.note_start(start, sources.len());
         return;
     };
     let depth = question.depth.clamp(1, MAX_STEPS);
@@ -482,17 +461,13 @@ fn path(program: &mut Program, wanted: &[At], question: &Question, answer: &mut 
         &[Via::Call, Via::Dispatch],
         &bounds,
     );
-    note_unread(found.unread, answer);
+    answer.note_unread(found.unread);
     let best = found.ways.iter().min_by_key(|way| {
         let worst = way.iter().map(|h| h.tier).max().unwrap_or(Tier::Inferred);
         (worst, way.len())
     });
     let Some(way) = best else {
-        answer.truncated |= found.capped;
-        answer.notes.push(match found.capped {
-            true => format!("no path found among the first {MAX_FOLLOWED} callers; there may be one"),
-            false => format!("no chain of at most {depth} known calls; calls that could not be resolved may still connect them"),
-        });
+        answer.note_no_path(depth, found.capped);
         return;
     };
     for (index, hop) in way.iter().enumerate() {
@@ -501,6 +476,102 @@ fn path(program: &mut Program, wanted: &[At], question: &Question, answer: &mut 
 }
 
 impl Answer {
+    pub(crate) fn new(relationship: Relationship) -> Self {
+        Answer {
+            relationship,
+            definitions: Vec::new(),
+            rows: Vec::new(),
+            external: Vec::new(),
+            unresolved: 0,
+            digests: BTreeMap::new(),
+            truncated: false,
+            notes: Vec::new(),
+        }
+    }
+
+    /// Puts what two languages of one project know together.
+    fn join(mut self, other: Self, question: &Question) -> Self {
+        if other.definitions.is_empty() {
+            return self;
+        }
+        // A path lies within one language: the one that has it answers.
+        let path = question.relationship == Relationship::Path;
+        if self.definitions.is_empty() || (path && self.rows.is_empty()) {
+            return other;
+        }
+        if path {
+            return self;
+        }
+        self.definitions.extend(other.definitions);
+        self.rows.extend(other.rows);
+        self.rows.sort_by(|a, b| {
+            (a.tier, a.depth, &a.path, a.line).cmp(&(b.tier, b.depth, &b.path, b.line))
+        });
+        self.external.extend(other.external);
+        self.external.sort();
+        self.external.dedup();
+        self.unresolved += other.unresolved;
+        self.truncated |= other.truncated;
+        self.notes.extend(other.notes);
+        let limit = question.limit.clamp(1, MAX_ROWS);
+        if self.rows.len() > limit {
+            self.rows.truncate(limit);
+            self.truncated = true;
+        }
+        self
+    }
+
+    pub(crate) fn note_several(&mut self, count: usize) {
+        self.notes.push(format!(
+            "{count} definitions of that name; ask for one of them as Owner.name or path:line"
+        ));
+    }
+
+    pub(crate) fn note_start(&mut self, start: &str, count: usize) {
+        self.notes.push(format!(
+            "`{start}` names {count} definitions; a path needs one: Owner.name or path:line"
+        ));
+    }
+
+    pub(crate) fn note_no_path(&mut self, depth: usize, capped: bool) {
+        self.truncated |= capped;
+        self.notes.push(match capped {
+            true => format!("no path found among the first {MAX_FOLLOWED} callers; there may be one"),
+            false => format!("no chain of at most {depth} known calls; calls that could not be resolved may still connect them"),
+        });
+    }
+
+    pub(crate) fn note_unread(&mut self, unread: usize) {
+        if unread > 0 {
+            self.truncated = true;
+            self.notes.push(format!(
+                "{unread} files changed since they were indexed or could not be read, and are left out"
+            ));
+        }
+    }
+
+    /// What is known comes first: a cut must not hide it behind guesses.
+    pub(crate) fn settle(&mut self, limit: usize) {
+        self.rows
+            .sort_by(|a, b| (a.tier, &a.path, a.line).cmp(&(b.tier, &b.path, b.line)));
+        if self.unresolved > MAX_UNRESOLVED {
+            let known = self
+                .rows
+                .partition_point(|r| r.tier < Some(Tier::Unresolved));
+            self.rows.truncate(known + MAX_UNRESOLVED);
+            self.notes.push(format!(
+                "{} more places write the name but could not be bound; codaris_context lists them",
+                self.unresolved - MAX_UNRESOLVED
+            ));
+        }
+        if self.rows.len() > limit {
+            self.notes
+                .push(format!("{} of {} places shown", limit, self.rows.len()));
+            self.rows.truncate(limit);
+            self.truncated = true;
+        }
+    }
+
     /// One line per relationship, the surest first.
     #[must_use]
     pub fn render(&self) -> String {

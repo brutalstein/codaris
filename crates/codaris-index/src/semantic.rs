@@ -5,6 +5,7 @@
 
 use crate::{connect, live_source, Result};
 use codaris_semantics::query::Tier;
+use codaris_semantics::systems::{self, Systems};
 use codaris_semantics::{supported, LinkKind, Program, Source};
 use rusqlite::{params, Connection};
 use std::cell::{Cell, RefCell};
@@ -87,13 +88,76 @@ impl Source for Indexed {
     }
 }
 
+/// The Rust and Go files of the same index, with the build files that name their packages.
+struct SystemsFiles {
+    files: BTreeMap<String, String>,
+    index: Rc<Indexed>,
+}
+
+impl Source for SystemsFiles {
+    fn paths(&self) -> Vec<String> {
+        self.files.keys().cloned().collect()
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        let text = live_source(&self.index.root, path, self.files.get(path)?);
+        if text.is_none() {
+            self.index.missed.set(true);
+        }
+        text
+    }
+
+    fn version(&self, path: &str) -> Option<String> {
+        self.files.get(path).cloned()
+    }
+
+    fn containing(&self, word: &str) -> Vec<String> {
+        let find = || -> Result<Vec<String>> {
+            let mut stmt = self.index.conn.prepare_cached(
+                "SELECT docs.path FROM docs
+                 WHERE docs MATCH ?1 AND (docs.path LIKE '%.rs' OR docs.path LIKE '%.go')
+                   AND instr(docs.body, ?2) > 0
+                 ORDER BY docs.path",
+            )?;
+            let phrase = format!("body : \"{}\"", word.replace('"', "\"\""));
+            let rows = stmt.query_map(params![phrase, word], |row| row.get::<_, String>(0))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        };
+        let mut found = find().unwrap_or_else(|_| self.paths());
+        found.retain(|p| self.files.contains_key(p));
+        found
+    }
+}
+
 struct Engine {
     conn: Rc<Connection>,
     /// Changes whenever another connection commits.
     version: i64,
     source: Rc<Indexed>,
     program: Program,
+    /// Rust and Go. Read with the first question about them; `None` in `current` until they fit the index again.
+    systems: Systems,
+    current: Option<Rc<SystemsFiles>>,
     assisted: bool,
+}
+
+impl Engine {
+    fn systems(&mut self) -> Result<(&mut Systems, Rc<SystemsFiles>)> {
+        let files = match &self.current {
+            Some(files) => files.clone(),
+            None => {
+                let wanted = |p: &str| systems::supported(p) || systems::is_manifest(p);
+                let files = Rc::new(SystemsFiles {
+                    files: indexed_files(&self.conn, wanted)?,
+                    index: self.source.clone(),
+                });
+                self.systems = std::mem::take(&mut self.systems).renew(&*files);
+                self.current = Some(files.clone());
+                files
+            }
+        };
+        Ok((&mut self.systems, files))
+    }
 }
 
 /// Opens what a compiler's index knows. Runs on the worker, next to the parsed files.
@@ -177,16 +241,24 @@ fn worker() -> std::io::Result<Sender<Job>> {
 }
 
 fn admitted(conn: &Connection) -> Result<BTreeMap<String, String>> {
+    indexed_files(conn, |path| {
+        supported(path)
+            || path.ends_with(".json")
+            || path.ends_with("pyproject.toml")
+            || path.ends_with("setup.cfg")
+    })
+}
+
+fn indexed_files(
+    conn: &Connection,
+    wanted: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, String>> {
     let mut stmt = conn.prepare_cached("SELECT path, hash FROM files")?;
     let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?;
     let mut files = BTreeMap::new();
     for row in rows {
         let (path, hash) = row?;
-        if supported(&path)
-            || path.ends_with(".json")
-            || path.ends_with("pyproject.toml")
-            || path.ends_with("setup.cfg")
-        {
+        if wanted(&path) {
             files.insert(path, hash);
         }
     }
@@ -199,6 +271,29 @@ pub fn ask<T: Send + 'static>(
     database: &Path,
     compiled: Option<Snapshot>,
     question: impl FnOnce(&mut Program) -> T + Send + 'static,
+) -> Result<T> {
+    ask_engine(project, database, compiled, |engine| {
+        Ok(question(&mut engine.program))
+    })
+}
+
+/// Runs a question about Rust and Go against the current index.
+pub fn ask_systems<T: Send + 'static>(
+    project: &Path,
+    database: &Path,
+    question: impl FnOnce(&mut Systems, &dyn Source) -> T + Send + 'static,
+) -> Result<T> {
+    ask_engine(project, database, None, |engine| {
+        let (systems, files) = engine.systems()?;
+        Ok(question(systems, &*files))
+    })
+}
+
+fn ask_engine<T: Send + 'static>(
+    project: &Path,
+    database: &Path,
+    compiled: Option<Snapshot>,
+    question: impl FnOnce(&mut Engine) -> Result<T> + Send + 'static,
 ) -> Result<T> {
     let (project, database) = (project.to_path_buf(), database.to_path_buf());
     let (reply, answer) = channel();
@@ -231,7 +326,7 @@ fn run<T>(
     project: &Path,
     database: &Path,
     compiled: Option<Snapshot>,
-    question: impl FnOnce(&mut Program) -> T,
+    question: impl FnOnce(&mut Engine) -> Result<T>,
 ) -> Result<T> {
     let compiled = compiled.map(|open| open()).transpose()?;
     let old = pool.take(database);
@@ -258,20 +353,22 @@ fn run<T>(
                 missed: Cell::new(false),
                 containing_cache: RefCell::new(HashMap::new()),
             });
-            let program = match old {
-                Some(engine) => engine.program.renew(source.clone()),
-                None => Program::new(source.clone()),
+            let (program, systems) = match old {
+                Some(engine) => (engine.program.renew(source.clone()), engine.systems),
+                None => (Program::new(source.clone()), Systems::default()),
             };
             Engine {
                 conn,
                 version,
                 source,
                 program,
+                systems,
+                current: None,
                 assisted,
             }
         }
     };
-    let answer = question(&mut engine.program);
+    let answer = question(&mut engine)?;
     if engine.program.held() <= MAX_HELD {
         pool.put(database.to_path_buf(), engine);
     }

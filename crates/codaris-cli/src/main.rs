@@ -576,8 +576,8 @@ fn doctor(
     if api_key_set {
         warnings.push("ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
     }
-    let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python static binder, optional imported SCIP/LSP references";
-    let limitations = "no live LSP service; typed call graphs cover TS/JS/Python only; see docs/EVIDENCE.md for measured results";
+    let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python/Rust/Go static binder, optional imported SCIP/LSP references";
+    let limitations = "no live LSP service; typed call graphs cover TS/JS/Python/Rust/Go only; see docs/EVIDENCE.md for measured results";
 
     if as_json {
         let payload = serde_json::json!({
@@ -784,7 +784,7 @@ fn print_help() {
     println!("  codaris context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
     println!("  codaris locate <report>|- [--limit N] [--json]  Functions a problem report most likely wants changed");
     println!("  codaris investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python)");
-    println!("  codaris trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python)");
+    println!("  codaris trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python/Rust/Go)");
     println!("  codaris symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  codaris find-symbol <exact-name>  Search persistent project definitions");
     println!("  codaris graph-import-scip <file> Import bounded SCIP protobuf references");

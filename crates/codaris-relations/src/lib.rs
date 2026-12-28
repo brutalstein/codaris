@@ -9,6 +9,7 @@ mod investigate;
 mod lsp;
 mod resolve;
 mod scip_import;
+mod systems;
 mod trace;
 
 use codaris_core::{
@@ -831,6 +832,9 @@ pub fn impact_in_db(
         if codaris_semantics::supported(&changed) {
             return trace::impact_from_source_in_db(project, index, relative, depth, limit);
         }
+        if codaris_semantics::systems::supported(&changed) {
+            return systems::impact_of_file(project, index, relative, depth, limit);
+        }
         return Err("no semantic snapshot: import SCIP or captured LSP references first".into());
     };
     let mut report = ImpactReport {
@@ -1174,7 +1178,9 @@ mod tests {
         let malicious =
             r#"{"definition":{"path":"../outside.rs","line":0,"character":0},"references":[]}"#;
         assert!(import_lsp_snapshot(workspace.path(), malicious).is_err());
-        assert!(impact(workspace.path(), Path::new("a.rs"), 1, 10).is_err());
+        // Nothing was imported: the answer comes from the source alone.
+        let report = impact(workspace.path(), Path::new("a.rs"), 1, 10).expect("impact");
+        assert_eq!(report.source, "static-analysis");
     }
 
     #[test]

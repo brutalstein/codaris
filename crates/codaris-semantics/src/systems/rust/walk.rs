@@ -1,0 +1,1067 @@
+//! Walks the functions of one file with the types of their locals, and notes what each call reaches.
+
+use super::super::{field, kids, unify, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH};
+use super::library::{ext, fill, is_holder, is_list, is_map, number, Asked};
+use super::names::{site, word, Around, Found, Method, Rust, Space};
+use super::{written, Fields, Reader, Shape};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use tree_sitter::Node;
+
+/// A local name: its type, or the function written inside this one.
+#[derive(Clone)]
+struct Local {
+    ty: Ty,
+    func: Option<u32>,
+}
+
+pub(super) struct Walk<'a> {
+    pub rust: &'a Rust,
+    file: u32,
+    source: &'a str,
+    /// Where names of macros start that are read as calls.
+    macros: HashSet<usize>,
+    funcs: HashMap<usize, u32>,
+    modules: HashMap<usize, u32>,
+    impls: HashMap<usize, u32>,
+    scopes: Vec<HashMap<&'a str, Local>>,
+    sites: Vec<Site>,
+    from: Option<u32>,
+    around: Around,
+    /// What the function around returns.
+    returns: Ty,
+    depth: u32,
+}
+
+/// What a path in front of `(`, or alone, stands for.
+enum Callee {
+    /// The functions, and the type they were found on.
+    Funcs(Vec<Id>, Option<Ty>),
+    /// A tuple struct or variant. The flag marks one without fields.
+    Makes(Ty, bool),
+    Value(Ty),
+    Outside(Option<Ty>, Arc<str>),
+    Unknown,
+}
+
+/// Of two branches, the one that says more.
+fn better(one: Ty, other: Ty) -> Ty {
+    match &one {
+        Ty::Unknown => other,
+        Ty::Tuple(all) if all.is_empty() && other.is_known() => other,
+        _ => fill(one, &other),
+    }
+}
+
+/// The function type among what a parameter has to be.
+fn function_of(ty: &Ty) -> Option<&Ty> {
+    match ty {
+        Ty::Fn(..) => Some(ty),
+        Ty::Param(_, bounds) => bounds.iter().find(|b| matches!(b, Ty::Fn(..))),
+        _ => None,
+    }
+}
+
+impl<'a> Walk<'a> {
+    pub fn new(
+        rust: &'a Rust,
+        file: u32,
+        source: &'a str,
+        macros: HashSet<usize>,
+        reader: Reader,
+    ) -> Self {
+        Walk {
+            rust,
+            file,
+            source,
+            macros,
+            funcs: reader.funcs,
+            modules: reader.modules,
+            impls: reader.impls,
+            scopes: vec![HashMap::new()],
+            sites: Vec::new(),
+            from: None,
+            around: Around {
+                module: rust.module(file, 0),
+                ..Around::default()
+            },
+            returns: Ty::Unknown,
+            depth: 0,
+        }
+    }
+
+    pub fn run(mut self, root: Node) -> Vec<Site> {
+        self.children(root);
+        self.sites
+    }
+
+    fn text(&self, node: Node) -> &'a str {
+        word(node, self.source)
+    }
+
+    fn resolve(&self, written: &Written) -> Ty {
+        self.rust.resolve(written, &self.around, 0)
+    }
+
+    fn type_at(&self, node: Option<Node>) -> Ty {
+        node.map_or(Ty::Unknown, |n| self.resolve(&written(n, self.source)))
+    }
+
+    fn bind(&mut self, name: &'a str, ty: Ty) {
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name, Local { ty, func: None });
+        }
+    }
+
+    fn local(&self, name: &str) -> Option<&Local> {
+        self.scopes.iter().rev().find_map(|s| s.get(name))
+    }
+
+    /// A local whose type was open takes that of what it is given.
+    pub fn learn(&mut self, node: Node, ty: &Ty) {
+        if node.kind() != "identifier" {
+            return;
+        }
+        let name = self.text(node);
+        let scope = self.scopes.iter_mut().rev().find_map(|s| s.get_mut(name));
+        if let Some(local) = scope.filter(|l| l.func.is_none()) {
+            local.ty = fill(local.ty.clone(), ty);
+        }
+    }
+
+    fn children(&mut self, node: Node) {
+        for child in kids(node) {
+            self.go(child);
+        }
+    }
+
+    fn site(&mut self, node: Node, name: &str, to: Vec<Id>, bound: Bound, kind: Use) {
+        self.sites
+            .push(site(node, self.from, name, to, bound, kind));
+    }
+
+    pub fn go(&mut self, node: Node) -> Ty {
+        self.wanted(node, &Ty::Unknown)
+    }
+
+    fn part(&mut self, node: Node, name: &str) -> Ty {
+        field(node, name).map_or(Ty::Unknown, |n| self.go(n))
+    }
+
+    /// With the type the place asks for: what a closure is handed, what `collect` makes.
+    fn wanted(&mut self, node: Node, wanted: &Ty) -> Ty {
+        if self.depth > MAX_DEPTH {
+            return Ty::Unknown;
+        }
+        self.depth += 1;
+        let ty = self.expression(node, wanted);
+        self.depth -= 1;
+        ty
+    }
+
+    pub fn arguments(&mut self, list: &[Node], wanted: &[Ty]) -> Vec<Ty> {
+        let mut out = Vec::with_capacity(list.len());
+        for (at, one) in list.iter().enumerate() {
+            let ty = match wanted.get(at) {
+                Some(wanted) => self.wanted(*one, wanted),
+                None => self.go(*one),
+            };
+            out.push(ty);
+        }
+        out
+    }
+
+    fn block(&mut self, node: Node, wanted: &Ty) -> Ty {
+        self.scopes.push(HashMap::new());
+        let all = kids(node);
+        // Functions written in a block are known in all of it.
+        for one in all.iter().filter(|n| n.kind() == "function_item") {
+            let def = self.funcs.get(&one.start_byte()).copied();
+            let name = field(*one, "name").map(|n| self.text(n));
+            if let (Some(name), Some(_), Some(scope)) = (name, def, self.scopes.last_mut()) {
+                let ty = Ty::Unknown;
+                scope.insert(name, Local { ty, func: def });
+            }
+        }
+        let mut last = Ty::Tuple(Vec::new());
+        for (at, one) in all.iter().enumerate() {
+            last = if at + 1 == all.len() {
+                let ty = self.wanted(*one, wanted);
+                // `if … {}` at the end of a block is a value though it is read as a statement.
+                if self.text(*one).ends_with(';') {
+                    Ty::Tuple(Vec::new())
+                } else {
+                    ty
+                }
+            } else {
+                self.go(*one)
+            };
+        }
+        self.scopes.pop();
+        last
+    }
+
+    fn function(&mut self, node: Node) {
+        let def = self.funcs.get(&node.start_byte()).copied();
+        let outer = (
+            self.from,
+            self.around.clone(),
+            self.returns.clone(),
+            std::mem::replace(&mut self.scopes, vec![HashMap::new()]),
+        );
+        self.from = def.or(self.from);
+        if let Some(def) = def {
+            // Of the function's own type parameters only the bounds are known here.
+            self.around = self.rust.around((self.file, def), None);
+        }
+        if let Some(this) = self.around.this.clone() {
+            self.bind("self", this);
+        }
+        for one in field(node, "parameters").map(kids).unwrap_or_default() {
+            if let Some(pattern) = field(one, "pattern").filter(|p| p.kind() != "self") {
+                let ty = self.type_at(field(one, "type"));
+                self.pattern(pattern, &ty);
+            }
+        }
+        self.returns = self.type_at(field(node, "return_type"));
+        if let Some(body) = field(node, "body") {
+            let returns = self.returns.clone();
+            self.block(body, &returns);
+        }
+        (self.from, self.around, self.returns, self.scopes) = outer;
+    }
+
+    fn pattern(&mut self, node: Node, ty: &Ty) {
+        if self.depth > MAX_DEPTH {
+            return;
+        }
+        self.depth += 1;
+        self.bind_pattern(node, ty);
+        self.depth -= 1;
+    }
+
+    fn bind_pattern(&mut self, node: Node, ty: &Ty) {
+        match node.kind() {
+            "identifier" => {
+                let name = self.text(node);
+                // `None`, a constant or a unit variant binds nothing.
+                if !name.starts_with(char::is_uppercase) {
+                    self.bind(name, ty.clone());
+                }
+            }
+            "match_pattern" => {
+                if let Some(inner) = node.named_child(0) {
+                    self.pattern(inner, ty);
+                }
+                self.part(node, "condition");
+            }
+            "mut_pattern" | "ref_pattern" | "reference_pattern" | "or_pattern"
+            | "captured_pattern" => {
+                for one in kids(node) {
+                    self.pattern(one, ty);
+                }
+            }
+            "tuple_pattern" => {
+                let all = kids(node);
+                let rest = |n: &Node| n.kind() == "remaining_field_pattern";
+                let gap = all.iter().position(rest);
+                let ty = self.through(ty);
+                let count = if let Ty::Tuple(t) = &ty { t.len() } else { 0 };
+                for (at, one) in all.iter().enumerate() {
+                    // Those after `..` count from the end.
+                    let index = match gap {
+                        Some(gap) if at > gap => (count + at).checked_sub(all.len()),
+                        _ => Some(at),
+                    };
+                    let part = index.map_or(Ty::Unknown, |i| ty.arg(i));
+                    self.pattern(*one, &part);
+                }
+            }
+            "slice_pattern" => {
+                let item = self.rust.item(ty);
+                for one in kids(node) {
+                    self.pattern(one, &item);
+                }
+            }
+            "tuple_struct_pattern" => {
+                let Some(name) = field(node, "type") else {
+                    return;
+                };
+                let inner = kids(node).into_iter().filter(|n| *n != name);
+                for (at, one) in inner.enumerate() {
+                    let part = self.field_of(name, &at.to_string(), ty);
+                    self.pattern(one, &part);
+                }
+            }
+            "struct_pattern" => {
+                let Some(name) = field(node, "type") else {
+                    return;
+                };
+                for one in kids(node) {
+                    let Some(own) = field(one, "name").filter(|_| one.kind() == "field_pattern")
+                    else {
+                        continue;
+                    };
+                    let own = self.text(own);
+                    let part = self.field_of(name, own, ty);
+                    match field(one, "pattern") {
+                        Some(inner) => self.pattern(inner, &part),
+                        None => self.bind(own, part),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `Box<(A, B)>` → `(A, B)`
+    fn through(&self, ty: &Ty) -> Ty {
+        let mut ty = ty;
+        while let Ty::Ext(name, args) = ty {
+            match args.first() {
+                Some(held) if is_holder(name) => ty = held,
+                _ => break,
+            }
+        }
+        ty.clone()
+    }
+
+    /// The type of one field of the struct or variant a pattern names.
+    fn field_of(&self, name: Node, own: &str, ty: &Ty) -> Ty {
+        let ty = self.through(ty);
+        let Written::Path(path, _) = written(name, self.source) else {
+            return Ty::Unknown;
+        };
+        let of = |fields: &Fields, id: Id| {
+            let args = match &ty {
+                Ty::Own(same, args) if *same == id => args.as_slice(),
+                _ => &[],
+            };
+            let found = fields.iter().find(|f| &*f.0 == own);
+            found.map_or(Ty::Unknown, |(_, w)| {
+                self.rust.resolve(w, &self.rust.inside(id, args), 0)
+            })
+        };
+        match self.named(&path) {
+            Found::Variant(id, at) => match self.rust.ty(id).map(|t| &t.shape) {
+                Some(Shape::Enum(all)) => of(&all[at].1, id),
+                _ => Ty::Unknown,
+            },
+            Found::Type(id) => match self.rust.ty(id).map(|t| &t.shape) {
+                Some(Shape::Struct(fields)) => of(fields, id),
+                Some(Shape::Alias(_)) => {
+                    let real = self.resolve(&Written::Path(path, Vec::new()));
+                    self.rust.field(&real, own)
+                }
+                _ => Ty::Unknown,
+            },
+            Found::Outside(_, name) => match &*name {
+                "Some" | "Ok" | "Ready" | "Borrowed" | "Owned" => ty.arg(0),
+                "Err" => ty.arg(1),
+                _ => Ty::Unknown,
+            },
+            _ => Ty::Unknown,
+        }
+    }
+
+    /// What a path stands for as a value, with `Self` put in.
+    fn named(&self, path: &[Arc<str>]) -> Found {
+        if path.first().is_none_or(|first| &**first != "Self") {
+            return self.rust.find(self.around.module, path, Space::Value);
+        }
+        let Some(Ty::Own(id, _)) = &self.around.this else {
+            return Found::Nothing;
+        };
+        match &path[1..] {
+            [] => Found::Type(*id),
+            [name] => match self.rust.variant(*id, name) {
+                Found::Nothing => Found::Member(*id, name.clone()),
+                found => found,
+            },
+            _ => Found::Nothing,
+        }
+    }
+
+    /// Parameters of a known function as they are when called on `this`.
+    fn expects(&self, id: Id, this: Option<&Ty>, method: bool) -> Vec<Ty> {
+        let Some(func) = self.rust.func(id) else {
+            return Vec::new();
+        };
+        let around = self.rust.around(id, this);
+        let mut out = Vec::new();
+        // `Type::method(value)` hands over `self` as well.
+        if func.has_self && !method {
+            out.push(around.this.clone().unwrap_or(Ty::Unknown));
+        }
+        let params = func.params.iter();
+        out.extend(params.map(|p| self.rust.resolve(p, &around, 0)));
+        out
+    }
+
+    fn returned(
+        &self,
+        id: Id,
+        this: Option<&Ty>,
+        explicit: &[Ty],
+        args: &[Ty],
+        method: bool,
+    ) -> Ty {
+        let Some(func) = self.rust.func(id) else {
+            return Ty::Unknown;
+        };
+        let mut around = self.rust.around(id, this);
+        let mut found = Names::new();
+        for ((name, _), ty) in func.generics.iter().zip(explicit) {
+            found.insert(name.clone(), ty.clone());
+        }
+        for (wanted, given) in self.expects(id, this, method).iter().zip(args) {
+            unify(wanted, given, &mut found);
+        }
+        // `T: Trait` handed something unknown still has its bounds.
+        for (name, ty) in found.into_iter().filter(|(_, ty)| ty.is_known()) {
+            if let Some(known) = around.names.get_mut(&name) {
+                *known = ty;
+            }
+        }
+        self.rust.resolve(&func.result, &around, 0)
+    }
+
+    /// A path that stands for a value; a function that is handed over is noted.
+    fn value(&mut self, node: Node) -> Ty {
+        let name_node = field(node, "name").unwrap_or(node);
+        let name = self.text(name_node);
+        let mut found = Callee::Unknown;
+        if matches!(node.kind(), "identifier" | "self") {
+            if let Some(local) = self.local(name) {
+                match local.func {
+                    Some(def) => found = Callee::Funcs(vec![(self.file, def)], None),
+                    None => return local.ty.clone(),
+                }
+            }
+        }
+        if matches!(found, Callee::Unknown) {
+            found = self.callee(node, &[]);
+        }
+        match found {
+            Callee::Funcs(ids, this) => {
+                let (id, this) = (ids[0], this.as_ref());
+                let params = self.expects(id, this, false);
+                let result = self.returned(id, this, &[], &[], false);
+                self.site(name_node, name, ids, Bound::Known, Use::Value);
+                Ty::Fn(params, Box::new(result))
+            }
+            Callee::Makes(ty, true) | Callee::Value(ty) => ty,
+            Callee::Makes(ty, false) => Ty::Fn(Vec::new(), Box::new(ty)),
+            Callee::Outside(..) | Callee::Unknown => Ty::Unknown,
+        }
+    }
+
+    /// A function or constant of a type.
+    fn of_type(&self, this: Ty, name: &Arc<str>, args: &[Ty], of: Option<Id>) -> Callee {
+        if !this.is_known() {
+            return Callee::Unknown;
+        }
+        match self.rust.on_type(&this, name, args, of) {
+            Some(Method::Known(ids, this)) => return Callee::Funcs(ids, Some(this)),
+            Some(Method::Unknown) => return Callee::Unknown,
+            _ => {}
+        }
+        let constant = self.rust.assoc(&this, None, &format!("{name}:"), 0);
+        if constant.is_known() {
+            return Callee::Value(constant);
+        }
+        Callee::Outside(Some(this), name.clone())
+    }
+
+    fn callee(&self, node: Node, args: &[Ty]) -> Callee {
+        match written(node, self.source) {
+            Written::Path(path, given) => self.path_callee(path, given, args),
+            Written::Assoc(this, of, name) => {
+                let this = self.resolve(&this);
+                match of.map(|t| self.resolve(&t)) {
+                    Some(Ty::Own(id, _)) => match self.of_type(this, &name, args, Some(id)) {
+                        found @ Callee::Funcs(..) => found,
+                        found => match self.rust.trait_method(id, &name, 0) {
+                            Some(method) => Callee::Funcs(vec![method], None),
+                            None => found,
+                        },
+                    },
+                    Some(Ty::Ext(..)) => Callee::Outside(Some(this), name),
+                    _ => {
+                        if let Ty::Own(id, _) = &this {
+                            if let Found::Variant(..) = self.rust.variant(*id, &name) {
+                                return Callee::Makes(this, false);
+                            }
+                        }
+                        self.of_type(this, &name, args, None)
+                    }
+                }
+            }
+            _ => Callee::Unknown,
+        }
+    }
+
+    fn path_callee(&self, path: Vec<Arc<str>>, given: Vec<Written>, args: &[Ty]) -> Callee {
+        let rust = self.rust;
+        let Some((name, before)) = path.split_last() else {
+            return Callee::Unknown;
+        };
+        let holder = || self.resolve(&Written::Path(before.to_vec(), Vec::new()));
+        let open = &*path[0] == "Self" || self.around.names.contains_key(&path[0]);
+        if open && before.len() == 1 {
+            return match self.named(&path) {
+                Found::Variant(id, at) => self.makes(id, Some(at)),
+                _ => self.of_type(holder(), name, args, None),
+            };
+        }
+        match self.named(&path) {
+            Found::Funcs(ids) => Callee::Funcs(ids, None),
+            Found::Variant(id, at) => self.makes(id, Some(at)),
+            Found::Type(id) if &*path[0] == "Self" => self.makes(id, None),
+            Found::Type(id) => match self.resolve(&Written::Path(path.clone(), given)) {
+                ty @ Ty::Own(..) => Callee::Makes(ty, self.is_unit(id)),
+                _ => Callee::Unknown,
+            },
+            Found::Const(file, at) => {
+                let (module, _, ty) = &rust.files[file as usize].consts[at as usize];
+                let around = Around {
+                    module: rust.module(file, *module),
+                    ..Around::default()
+                };
+                Callee::Value(rust.resolve(ty, &around, 0))
+            }
+            Found::Member(id, name) => {
+                // `Alias::new()` where the alias names type arguments.
+                let this = match holder() {
+                    this @ Ty::Own(..) => this,
+                    _ => Ty::Own(id, Vec::new()),
+                };
+                self.of_type(this, &name, args, None)
+            }
+            Found::Outside(Some(of), name) => match holder() {
+                this @ Ty::Ext(..) => self.of_type(this, &name, args, None),
+                _ => Callee::Outside(Some(Ty::Ext(of, Vec::new())), name),
+            },
+            Found::Outside(None, name) => Callee::Outside(None, name),
+            Found::Module(_) | Found::Nothing => Callee::Unknown,
+        }
+    }
+
+    fn is_unit(&self, id: Id) -> bool {
+        let shape = self.rust.ty(id).map(|t| &t.shape);
+        matches!(shape, Some(Shape::Struct(all)) if all.is_empty())
+    }
+
+    fn makes(&self, id: Id, variant: Option<usize>) -> Callee {
+        let args = match &self.around.this {
+            Some(Ty::Own(same, args)) if *same == id => args.clone(),
+            _ => Vec::new(),
+        };
+        let unit = match (self.rust.ty(id).map(|t| &t.shape), variant) {
+            (Some(Shape::Enum(all)), Some(at)) => all[at].1.is_empty(),
+            _ => self.is_unit(id),
+        };
+        Callee::Makes(Ty::Own(id, args), unit)
+    }
+
+    fn closure(&mut self, node: Node, wanted: &Ty) -> Ty {
+        let given = match function_of(wanted) {
+            Some(Ty::Fn(params, _)) => params.clone(),
+            _ => Vec::new(),
+        };
+        self.scopes.push(HashMap::new());
+        let mut params = Vec::new();
+        let list = field(node, "parameters").map(kids).unwrap_or_default();
+        for (at, one) in list.into_iter().enumerate() {
+            let mut ty = given.get(at).cloned().unwrap_or(Ty::Unknown);
+            let mut pattern = one;
+            if one.kind() == "parameter" {
+                ty = self.type_at(field(one, "type"));
+                pattern = field(one, "pattern").unwrap_or(one);
+            }
+            self.pattern(pattern, &ty);
+            params.push(ty);
+        }
+        let outer = std::mem::replace(&mut self.returns, Ty::Unknown);
+        let body = self.part(node, "body");
+        self.returns = outer;
+        self.scopes.pop();
+        let own = self.type_at(field(node, "return_type"));
+        Ty::Fn(params, Box::new(own.or(|| body)))
+    }
+
+    fn scoped<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        self.scopes.push(HashMap::new());
+        let out = work(self);
+        self.scopes.pop();
+        out
+    }
+
+    fn item(&mut self, node: Node) {
+        let outer = self.around.clone();
+        let start = node.start_byte();
+        match node.kind() {
+            "mod_item" => {
+                if let Some(local) = self.modules.get(&start) {
+                    self.around = Around {
+                        module: self.rust.module(self.file, *local),
+                        ..Around::default()
+                    };
+                }
+            }
+            kind => {
+                if let Some(at) = self.impls.get(&start).copied() {
+                    self.around = if kind == "impl_item" {
+                        self.rust.around_impl((self.file, at), None)
+                    } else {
+                        let ty = &self.rust.files[self.file as usize].types[at as usize];
+                        self.rust.inside((self.file, ty.def), &[])
+                    };
+                }
+            }
+        }
+        if let Some(body) = field(node, "body") {
+            self.children(body);
+        }
+        self.around = outer;
+    }
+
+    fn expression(&mut self, node: Node, wanted: &Ty) -> Ty {
+        match node.kind() {
+            "function_item" => {
+                self.function(node);
+                Ty::Unknown
+            }
+            "mod_item" | "impl_item" | "trait_item" => {
+                self.item(node);
+                Ty::Unknown
+            }
+            "const_item" | "static_item" => {
+                let ty = self.type_at(field(node, "type"));
+                if let Some(value) = field(node, "value") {
+                    self.wanted(value, &ty);
+                }
+                if let Some(name) = field(node, "name").filter(|_| self.from.is_some()) {
+                    self.bind(self.text(name), ty);
+                }
+                Ty::Unknown
+            }
+            "string_literal" | "raw_string_literal" => ext("str"),
+            "char_literal" => ext("char"),
+            "boolean_literal" => ext("bool"),
+            "integer_literal" => ext(number(self.text(node))),
+            "float_literal" => ext("f64"),
+            "unit_expression" => Ty::Tuple(Vec::new()),
+            "identifier" | "self" | "scoped_identifier" => self.value(node),
+            "generic_function" => {
+                let inner = field(node, "function");
+                inner.map_or(Ty::Unknown, |n| self.value(n))
+            }
+            "block" => self.block(node, wanted),
+            "unsafe_block"
+            | "async_block"
+            | "const_block"
+            | "gen_block"
+            | "try_block"
+            | "parenthesized_expression"
+            | "expression_statement" => {
+                let inner = kids(node).into_iter().rfind(|n| n.kind() != "label");
+                inner.map_or(Ty::Unknown, |n| self.wanted(n, wanted))
+            }
+            "let_declaration" => {
+                let own = self.type_at(field(node, "type"));
+                let value = field(node, "value");
+                let found = value.map_or(Ty::Unknown, |v| self.wanted(v, &own));
+                self.part(node, "alternative");
+                if let Some(pattern) = field(node, "pattern") {
+                    // `Vec<_>` says less than what is on the right.
+                    self.pattern(pattern, &fill(own, &found));
+                }
+                Ty::Unknown
+            }
+            "let_condition" => {
+                let ty = self.part(node, "value");
+                if let Some(pattern) = field(node, "pattern") {
+                    self.pattern(pattern, &ty);
+                }
+                ext("bool")
+            }
+            "if_expression" => {
+                let yes = self.scoped(|walk| {
+                    walk.part(node, "condition");
+                    let yes = field(node, "consequence");
+                    yes.map_or(Ty::Unknown, |n| walk.wanted(n, wanted))
+                });
+                let other = field(node, "alternative").and_then(|a| kids(a).first().copied());
+                let no = other.map_or(Ty::Unknown, |n| self.wanted(n, wanted));
+                better(yes, no)
+            }
+            "while_expression" => self.scoped(|walk| {
+                walk.part(node, "condition");
+                walk.part(node, "body");
+                Ty::Tuple(Vec::new())
+            }),
+            "for_expression" => {
+                let value = self.part(node, "value");
+                let item = self.rust.item(&value);
+                self.scoped(|walk| {
+                    if let Some(pattern) = field(node, "pattern") {
+                        walk.pattern(pattern, &item);
+                    }
+                    walk.part(node, "body");
+                });
+                Ty::Tuple(Vec::new())
+            }
+            "match_expression" => {
+                let value = self.part(node, "value");
+                let mut out = Ty::Unknown;
+                for arm in field(node, "body").map(kids).unwrap_or_default() {
+                    let ty = self.scoped(|walk| {
+                        if let Some(pattern) = field(arm, "pattern") {
+                            walk.pattern(pattern, &value);
+                        }
+                        let own = field(arm, "value");
+                        own.map_or(Ty::Unknown, |v| walk.wanted(v, wanted))
+                    });
+                    out = better(out, ty);
+                }
+                out
+            }
+            "closure_expression" => self.closure(node, wanted),
+            "call_expression" => self.call(node, wanted),
+            "field_expression" => {
+                let value = self.part(node, "value");
+                let name = field(node, "field").map(|f| self.text(f));
+                name.map_or(Ty::Unknown, |n| self.rust.field(&value, n))
+            }
+            "try_expression" => {
+                let ty = node.named_child(0).map_or(Ty::Unknown, |n| self.go(n));
+                match &ty {
+                    // Also `io::Result<T>` and other aliases of libraries.
+                    Ty::Ext(name, _) if name.ends_with("Result") || &**name == "Option" => {
+                        ty.arg(0)
+                    }
+                    _ => Ty::Unknown,
+                }
+            }
+            "await_expression" => node.named_child(0).map_or(Ty::Unknown, |n| self.go(n)),
+            "reference_expression" => {
+                let value = field(node, "value");
+                value.map_or(Ty::Unknown, |v| self.wanted(v, wanted))
+            }
+            "unary_expression" => {
+                let ty = kids(node).first().map_or(Ty::Unknown, |n| self.go(*n));
+                match self.text(node).starts_with('*') {
+                    true => self.rust.deref(&ty).unwrap_or(ty),
+                    false => ty,
+                }
+            }
+            "binary_expression" => {
+                let left = self.part(node, "left");
+                self.part(node, "right");
+                match field(node, "operator").map(|o| self.text(o)) {
+                    Some("==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||") => ext("bool"),
+                    // An own type's operator can make anything.
+                    _ if matches!(left, Ty::Ext(..)) => left,
+                    _ => Ty::Unknown,
+                }
+            }
+            "type_cast_expression" => {
+                self.part(node, "value");
+                self.type_at(field(node, "type"))
+            }
+            "index_expression" => self.index(node),
+            "tuple_expression" => {
+                let all = kids(node).into_iter();
+                Ty::Tuple(all.map(|n| self.go(n)).collect())
+            }
+            "array_expression" | "range_expression" => {
+                let mut item = Ty::Unknown;
+                for one in kids(node) {
+                    let ty = self.go(one);
+                    item = item.or(|| ty);
+                }
+                let list = node.kind() == "array_expression";
+                Ty::ext(if list { "Vec" } else { "Iterator" }, vec![item])
+            }
+            "struct_expression" => self.literal(node),
+            "assignment_expression" => {
+                let left = field(node, "left");
+                let ty = left.map_or(Ty::Unknown, |n| self.go(n));
+                if let Some((left, right)) = left.zip(field(node, "right")) {
+                    let given = self.wanted(right, &ty);
+                    self.learn(left, &given);
+                }
+                Ty::Tuple(Vec::new())
+            }
+            "return_expression" => {
+                let returns = self.returns.clone();
+                if let Some(value) = kids(node).first() {
+                    self.wanted(*value, &returns);
+                }
+                Ty::Unknown
+            }
+            // Nothing in these is a call that can be followed.
+            "attribute_item"
+            | "inner_attribute_item"
+            | "use_declaration"
+            | "macro_definition"
+            | "struct_item"
+            | "enum_item"
+            | "union_item"
+            | "type_item"
+            | "macro_invocation"
+            | "token_tree"
+            | "visibility_modifier"
+            | "label"
+            | "lifetime"
+            | "type_arguments"
+            | "extern_crate_declaration"
+            | "field_identifier"
+            | "type_identifier" => Ty::Unknown,
+            kind if kind.ends_with("_type") => Ty::Unknown,
+            _ => {
+                self.children(node);
+                Ty::Unknown
+            }
+        }
+    }
+
+    fn index(&mut self, node: Node) -> Ty {
+        let all = kids(node);
+        let value = all.first().map_or(Ty::Unknown, |n| self.go(*n));
+        if let Some(index) = all.get(1) {
+            self.go(*index);
+            if index.kind() == "range_expression" {
+                return value;
+            }
+        }
+        let held = self.through(&value);
+        match &held {
+            Ty::Ext(name, _) if is_map(name) => held.arg(1),
+            Ty::Ext(name, _) if is_list(name) => held.arg(0),
+            Ty::Own(..) => self.rust.assoc(&held, None, "Output", 0),
+            _ => Ty::Unknown,
+        }
+    }
+
+    fn literal(&mut self, node: Node) -> Ty {
+        let name = field(node, "name").map(|n| written(n, self.source));
+        let ty = match name {
+            Some(Written::Path(path, args)) => match self.named(&path) {
+                Found::Variant(id, _) => match self.makes(id, None) {
+                    Callee::Makes(ty, _) => ty,
+                    _ => Ty::Unknown,
+                },
+                _ => self.resolve(&Written::Path(path, args)),
+            },
+            _ => Ty::Unknown,
+        };
+        for one in field(node, "body").map(kids).unwrap_or_default() {
+            match one.kind() {
+                "field_initializer" => {
+                    let own = field(one, "field").map(|f| self.text(f));
+                    let wanted = own.map_or(Ty::Unknown, |f| self.rust.field(&ty, f));
+                    if let Some(value) = field(one, "value") {
+                        self.wanted(value, &wanted);
+                    }
+                }
+                "shorthand_field_initializer" => {}
+                _ => self.children(one),
+            }
+        }
+        ty
+    }
+
+    fn call(&mut self, node: Node, wanted: &Ty) -> Ty {
+        let Some(mut callee) = field(node, "function") else {
+            return Ty::Unknown;
+        };
+        let mut list = field(node, "arguments").map(kids).unwrap_or_default();
+        list.retain(|n| n.kind() != "attribute_item");
+        // `name!(…).method()` starts where the name does.
+        let named = callee.kind() != "field_expression";
+        if named && self.macros.contains(&callee.start_byte()) {
+            return self.called_macro(callee, &list);
+        }
+        let mut explicit = Vec::new();
+        if callee.kind() == "generic_function" {
+            for one in field(callee, "type_arguments")
+                .map(kids)
+                .unwrap_or_default()
+            {
+                if one.kind() != "lifetime" {
+                    explicit.push(self.type_at(Some(one)));
+                }
+            }
+            callee = field(callee, "function").unwrap_or(callee);
+        }
+        match callee.kind() {
+            "field_expression" => self.method_call(callee, &list, &explicit, wanted),
+            "identifier" | "scoped_identifier" | "self" => {
+                self.path_call(callee, &list, &explicit, wanted)
+            }
+            _ => {
+                let ty = self.go(callee);
+                self.apply(&ty, &list)
+            }
+        }
+    }
+
+    /// Calls a value: a closure, or a field that holds a function.
+    fn apply(&mut self, ty: &Ty, list: &[Node]) -> Ty {
+        let held = self.through(ty);
+        match function_of(&held) {
+            Some(Ty::Fn(params, result)) => {
+                self.arguments(list, params);
+                (**result).clone()
+            }
+            _ => {
+                self.arguments(list, &[]);
+                Ty::Unknown
+            }
+        }
+    }
+
+    fn called_macro(&mut self, callee: Node, list: &[Node]) -> Ty {
+        let name = self.text(callee).rsplit("::").next().unwrap_or_default();
+        let types = self.arguments(list, &[]);
+        match name {
+            "format" => ext("String"),
+            "matches" => ext("bool"),
+            "dbg" => types.into_iter().next().unwrap_or(Ty::Unknown),
+            "write" | "writeln" => Ty::ext("Result", vec![Ty::Tuple(Vec::new())]),
+            _ => Ty::Unknown,
+        }
+    }
+
+    fn path_call(&mut self, callee: Node, list: &[Node], explicit: &[Ty], wanted: &Ty) -> Ty {
+        let name_node = field(callee, "name").unwrap_or(callee);
+        let name = self.text(name_node);
+        let local = self.local(name).filter(|_| callee.kind() == "identifier");
+        let mut found = match local {
+            Some(Local {
+                func: Some(def), ..
+            }) => Callee::Funcs(vec![(self.file, *def)], None),
+            Some(Local { ty, .. }) => {
+                let ty = ty.clone();
+                return self.apply(&ty, list);
+            }
+            None => self.callee(callee, &[]),
+        };
+        // Arguments tell impls of `From` apart, so they come first where that is needed.
+        let mut args = None;
+        if matches!(found, Callee::Unknown) {
+            let types = self.arguments(list, &[]);
+            found = self.callee(callee, &types);
+            args = Some(types);
+        }
+        match found {
+            Callee::Funcs(ids, mut this) => {
+                let first = ids[0];
+                self.site(name_node, name, ids, Bound::Known, Use::Call);
+                let args = args.unwrap_or_else(|| {
+                    let expects = self.expects(first, this.as_ref(), false);
+                    self.arguments(list, &expects)
+                });
+                // `Trait::method(&value)`: the value says what `Self` is.
+                let has_self = self.rust.func(first).is_some_and(|f| f.has_self);
+                if let (Some(Ty::Own(id, _)), Some(given)) = (&this, args.first()) {
+                    if has_self && self.rust.is_trait(*id) && given.is_known() {
+                        this = Some(given.clone());
+                    }
+                }
+                let ty = self.returned(first, this.as_ref(), explicit, &args, false);
+                fill(ty, wanted)
+            }
+            Callee::Makes(ty, _) => {
+                let args = args.unwrap_or_else(|| self.arguments(list, &[]));
+                self.made(name, ty, &args)
+            }
+            Callee::Value(ty) => {
+                if args.is_some() {
+                    return Ty::Unknown;
+                }
+                self.apply(&ty, list)
+            }
+            Callee::Outside(holder, name) => {
+                self.site(name_node, &name, Vec::new(), Bound::External, Use::Call);
+                let args = args.unwrap_or_else(|| self.arguments(list, &[]));
+                self.rust.outside(holder.as_ref(), &name, &args, wanted)
+            }
+            Callee::Unknown => {
+                self.site(name_node, name, Vec::new(), Bound::Unknown, Use::Call);
+                Ty::Unknown
+            }
+        }
+    }
+
+    /// `Wrapper(value)`: the arguments say what the type parameters are.
+    fn made(&self, name: &str, ty: Ty, args: &[Ty]) -> Ty {
+        let Ty::Own(id, given) = &ty else {
+            return ty;
+        };
+        let Some(own) = self.rust.ty(*id).filter(|t| !t.generics.is_empty()) else {
+            return ty;
+        };
+        let fields = match &own.shape {
+            Shape::Struct(fields) => Some(fields),
+            Shape::Enum(all) => all.iter().find(|v| &*v.0 == name).map(|v| &v.1),
+            _ => None,
+        };
+        let Some(fields) = fields.filter(|_| !given.iter().any(Ty::is_known)) else {
+            return ty;
+        };
+        let around = self.rust.inside(*id, &[]);
+        let mut found = Names::new();
+        for ((_, wanted), given) in fields.iter().zip(args) {
+            unify(&self.rust.resolve(wanted, &around, 0), given, &mut found);
+        }
+        let all = own.generics.iter();
+        let all = all.map(|(n, _)| found.get(n).cloned().unwrap_or(Ty::Unknown));
+        Ty::Own(*id, all.collect())
+    }
+
+    fn method_call(&mut self, callee: Node, list: &[Node], explicit: &[Ty], wanted: &Ty) -> Ty {
+        let (Some(value), Some(name_node)) = (field(callee, "value"), field(callee, "field"))
+        else {
+            return Ty::Unknown;
+        };
+        let ty = self.go(value);
+        let name = self.text(name_node);
+        let mut found = self.rust.method(&ty, name, &[]);
+        let mut args = None;
+        if matches!(found, Method::Unknown) {
+            let types = self.arguments(list, &[]);
+            found = self.rust.method(&ty, name, &types);
+            args = Some(types);
+        }
+        match found {
+            Method::Known(ids, on) => {
+                let first = ids[0];
+                self.site(name_node, name, ids, Bound::Known, Use::Call);
+                let args = args.unwrap_or_else(|| {
+                    let expects = self.expects(first, Some(&on), true);
+                    self.arguments(list, &expects)
+                });
+                let ty = self.returned(first, Some(&on), explicit, &args, true);
+                fill(ty, wanted)
+            }
+            Method::Outside(on) => {
+                self.site(name_node, name, Vec::new(), Bound::External, Use::Call);
+                self.library_method(&Asked {
+                    value,
+                    on: &on,
+                    name,
+                    list,
+                    explicit,
+                    wanted,
+                })
+            }
+            Method::Unknown => {
+                self.site(name_node, name, Vec::new(), Bound::Unknown, Use::Call);
+                Ty::Unknown
+            }
+        }
+    }
+}
