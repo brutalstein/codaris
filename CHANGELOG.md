@@ -10,6 +10,14 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Robustness (2026-12-28)
+- Fixed: a C or C++ file with thousands of nested declarators (`((((f))))`, `****f`) ended the process with a stack overflow, so the project could not be indexed at all.
+- Fixed: one folder without read access made every query of the project fail. It is now skipped and counted, and its text leaves the index until it can be read again.
+- Fixed: `"type": "function"` and similar fields were masked as a cloud credential. Only `"type": "service_account"` is.
+- Fixed: the text of a private key was shown below its masked header. Its lines are now masked too. `id_ecdsa`, `id_dsa` and `*.ppk` files are never indexed.
+- Fixed: a refused path given to `findex_symbols` ended file watching for the rest of the session, so every later query scanned the whole project.
+- A question that panics now gets an error answer; the MCP server keeps running. `findex_symbols` no longer calls a file outside the index an unsupported language.
+
 ### Session hooks in large projects (2026-12-28)
 - The session map of a project with more than 150 source files now also names its folders and files, not only the most imported ones. On django, cargo and scikit-learn: 30% fewer tool calls and 29% less cost than with the first map.
 - A prompt's plain words count as code only where they are used as a name. Ordinary prompts no longer pull in unrelated code (25 of 150 before, 0 now), and short names such as "who calls compose" are found. [Numbers and limits](validation/results/20261228-hooks-large-projects/NOTE.md).

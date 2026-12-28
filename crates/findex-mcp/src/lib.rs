@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::cell::{RefCell, RefMut};
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
@@ -388,7 +389,17 @@ fn serve_io(
                 continue;
             }
         };
-        if let Some(response) = handler(&request) {
+        // One question that fails badly must not take the tools away for the whole session.
+        let answered = catch_unwind(AssertUnwindSafe(|| handler(&request)));
+        let response = answered.unwrap_or_else(|_| {
+            let id = request.get("id")?.clone();
+            Some(error(
+                id,
+                -32603,
+                "internal error; use the built-in file tools",
+            ))
+        });
+        if let Some(response) = response {
             send(output, &response)?;
         }
     }
@@ -1028,7 +1039,7 @@ where
                         ),
                         Ok(None) => success(
                             id,
-                            json!({"content":[{"type":"text","text":"Unsupported language; use lexical search."}],"isError":false}),
+                            json!({"content":[{"type":"text","text":"No definitions: the file is not in the index (missing, ignored, too large or just changed) or its language is not supported. Read it directly."}],"isError":false}),
                         ),
                         Err(_err) => unavailable(id, "file inspection"),
                     }
@@ -1230,6 +1241,24 @@ mod tests {
         assert_eq!(responses[0]["error"]["code"], -32600);
         assert_eq!(responses[1]["id"], 7);
         assert!(responses[1]["result"].is_object());
+    }
+
+    #[test]
+    fn a_question_that_panics_does_not_end_the_session() {
+        let input = b"{\"id\":1,\"method\":\"boom\"}\n{\"id\":2,\"method\":\"ping\"}\n";
+        let mut output = Vec::new();
+        serve_io(std::io::Cursor::new(input), &mut output, |request| {
+            assert_ne!(request["method"], "boom");
+            handle(request, Path::new("."))
+        })
+        .expect("session");
+        let output = String::from_utf8(output).expect("UTF-8");
+        let (first, second) = output.trim().split_once('\n').expect("two answers");
+        assert!(
+            first.contains("-32603") && first.contains("\"id\":1"),
+            "{first}"
+        );
+        assert!(second.contains("\"result\""), "{second}");
     }
 
     #[test]

@@ -150,28 +150,30 @@ pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
     }))
 }
 
+/// Not recursive: a file may nest declarators deeper than the stack allows.
 fn cpp_declarator_name<'tree>(node: Node<'tree>) -> Option<Node<'tree>> {
-    if matches!(
-        node.kind(),
-        "identifier" | "type_identifier" | "field_identifier" | "operator_name" | "destructor_name"
-    ) {
-        return Some(node);
-    }
-    if let Some(child) = node
-        .child_by_field_name("declarator")
-        .or_else(|| node.child_by_field_name("name"))
-    {
-        return cpp_declarator_name(child);
-    }
-    let mut cursor = node.walk();
-    let children = node.named_children(&mut cursor).collect::<Vec<_>>();
-    for child in children.into_iter().rev() {
-        if child.kind().contains("parameter") {
+    let mut pending = vec![node];
+    while let Some(node) = pending.pop() {
+        if matches!(
+            node.kind(),
+            "identifier"
+                | "type_identifier"
+                | "field_identifier"
+                | "operator_name"
+                | "destructor_name"
+        ) {
+            return Some(node);
+        }
+        if let Some(child) = node
+            .child_by_field_name("declarator")
+            .or_else(|| node.child_by_field_name("name"))
+        {
+            pending.push(child);
             continue;
         }
-        if let Some(name) = cpp_declarator_name(child) {
-            return Some(name);
-        }
+        let mut cursor = node.walk();
+        let children = node.named_children(&mut cursor);
+        pending.extend(children.filter(|child| !child.kind().contains("parameter")));
     }
     None
 }
@@ -781,6 +783,24 @@ mod tests {
             &"x".repeat(MAX_SOURCE_BYTES as usize + 1)
         )
         .is_err());
+    }
+
+    #[test]
+    fn deeply_nested_declarators_do_not_exhaust_the_stack() {
+        let nested = |open: &str, close: &str| {
+            let depth = 50_000;
+            format!("int {}f{}(){{}}\n", open.repeat(depth), close.repeat(depth))
+        };
+        for source in [nested("*", ""), nested("(", ")")] {
+            for file in ["a.c", "a.cpp"] {
+                let source = format!("{source}void plain() {{}}\n");
+                assert!(analyze(Path::new(file), &source).expect("parser").is_some());
+            }
+        }
+        let parsed = analyze(Path::new("a.c"), "int *(*(f))(int a) { return 0; }")
+            .expect("parser")
+            .expect("C");
+        assert_eq!(parsed.symbols[0].name, "f");
     }
 
     #[test]

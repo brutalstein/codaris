@@ -129,6 +129,8 @@ pub fn is_sensitive_filename(path: &Path) -> bool {
         || name == ".git-credentials"
         || name == "id_rsa"
         || name == "id_ed25519"
+        || name == "id_ecdsa"
+        || name == "id_dsa"
         || name == "credentials.json"
         || name == "secrets.json"
         || name == "service-account.json"
@@ -145,6 +147,7 @@ pub fn is_sensitive_filename(path: &Path) -> bool {
         || name.ends_with(".p12")
         || name.ends_with(".pfx")
         || name.ends_with(".key")
+        || name.ends_with(".ppk")
 }
 
 /// Admission policy for a *project-relative* path, shared across full scans,
@@ -185,6 +188,30 @@ pub fn is_cloud_only(metadata: &std::fs::Metadata) -> bool {
     }
 }
 
+const PRIVATE_KEY: &str = "[REDACTED:private-key]";
+
+/// `redact_secrets` for consecutive lines of a file, joined again. The lines of a private key
+/// carry no mark of their own, so they are masked by the header above them.
+pub fn redact_lines<'a>(lines: impl IntoIterator<Item = &'a str>) -> String {
+    let mut in_key = false;
+    let mut out = Vec::new();
+    for line in lines {
+        let body = line.trim_matches(|c: char| c.is_whitespace() || "\"'`,;+\\".contains(c));
+        let body = body.strip_suffix("\\n").unwrap_or(body);
+        let base64 = |c: char| c.is_ascii_alphanumeric() || "+/=".contains(c);
+        // An encrypted key has `Name: value` lines and an empty one before its text.
+        let preamble = body.is_empty() || body.contains(": ");
+        if in_key && !preamble && body.chars().all(base64) {
+            out.push(PRIVATE_KEY.to_owned());
+            continue;
+        }
+        let shown = redact_secrets(line);
+        in_key = in_key && preamble || shown.contains(PRIVATE_KEY) && !line.contains("-----END");
+        out.push(shown.into_owned());
+    }
+    out.join("\n")
+}
+
 /// Best-effort masking of common credential shapes in text returned to a
 /// model. This is a pattern list, not a guarantee that no secret survives.
 pub fn redact_secrets(text: &str) -> std::borrow::Cow<'_, str> {
@@ -198,7 +225,11 @@ pub fn redact_secrets(text: &str) -> std::borrow::Cow<'_, str> {
             (r"\bgithub_pat_[A-Za-z0-9_]{22,}", "[REDACTED:github-token]"),
             (r"\bsk-(?:ant-)?[A-Za-z0-9_\-]{20,}", "[REDACTED:api-key]"),
             (r"\bxox[abprs]-[A-Za-z0-9-]{10,}", "[REDACTED:slack-token]"),
-            (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "[REDACTED:private-key]"),
+            // With the key itself where a string literal holds it on the same line.
+            (
+                r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?:\\[nr]|[A-Za-z0-9+/=])+(?:-----END [A-Z ]*PRIVATE KEY-----)?)?",
+                PRIVATE_KEY,
+            ),
             (
                 r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
                 "[REDACTED:jwt]",
@@ -213,7 +244,8 @@ pub fn redact_secrets(text: &str) -> std::borrow::Cow<'_, str> {
                 "[REDACTED:azure-connection-string]",
             ),
             // GCP service account / API key indicators.
-            (r#"["](?:type|project_id|private_key_id|private_key|client_email)["]\s*:\s*["][^"]{8,}["]"#,
+            // Only this `type` marks a credential: `"type": "function"` is ordinary code.
+            (r#"["](?:type["]\s*:\s*["]service_account|(?:project_id|private_key_id|private_key|client_email)["]\s*:\s*["][^"]{8,})["]"#,
              "[REDACTED:gcp-credential]"),
             (r"\bAIza[0-9A-Za-z_-]{35}\b", "[REDACTED:gcp-api-key]"),
             // Datadog, Stripe, SendGrid, Slack webhooks.
@@ -335,6 +367,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_ordinary_type_field_is_not_a_credential() {
+        let tool = r#"{"type": "function", "name": "zeta"}"#;
+        assert_eq!(redact_secrets(tool), tool);
+        let account = redact_secrets(r#"{"type": "service_account"}"#);
+        assert!(account.contains("[REDACTED"), "{account}");
+    }
+
+    #[test]
+    fn a_private_key_is_masked_with_its_text() {
+        let key = "MIIEowIBAAKCAQEAaB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5bC7dE9fG1hJ";
+        let (begin, end) = (
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "-----END RSA PRIVATE KEY-----",
+        );
+        for text in [
+            format!("k = \"\"\"{begin}\n{key}\n{key}\nqq==\n{end}\"\"\"\nuse(k)"),
+            format!("k = \"{begin}\\n\" +\n    \"{key}\\n\" +\n    \"{key}\\n\" +\n    \"{end}\";\nuse(k)"),
+            format!("{begin}\nProc-Type: 4,ENCRYPTED\n\n{key}\n{end}\nuse(k)"),
+            format!("k = \"{begin}\\n{key}\\n{end}\\n\"\nuse(k)"),
+        ] {
+            let shown = redact_lines(text.lines());
+            assert!(!shown.contains("MIIE") && !shown.contains("qq=="), "{shown}");
+            assert_eq!(shown.lines().count(), text.lines().count(), "{shown}");
+            assert!(shown.ends_with("\nuse(k)"), "{shown}");
+        }
+        // Code that only mentions the header keeps the lines after it.
+        let code = format!("if text.contains(\"{begin}\") {{\n    refuse(text);\n}}");
+        assert!(redact_lines(code.lines()).ends_with("{\n    refuse(text);\n}"));
+    }
+
     #[cfg(windows)]
     #[test]
     fn repeated_windows_separators_share_a_single_index_key() {
@@ -437,7 +500,7 @@ mod tests {
             prop_assume!(name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')));
             let sensitive = [
                 ".env", ".env.production", ".envrc", ".npmrc", ".pypirc", ".netrc",
-                "_netrc", ".git-credentials", "id_rsa", "id_ed25519",
+                "_netrc", ".git-credentials", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "login.ppk",
                 "credentials.json", "secrets.json", "service-account.json",
                 "service_account.json", ".tfstate", ".tfvars", ".jks", ".keystore",
                 ".kdbx", ".pem", ".p12", ".pfx", ".key",

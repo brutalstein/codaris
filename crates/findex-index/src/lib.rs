@@ -444,12 +444,22 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
         .build();
 
     for item in walker {
-        // A failed directory walk means an entire subtree may have been hidden.
-        // Treat the snapshot as incomplete and roll back: removing all the
-        // unseen paths would otherwise silently destroy still-valid index rows.
-        let entry = item.map_err(|_| {
-            std::io::Error::other("incomplete workspace traversal; previous index preserved")
-        })?;
+        let entry = match item {
+            Ok(entry) => entry,
+            // A folder that is gone or closed to this user, like a file: the rest of the
+            // project stays searchable, and its own text leaves the index.
+            Err(err)
+                if matches!(&err, ignore::Error::WithPath { path, .. } if path != project)
+                    && err.io_error().is_some_and(|io| !keeps_entry(io)) =>
+            {
+                stats.skipped += 1;
+                continue;
+            }
+            // Any other failed directory walk may have hidden an entire subtree.
+            // Treat the snapshot as incomplete and roll back: removing all the
+            // unseen paths would otherwise silently destroy still-valid index rows.
+            Err(_) => return Err("incomplete workspace traversal; previous index preserved".into()),
+        };
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
@@ -1451,6 +1461,39 @@ mod tests {
         assert_eq!(stats.removed, 1);
         let bytes = fs::read(&db).expect("db");
         assert!(!bytes.windows(marker.len()).any(|w| w == marker.as_bytes()));
+    }
+
+    /// One folder closed to this user must not make the whole project unsearchable.
+    #[cfg(windows)]
+    #[test]
+    fn a_closed_folder_leaves_the_rest_of_the_project_searchable() {
+        let project = tempdir().expect("project");
+        let state = tempdir().expect("state");
+        let db = state.path().join("index.sqlite3");
+        let closed = project.path().join("closed");
+        fs::create_dir(&closed).expect("folder");
+        fs::write(closed.join("inner.rs"), "fn inner() {}\n").expect("inner");
+        fs::write(project.path().join("keep.rs"), "fn kept() {}\n").expect("keep");
+        synchronize_into(project.path(), &db).expect("sync");
+        let icacls = |args: &[&str]| {
+            let status = std::process::Command::new("icacls")
+                .arg(&closed)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .expect("icacls");
+            assert!(status.success());
+        };
+        icacls(&["/deny", "*S-1-1-0:(RX)"]);
+        let denied = fs::read_dir(&closed).expect_err("listing must be denied");
+        assert_eq!(denied.kind(), std::io::ErrorKind::PermissionDenied);
+        fs::write(project.path().join("new.rs"), "fn added() {}\n").expect("new");
+        let stats = synchronize_into(project.path(), &db);
+        icacls(&["/remove:d", "*S-1-1-0"]);
+        let stats = stats.expect("sync with a closed folder");
+        assert_eq!((stats.indexed, stats.removed), (1, 1));
+        let stats = synchronize_into(project.path(), &db).expect("sync after opening it");
+        assert_eq!((stats.indexed, stats.removed), (1, 0));
     }
 
     /// A long-lived reader (an MCP server, a second Findex) keeps SQLite from

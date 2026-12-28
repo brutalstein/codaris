@@ -1187,13 +1187,8 @@ fn definitions(
         } else {
             start
         };
-        let body = lines
-            .get(start - 1..shown_end.min(lines.len()))
-            .unwrap_or_default()
-            .iter()
-            .map(|line| findex_core::redact_secrets(line).into_owned())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = lines.get(start - 1..shown_end.min(lines.len()));
+        let body = findex_core::redact_lines(body.unwrap_or_default().iter().copied());
         found.push(Evidence {
             kind: "definition",
             enclosing: Some(format!("{} {}", row.kind, row.name)),
@@ -1239,10 +1234,7 @@ fn declared(
             in_test: is_test_path(&path),
             line,
             end_line: last,
-            text: lines
-                .map(|line| findex_core::redact_secrets(line).into_owned())
-                .collect::<Vec<_>>()
-                .join("\n"),
+            text: findex_core::redact_lines(lines),
             path,
             digest: Some(hash),
             relevance_score: 1.0,
@@ -1304,13 +1296,7 @@ fn files_named(
                 report.ranked.push(path.clone());
             }
             let redacted = |range: std::ops::Range<usize>| {
-                lines
-                    .get(range)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|line| findex_core::redact_secrets(line).into_owned())
-                    .collect::<Vec<_>>()
-                    .join("\n")
+                findex_core::redact_lines(lines.get(range).unwrap_or_default().iter().copied())
             };
             let rows = if line.is_some() {
                 Vec::new()
@@ -2226,10 +2212,6 @@ fn region(
     let centre = subject.opening.or(best.map(|(_, line)| *line));
     let centre = centre.unwrap_or(first).clamp(first, last);
     let enclosing = containing(conn, &hit.path, &hit.hash, centre)?;
-    let shown = subject.lines[first - 1..last].iter();
-    let shown: Vec<_> = shown
-        .map(|line| findex_core::redact_secrets(line))
-        .collect();
     Ok(Evidence {
         kind: if hit.named { "named" } else { "match" },
         in_test: is_test_path(&hit.path),
@@ -2237,7 +2219,7 @@ fn region(
         line: first,
         end_line: last,
         enclosing: enclosing.into_iter().next().map(|(name, _)| name),
-        text: shown.join("\n"),
+        text: findex_core::redact_lines(subject.lines[first - 1..last].iter().map(String::as_str)),
         digest: Some(hit.hash.clone()),
         relevance_score: 0.7,
         tier: None,

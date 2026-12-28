@@ -102,18 +102,14 @@ impl SearchBackend {
     }
 
     pub fn inspect_file(&mut self, relative: &Path) -> Result<Option<findex_syntax::Analysis>> {
-        match self {
-            Self::Watched(index) => match index.inspect_file(relative) {
-                Ok(analysis) => Ok(analysis),
-                Err(err) => {
-                    let project = index.project.clone();
-                    eprintln!("findex: native watcher file inspection failed ({err}); switching to full scans");
-                    *self = Self::Scanning(project.clone());
-                    findex_index::inspect_indexed_file(&project, relative)
-                }
-            },
-            Self::Scanning(project) => findex_index::inspect_indexed_file(project, relative),
-        }
+        // A refused path says nothing about the watcher, so it must not end the watching.
+        self.reconcile()?;
+        let project = match self {
+            Self::Watched(index) => &index.project,
+            Self::Scanning(project) => project,
+        };
+        let database = storage_dir(project)?.join("index.sqlite3");
+        findex_index::inspect_indexed_file_in_db(project, &database, relative)
     }
 
     pub fn context(&mut self, task: &str, budget_tokens: usize) -> Result<ContextReport> {
@@ -400,6 +396,18 @@ mod tests {
             assert_eq!(second.sync.examined, 0);
             assert_eq!(second.retrieval, "sqlite-symbol-exact-hash-native-watch");
         }
+    }
+
+    #[test]
+    fn a_refused_path_does_not_end_the_watching() {
+        let project = tempfile::tempdir().expect("workspace");
+        std::fs::write(project.path().join("app.rs"), "fn app() {}").expect("fixture");
+        let mut backend = SearchBackend::new(project.path());
+        let watched = matches!(backend, SearchBackend::Watched(_));
+        assert!(backend.inspect_file(Path::new("../outside.rs")).is_err());
+        assert_eq!(matches!(backend, SearchBackend::Watched(_)), watched);
+        let found = backend.inspect_file(Path::new("app.rs")).expect("inspect");
+        assert_eq!(found.expect("rust").symbols[0].name, "app");
     }
 
     #[test]
