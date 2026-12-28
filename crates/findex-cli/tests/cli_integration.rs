@@ -304,7 +304,7 @@ fn hooks_add_a_map_and_named_code_only_in_a_repository() {
 
     std::fs::create_dir(tmp.path().join(".git")).expect("git");
     let map = context_of(&run_hook("session-start", &start), "SessionStart");
-    assert!(map.contains("map for coding agents"), "{map}");
+    assert!(map.contains("# Code map"), "{map}");
 
     let ask = |prompt: &str| run_hook("prompt", &serde_json::json!({"cwd": cwd, "prompt": prompt}));
     let found = context_of(&ask("where is `load_state` defined"), "UserPromptSubmit");
@@ -327,6 +327,7 @@ fn hook_settings_name_this_executable() {
     let out = run_findex(&["hook", "settings"], tmp.path());
     assert!(out.status.success());
     let settings: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    assert_eq!(settings["hooks"]["PostToolUse"][0]["matcher"], "Read");
     let handler = &settings["hooks"]["UserPromptSubmit"][0]["hooks"][0];
     assert_eq!(handler["args"], serde_json::json!(["hook", "prompt"]));
     assert!(handler["command"]

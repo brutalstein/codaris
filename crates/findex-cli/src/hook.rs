@@ -1,5 +1,5 @@
 //! Opt-in Claude Code hooks: a project map when a session starts and the code a prompt names
-//! before the model looks for it. The user registers them; Findex never edits settings.
+//! before the model looks for it, and who imports a file it has read. The user registers them; Findex never edits settings.
 //!
 //! A hook must never get in the way, so every failure ends with no output and exit code 0.
 
@@ -7,12 +7,15 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: findex hook <session-start|prompt|settings>";
+const USAGE: &str = "usage: findex hook <session-start|prompt|read|settings>";
 /// Claude Code replaces hook context above 10,000 characters with a preview.
 const MAX_CONTEXT: usize = 8_000;
 const MAX_INPUT: u64 = 1 << 20;
 const MAX_TASK: usize = 8_000;
 const PROMPT_BUDGET: usize = 1_200;
+/// A bare word this long that names exactly one definition is meant as that name.
+const MIN_PLAIN_NAME: usize = 8;
+const MAX_PLAIN_NAMES: usize = 3;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -20,6 +23,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let event = match args {
         [name] if name == "session-start" => "SessionStart",
         [name] if name == "prompt" => "UserPromptSubmit",
+        [name] if name == "read" => "PostToolUse",
         [name] if name == "settings" => return print_settings(),
         _ => return Err(USAGE.into()),
     };
@@ -48,8 +52,24 @@ fn answer(event: &str) -> Result<Option<String>> {
     };
     match event {
         "SessionStart" => session_start(&project),
+        "PostToolUse" => read(&project, input["tool_input"]["file_path"].as_str()),
         _ => prompt(&project, input["prompt"].as_str().unwrap_or_default()),
     }
+}
+
+/// Who imports the file that was just read, from the index as the last prompt left it.
+fn read(project: &Path, file: Option<&str>) -> Result<Option<String>> {
+    let Some(file) = file else {
+        return Ok(None);
+    };
+    let Ok(file) = Path::new(file).canonicalize() else {
+        return Ok(None);
+    };
+    let Ok(relative) = file.strip_prefix(project) else {
+        return Ok(None);
+    };
+    let key = findex_core::normalized_relative_key(relative)?;
+    findex_index::importers(project, &key)
 }
 
 /// The Git repository around `cwd`. Anywhere else, the home directory included, a hook would
@@ -68,13 +88,7 @@ fn session_start(project: &Path) -> Result<Option<String>> {
     if stats.indexed + stats.unchanged == 0 {
         return Ok(None);
     }
-    let title = project
-        .file_name()
-        .map_or_else(|| "project".into(), |name| name.to_string_lossy());
-    let about = "Added by the Findex session hook from the files on disk now. Use it to open the \
-                 right file directly; search when it does not name what you need.";
-    let map = findex_index::project_map(project, &title, about)?;
-    Ok(Some(fit(&map, MAX_CONTEXT)))
+    findex_index::outline(project, MAX_CONTEXT)
 }
 
 fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {
@@ -83,7 +97,18 @@ fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {
         return Ok(None);
     }
     let task = &prompt[..floor(prompt, MAX_TASK)];
-    let report = findex_index::context(project, task, PROMPT_BUDGET)?;
+    let sync = findex_index::synchronize(project)?;
+    let database = findex_core::storage_dir(project)?.join("index.sqlite3");
+    let context = |task: &str| {
+        findex_index::context_in_db(project, &database, task, PROMPT_BUDGET, sync.clone())
+    };
+    let mut report = context(task)?;
+    if report.identifiers.is_empty() && report.intent != "report" {
+        let task = quote_names(project, &database, task)?;
+        if let Some(task) = task {
+            report = context(&task)?;
+        }
+    }
     // Plain conversation must cost nothing: only a pasted report, a named file or a name that
     // the evidence really contains is worth adding.
     let named = report.identifiers.iter().any(|name| {
@@ -107,6 +132,24 @@ fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {
         report.render()
     );
     Ok(Some(fit(&text, MAX_CONTEXT)))
+}
+
+/// `text` with the words that name one definition put in backticks, if there are any.
+fn quote_names(project: &Path, database: &Path, text: &str) -> Result<Option<String>> {
+    let mut quoted = text.to_owned();
+    let mut found = 0;
+    let words = text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+    for word in words.filter(|word| word.len() >= MIN_PLAIN_NAME) {
+        if found == MAX_PLAIN_NAMES || quoted.contains(&format!("`{word}`")) {
+            continue;
+        }
+        let hits = findex_index::search_symbols_in_db(project, database, word, 2)?.hits;
+        if matches!(&hits[..], [hit] if hit.name.eq_ignore_ascii_case(word)) {
+            quoted = quoted.replacen(word, &format!("`{word}`"), 1);
+            found += 1;
+        }
+    }
+    Ok((found > 0).then_some(quoted))
 }
 
 fn floor(text: &str, mut at: usize) -> usize {
@@ -164,6 +207,7 @@ fn print_settings() -> Result<()> {
         "SessionStart": [{"matcher": "startup|clear|compact",
                           "hooks": [handler("session-start", 60)]}],
         "UserPromptSubmit": [{"hooks": [handler("prompt", 10)]}],
+        "PostToolUse": [{"matcher": "Read", "hooks": [handler("read", 10)]}],
     }});
     println!("{}", serde_json::to_string_pretty(&settings)?);
     Ok(())
