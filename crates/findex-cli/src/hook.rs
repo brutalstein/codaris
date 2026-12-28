@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 const USAGE: &str = "usage: findex hook <session-start|prompt|settings>";
 /// Claude Code replaces hook context above 10,000 characters with a preview.
 const MAX_CONTEXT: usize = 8_000;
+/// The map is paid for in every conversation; 4,000 bytes did best of 2,000 to 8,000 in
+/// measured sessions (`docs/EVIDENCE.md`).
+const MAP_BYTES: usize = 4_000;
 const MAX_INPUT: u64 = 1 << 20;
 const MAX_TASK: usize = 8_000;
 const PROMPT_BUDGET: usize = 1_200;
@@ -71,7 +74,7 @@ fn session_start(project: &Path) -> Result<Option<String>> {
     if stats.indexed + stats.unchanged == 0 {
         return Ok(None);
     }
-    findex_index::outline(project, MAX_CONTEXT)
+    findex_index::outline(project, MAP_BYTES)
 }
 
 fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {

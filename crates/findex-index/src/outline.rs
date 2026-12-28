@@ -106,7 +106,7 @@ fn purpose(path: &str, text: &str) -> Option<String> {
 fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
     let mut stmt = conn.prepare_cached(
         "SELECT name, start_line, end_line, kind = 'module' FROM symbols
-         WHERE path = ?1 AND kind NOT IN ('impl', 'method')
+         WHERE path = ?1 AND kind <> 'impl'
            AND (kind <> 'module' OR name LIKE 'test%')
          ORDER BY start_line, end_line DESC",
     )?;
@@ -330,6 +330,23 @@ mod tests {
         );
         assert!(!map.contains("test_save"));
         assert!(map.contains("- lib.rs: real:1\n"), "{map}");
+    }
+
+    #[test]
+    fn methods_outside_a_type_are_listed_and_those_of_a_class_are_not() {
+        let map = map(
+            &[
+                (
+                    "tree.go",
+                    "package t\ntype node struct{}\nfunc (n *node) getValue() {}\n",
+                ),
+                ("a.py", "class Store:\n    def save(self):\n        pass\n"),
+            ],
+            4000,
+        )
+        .expect("a map");
+        assert!(map.contains("getValue:3"), "{map}");
+        assert!(!map.contains("save:"), "{map}");
     }
 
     #[test]

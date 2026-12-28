@@ -1,0 +1,18 @@
+{
+  "repos": {
+    "click": {"url": "https://github.com/pallets/click", "commit": "fb0a8e1"},
+    "gin": {"url": "https://github.com/gin-gonic/gin", "commit": "83c3daf"}
+  },
+  "tasks": [
+    {"id": "ck-resolve", "repo": "click", "kind": "find", "prompt": "Where does a group work out which subcommand the arguments name? Name the file and the method.", "expect": ["core.py", "resolve_command"]},
+    {"id": "ck-pager", "repo": "click", "kind": "find", "prompt": "Uzun çıktıyı sayfalayıcıya gönderen fonksiyon hangisi? Dosya ve fonksiyon adını ver.", "expect": ["termui.py", "echo_via_pager"]},
+    {"id": "ck-type", "repo": "click", "kind": "find", "prompt": "Where is the parameter type guessed from a default value? Name the file and the function.", "expect": ["types.py", "convert_type"]},
+    {"id": "ck-progname", "repo": "click", "kind": "find", "prompt": "How is the program name shown in the usage line detected? Name the file and the function.", "expect": ["utils.py", "_detect_program_name"]},
+    {"id": "ck-runner", "repo": "click", "kind": "find", "prompt": "Which class lets tests invoke a command and capture its output? Name the file and the class.", "expect": ["testing.py", "CliRunner"]},
+    {"id": "gn-dispatch", "repo": "gin", "kind": "find", "prompt": "Where is an incoming request matched to its route and the handlers started? Name the file and the method.", "expect": ["gin.go", "handleHTTPRequest"]},
+    {"id": "gn-tree", "repo": "gin", "kind": "find", "prompt": "Which method looks a path up in the routing tree? Name the file and the method.", "expect": ["tree.go", "getValue"]},
+    {"id": "gn-recovery-tr", "repo": "gin", "kind": "find", "prompt": "Panic olduğunda toparlayan middleware hangi dosyada ve hangi fonksiyonda kuruluyor?", "expect": ["recovery.go", "CustomRecoveryWithWriter"]},
+    {"id": "gn-ip", "repo": "gin", "kind": "find", "prompt": "Where is the client's IP address worked out from the proxy headers? Name the file and the method.", "expect": ["context.go", "ClientIP"]},
+    {"id": "gn-callers", "repo": "gin", "kind": "relation", "prompt": "Which non-test files call `addRoute`? List them all.", "expect": ["gin.go", "routergroup.go"]}
+  ]
+}

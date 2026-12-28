@@ -120,6 +120,7 @@ def main() -> None:
     parser.add_argument("--repos", type=Path, required=True, help="directory holding the three clones")
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--tasks", default="hook_ab_tasks.json", help="a file beside this one")
     parser.add_argument("--models", default="haiku")
     parser.add_argument("--arms", required=True, help="comma separated, see events_of")
     parser.add_argument("--conversations", action="store_true",
@@ -135,7 +136,7 @@ def main() -> None:
                  for name, _, path in (arm.partition("=") for arm in args.arms.split(","))}
     args.work = args.work.resolve()
     args.work.mkdir(parents=True, exist_ok=True)
-    tasks = json.loads(Path(__file__).with_name("hook_ab_tasks.json").read_text())["tasks"]
+    tasks = json.loads(Path(__file__).with_name(args.tasks).read_text(encoding="utf-8"))["tasks"]
     if args.conversations:
         asked = [t for t in tasks if t["kind"] != "fix"]
         tasks = [{"id": f"talk-{repo}", "repo": repo, "kind": "talk",
