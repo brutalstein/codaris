@@ -2,6 +2,7 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+mod hook;
 mod look;
 
 use std::env;
@@ -43,6 +44,10 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         "look" => {
             let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
             look::run(&args)?;
+        }
+        "hook" => {
+            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+            hook::run(&args)?;
         }
         "overview" => {
             if args.next().is_some() {
@@ -647,6 +652,7 @@ fn print_help() {
     );
     println!("  findex claude [CLAUDE_ARGS...]  Start official Claude Code in this terminal");
     println!("  findex index                    Reconcile project lexical index");
+    println!("  findex hook <session-start|prompt|settings>  Opt-in Claude Code hooks: map at start, named code per prompt");
     println!("  findex look <github-address>    Keep a GitHub repository here for reading: copy, index, map");
     println!(
         "  findex look <owner/name> <question...>  Ask a saved repository; also --update, --remove"

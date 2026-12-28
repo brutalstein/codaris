@@ -259,3 +259,77 @@ fn a_pasted_report_gets_the_same_suspects_from_the_command_and_the_server() {
     assert!(!none.status.success());
     assert!(String::from_utf8_lossy(&none.stderr).contains("usage: findex locate"));
 }
+
+fn run_hook(event: &str, input: &serde_json::Value) -> String {
+    let state = std::env::temp_dir().join(format!("findex-hook-tests-{}", std::process::id()));
+    let mut child = Command::new(findex_bin())
+        .args(["hook", event])
+        .env("LOCALAPPDATA", state)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("failed to run findex");
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin
+        .write_all(input.to_string().as_bytes())
+        .expect("write");
+    drop(stdin);
+    let out = child.wait_with_output().expect("wait");
+    assert!(out.status.success(), "a hook must never fail");
+    String::from_utf8(out.stdout).expect("utf-8")
+}
+
+fn context_of(stdout: &str, event: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(stdout).expect("JSON");
+    let output = &value["hookSpecificOutput"];
+    assert_eq!(output["hookEventName"], event);
+    output["additionalContext"]
+        .as_str()
+        .expect("context")
+        .to_owned()
+}
+
+#[test]
+fn hooks_add_a_map_and_named_code_only_in_a_repository() {
+    let tmp = TempDir::new().expect("temp dir");
+    std::fs::write(
+        tmp.path().join("lib.rs"),
+        "pub fn load_state() -> u32 { 1 }\n",
+    )
+    .expect("write");
+    let cwd = tmp.path().to_string_lossy().into_owned();
+    let start = serde_json::json!({"cwd": cwd, "source": "startup"});
+    assert_eq!(run_hook("session-start", &start), "", "not a repository");
+
+    std::fs::create_dir(tmp.path().join(".git")).expect("git");
+    let map = context_of(&run_hook("session-start", &start), "SessionStart");
+    assert!(map.contains("map for coding agents"), "{map}");
+
+    let ask = |prompt: &str| run_hook("prompt", &serde_json::json!({"cwd": cwd, "prompt": prompt}));
+    let found = context_of(&ask("where is `load_state` defined"), "UserPromptSubmit");
+    assert!(found.contains("lib.rs:1"), "{found}");
+    for silent in [
+        "devam et",
+        "teşekkürler",
+        "/clear",
+        "fix `no_such_name`",
+        "",
+    ] {
+        assert_eq!(ask(silent), "", "{silent}");
+    }
+    assert_eq!(run_hook("prompt", &serde_json::json!(null)), "");
+}
+
+#[test]
+fn hook_settings_name_this_executable() {
+    let tmp = TempDir::new().expect("temp dir");
+    let out = run_findex(&["hook", "settings"], tmp.path());
+    assert!(out.status.success());
+    let settings: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    let handler = &settings["hooks"]["UserPromptSubmit"][0]["hooks"][0];
+    assert_eq!(handler["args"], serde_json::json!(["hook", "prompt"]));
+    assert!(handler["command"]
+        .as_str()
+        .is_some_and(|c| c.contains("findex")));
+}

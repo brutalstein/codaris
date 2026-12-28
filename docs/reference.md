@@ -112,6 +112,24 @@ definitions are left out, so a missing link proves nothing.
 | `findex-cli` | Windows executable, CLI commands, official Claude process launching |
 | `plugin/` | Official Claude Code plugin manifest and MCP registration |
 
+## Claude Code hooks (opt-in prototype)
+
+The plugin registers no hooks. To have Claude Code receive context without calling a tool, print the settings and
+merge the `hooks` block into `%USERPROFILE%\.claude\settings.json` yourself:
+
+```powershell
+C:\Tools\Findex\findex.exe hook settings
+```
+
+| Event | What Claude receives |
+|---|---|
+| Session start, `/clear`, compaction | The map that `findex look` writes, for the current repository, cut to 8,000 bytes |
+| Each prompt | Definitions and sites for code the prompt names (`` `name` ``, `snake_case`, `camelCase`, a file, a pasted report); nothing otherwise |
+
+Both work only inside a Git repository other than the home directory, index it first, and print nothing on any
+failure. A plain word such as `synchronize` is not taken for a name; write it in backticks. The links in the map come
+from names and imports and can be wrong. Whether this saves tool calls or tokens has **not** been measured.
+
 ## Why measurements matter
 
 A smaller snippet is **not** verified token savings. The validation suite measures total model input/output/cache tokens and task success in matched Claude Code runs with and without Findex ([report](../validation/FINAL_VALIDATION_REPORT.md)). The CLI still shows token savings as unavailable: a small study on a handful of tasks does not justify a per-session savings figure. The validation runner never starts a Claude session by default; live model tests need an explicit flag and approval ([validation/README.md](../validation/README.md)). Current status of every claim, with verdicts and limits: [docs/EVIDENCE.md](EVIDENCE.md).
