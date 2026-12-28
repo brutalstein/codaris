@@ -528,16 +528,16 @@ impl Answer {
     }
 }
 
-/// Files that use what a file defines, found from source alone.
-pub(crate) fn impact_from_source(
+/// Files that use what a file defines, found from source alone, against an already-reconciled index.
+pub(crate) fn impact_from_source_in_db(
     project: &Path,
+    index: &Path,
     relative: &Path,
     depth: usize,
     limit: usize,
 ) -> Result<ImpactReport> {
-    let index = storage_dir(project)?.join("index.sqlite3");
     let (changed, _) = project_file(project, relative)?;
-    ask(project, &index, None, move |program| {
+    ask(project, index, None, move |program| {
         let mut report = ImpactReport {
             changed_file: changed.clone(),
             source: "static-analysis".to_owned(),

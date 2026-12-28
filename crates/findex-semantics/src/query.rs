@@ -433,7 +433,7 @@ impl Program {
     }
 
     /// The same declaration in a stub (`x.pyi`, `x.d.ts`) and in the module beside it.
-    fn twin(&mut self, at: At) -> Option<At> {
+    pub(crate) fn twin(&mut self, at: At) -> Option<At> {
         let path = self.files[at.0 as usize].path.to_string();
         let other = if let Some(base) = path.strip_suffix(".pyi") {
             format!("{base}.py")

@@ -3,7 +3,7 @@
 //! Definition extraction and lexical FTS updates share one SQLite transaction.
 //! An extractor version plus BLAKE3 content hash controls cache invalidation.
 
-use crate::{connect, synchronize, Result, SyncStats};
+use crate::{synchronize, Result, SyncStats};
 use findex_core::{is_disallowed_project_path, storage_dir, MAX_SOURCE_BYTES};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
@@ -178,49 +178,37 @@ pub(crate) fn containing(
 }
 
 pub(crate) fn clear(tx: &Transaction<'_>, path: &str) -> Result<()> {
-    tx.execute("DELETE FROM symbols WHERE path = ?1", params![path])?;
-    tx.execute("DELETE FROM symbol_state WHERE path = ?1", params![path])?;
+    tx.prepare_cached("DELETE FROM symbols WHERE path = ?1")?
+        .execute(params![path])?;
+    tx.prepare_cached("DELETE FROM symbol_state WHERE path = ?1")?
+        .execute(params![path])?;
     Ok(())
 }
 
-/// Returns true only when the supported file was actually parsed.
-/// Unchanged hashes and extractor revisions bypass Tree-sitter entirely.
-pub(crate) fn upsert(tx: &Transaction<'_>, path: &str, hash: &str, source: &str) -> Result<bool> {
-    // Unsupported files cannot have symbol rows: a renamed source changes
-    // its path and is separately removed by reconciliation. Avoid two DELETE
-    // statements for every Markdown/config file on every scan.
-    if !findex_syntax::supports_path(Path::new(path)) {
-        return Ok(false);
+pub(crate) fn upsert_analysis(
+    tx: &Transaction<'_>,
+    path: &str,
+    hash: &str,
+    analysis: &findex_syntax::Analysis,
+    had_existing: bool,
+) -> Result<()> {
+    if had_existing {
+        clear(tx, path)?;
     }
-    let cached: Option<(String, i64)> = tx
-        .query_row(
-            "SELECT hash, extractor_revision FROM symbol_state WHERE path = ?1",
-            params![path],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()?;
-    if cached.is_some_and(|(old_hash, revision)| old_hash == hash && revision == EXTRACTOR_REVISION)
-    {
-        return Ok(false);
-    }
-
-    let analysis = findex_syntax::analyze(Path::new(path), source)?
-        .ok_or("supported language unexpectedly missing its grammar")?;
-    clear(tx, path)?;
-    tx.execute(
+    tx.prepare_cached(
         "INSERT INTO symbol_state(
             path, hash, extractor_revision, language, has_syntax_errors, truncated
         ) VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
-        params![
-            path,
-            hash,
-            EXTRACTOR_REVISION,
-            analysis.language,
-            i64::from(analysis.has_syntax_errors),
-            i64::from(analysis.truncated),
-        ],
-    )?;
-    let mut stmt = tx.prepare(
+    )?
+    .execute(params![
+        path,
+        hash,
+        EXTRACTOR_REVISION,
+        analysis.language,
+        i64::from(analysis.has_syntax_errors),
+        i64::from(analysis.truncated),
+    ])?;
+    let mut stmt = tx.prepare_cached(
         "INSERT INTO symbols(path, ordinal, name, kind, start_line, end_line)
          VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
     )?;
@@ -234,6 +222,32 @@ pub(crate) fn upsert(tx: &Transaction<'_>, path: &str, hash: &str, source: &str)
             symbol.end_line as i64,
         ])?;
     }
+    Ok(())
+}
+
+/// Returns true only when the supported file was actually parsed.
+/// Unchanged hashes and extractor revisions bypass Tree-sitter entirely.
+pub(crate) fn upsert(tx: &Transaction<'_>, path: &str, hash: &str, source: &str) -> Result<bool> {
+    // Unsupported files cannot have symbol rows: a renamed source changes
+    // its path and is separately removed by reconciliation. Avoid two DELETE
+    // statements for every Markdown/config file on every scan.
+    if !findex_syntax::supports_path(Path::new(path)) {
+        return Ok(false);
+    }
+    let cached: Option<(String, i64)> = tx
+        .prepare_cached("SELECT hash, extractor_revision FROM symbol_state WHERE path = ?1")?
+        .query_row(params![path], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?;
+    if cached
+        .as_ref()
+        .is_some_and(|(old_hash, revision)| old_hash == hash && *revision == EXTRACTOR_REVISION)
+    {
+        return Ok(false);
+    }
+
+    let analysis = findex_syntax::analyze(Path::new(path), source)?
+        .ok_or("supported language unexpectedly missing its grammar")?;
+    upsert_analysis(tx, path, hash, &analysis, cached.is_some())?;
     Ok(true)
 }
 
@@ -280,14 +294,17 @@ pub fn inspect_indexed_file_in_db(
         return Ok(None);
     }
     let key = findex_core::normalized_relative_key(relative)?;
-    let conn = connect(database)?;
-    let expected: Option<String> = conn
-        .query_row(
-            "SELECT hash FROM files WHERE path = ?1",
-            params![key],
-            |row| row.get(0),
-        )
-        .optional()?;
+    let expected: Option<String> = {
+        let cached = crate::cached_connect(database)?;
+        let conn = cached
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let row = conn
+            .prepare_cached("SELECT hash FROM files WHERE path = ?1")?
+            .query_row(params![key], |row| row.get(0))
+            .optional()?;
+        row
+    };
     let Some(expected) = expected else {
         return Ok(None);
     };
@@ -335,68 +352,99 @@ pub fn search_symbols_in_db(
         return Ok(report);
     }
     let project = project.canonicalize()?;
-    let conn = connect(database)?;
-    let mut stmt = conn.prepare(
-        "SELECT s.path, s.name, s.kind, st.language,
-                s.start_line, s.end_line, st.has_syntax_errors, st.truncated, st.hash
-         FROM symbols AS s
-         JOIN symbol_state AS st ON st.path = s.path
-         JOIN files AS f ON f.path = s.path AND f.hash = st.hash
-         WHERE s.name = ?1 COLLATE NOCASE AND st.extractor_revision = ?2
-         ORDER BY s.path ASC, s.start_line ASC
-         LIMIT ?3",
-    )?;
     let max = limit.clamp(1, MAX_RESULTS);
     let candidate_budget = max * 4;
-    let rows = stmt.query_map(
-        params![name, EXTRACTOR_REVISION, (candidate_budget + 1) as i64],
-        |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, i64>(4)?,
-                row.get::<_, i64>(5)?,
-                row.get::<_, i64>(6)?,
-                row.get::<_, i64>(7)?,
-                row.get::<_, String>(8)?,
-            ))
+    struct SymbolRow {
+        path: String,
+        symbol: String,
+        kind: String,
+        language: String,
+        start: i64,
+        end: i64,
+        errors: i64,
+        truncated: i64,
+        digest: String,
+    }
+    let candidates: Vec<SymbolRow> = {
+        let cached = crate::cached_connect(database)?;
+        let conn = cached
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut stmt = conn.prepare_cached(
+            "SELECT s.path, s.name, s.kind, st.language,
+                    s.start_line, s.end_line, st.has_syntax_errors, st.truncated, st.hash
+             FROM symbols AS s
+             JOIN symbol_state AS st ON st.path = s.path
+             JOIN files AS f ON f.path = s.path AND f.hash = st.hash
+             WHERE s.name = ?1 COLLATE NOCASE AND st.extractor_revision = ?2
+             ORDER BY s.path ASC, s.start_line ASC
+             LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(
+            params![name, EXTRACTOR_REVISION, (candidate_budget + 1) as i64],
+            |row| {
+                Ok(SymbolRow {
+                    path: row.get(0)?,
+                    symbol: row.get(1)?,
+                    kind: row.get(2)?,
+                    language: row.get(3)?,
+                    start: row.get(4)?,
+                    end: row.get(5)?,
+                    errors: row.get(6)?,
+                    truncated: row.get(7)?,
+                    digest: row.get(8)?,
+                })
+            },
+        )?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()?
+    };
+    let mut verified_files = std::collections::HashMap::<String, bool>::new();
+    for (
+        candidate_index,
+        SymbolRow {
+            path,
+            symbol,
+            kind,
+            language,
+            start,
+            end,
+            errors,
+            truncated,
+            digest,
         },
-    )?;
-    for (candidate_index, row) in rows.enumerate() {
+    ) in candidates.into_iter().enumerate()
+    {
         if candidate_index >= candidate_budget || report.hits.len() >= max {
             report.truncated = true;
             break;
         }
-        let (path, symbol, kind, language, start, end, errors, truncated, digest) = row?;
-        if is_disallowed_project_path(Path::new(&path)) {
-            report.stale_results_discarded += 1;
-            continue;
-        }
-        let candidate = project.join(&path);
-        // Defensive path checking also covers databases from earlier versions.
-        let meta = fs::symlink_metadata(&candidate).ok();
-        let inside = candidate.canonicalize().ok().is_some_and(|p| {
-            p.strip_prefix(&project)
-                .ok()
-                .is_some_and(|path| !is_disallowed_project_path(path))
+        let ok = *verified_files.entry(path.clone()).or_insert_with(|| {
+            if is_disallowed_project_path(Path::new(&path)) {
+                return false;
+            }
+            let candidate = project.join(&path);
+            // Defensive path checking also covers databases from earlier versions.
+            let meta = fs::symlink_metadata(&candidate).ok();
+            let inside = candidate.canonicalize().ok().is_some_and(|p| {
+                p.strip_prefix(&project)
+                    .ok()
+                    .is_some_and(|p| !is_disallowed_project_path(p))
+            });
+            if !meta.is_some_and(|m| {
+                m.file_type().is_file()
+                    && m.len() <= MAX_SOURCE_BYTES
+                    && !findex_core::is_cloud_only(&m)
+            }) || !inside
+            {
+                return false;
+            }
+            let Ok(bytes) = fs::read(candidate) else {
+                return false;
+            };
+            bytes.len() as u64 <= MAX_SOURCE_BYTES
+                && blake3::hash(&bytes).to_hex().as_str() == digest
         });
-        if !meta.is_some_and(|m| {
-            m.file_type().is_file()
-                && m.len() <= MAX_SOURCE_BYTES
-                && !findex_core::is_cloud_only(&m)
-        }) || !inside
-        {
-            report.stale_results_discarded += 1;
-            continue;
-        }
-        let Ok(bytes) = fs::read(candidate) else {
-            report.stale_results_discarded += 1;
-            continue;
-        };
-        if bytes.len() as u64 > MAX_SOURCE_BYTES || blake3::hash(&bytes).to_hex().as_str() != digest
-        {
+        if !ok {
             report.stale_results_discarded += 1;
             continue;
         }
@@ -418,6 +466,7 @@ pub fn search_symbols_in_db(
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
+    use crate::connect;
     use crate::{refresh_known_paths_into, synchronize_into};
     use tempfile::tempdir;
 

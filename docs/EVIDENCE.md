@@ -1,9 +1,18 @@
 # Evidence status
 
-Living summary of what Findex has demonstrated, as of **2026-12-26**
-(version 0.2.0 release candidate, not yet released). Every number points to a committed run under
+Living summary of what Findex has demonstrated, as of **2026-12-28**
+(version 0.3.0). Every number points to a committed run under
 `validation/results/` or a campaign record; campaign records themselves are
-historical and are not rewritten. Machine: native Windows 11, NVMe.
+historical and are not rewritten.
+
+## Production engine & native Windows benchmarks (v0.3.0) — 2026-12-28
+
+Paired back-to-back runs of `v0.2.0` vs. `v0.3.0` (MSVC `+crt-static`) on native Windows x64 (32 logical cores) via `validation/harness/production_bench.py`:
+- **Warm MCP p50 latency (5,000-file polyglot repo, 12 reps/tool):** `findex_refresh_semantic` 267.31 -> 1.66 ms (161.0×), `findex_graph_symbol` 250.45 -> 1.82 ms (137.6×), `findex_architecture` overview 55.48 -> 0.75 ms (74.0×), `findex_overview` 261.78 -> 4.55 ms (57.5×), `findex_benchmark` 261.75 -> 10.17 ms (25.7×), `findex_rank` 260.79 -> 11.92 ms (21.9×), `findex_blast_radius` 291.71 -> 23.49 ms (12.4×), `findex_impact` 286.18 -> 23.68 ms (12.1×), `findex_architecture` word 80.58 -> 14.80 ms (5.44×), `findex_find_symbol` 1.27 -> 0.47 ms (2.70×), `findex_symbols` 1.37 -> 0.62 ms (2.21×), `findex_investigate` word 85.16 -> 69.82 ms (1.22×). All 14 DB-backed MCP tools report `warm_sync_examined_max == 0`.
+- **Parallel cold indexing:** Real `findex` repo (1,139 files) 2,496.8 -> 1,392.9 ms (1.79×); polyglot 1k 1,703.5 -> 976.4 ms (1.74×); polyglot 5k 7,826.7 -> 4,564.4 ms (1.71×); polyglot 10k 15,762.1 -> 10,766.5 ms (1.46×). Tradeoff: 32 MiB SQLite page cache increased 10k cold-index peak RSS from 32.4 MB to 49.7 MB.
+- **Semantic engine speed & targeted accuracy suite (400-file TS/JS/Python monorepo):** Cold first TS query 89.95 -> 39.62 ms (2.27×); post-edit TS query 71.32 -> 22.81 ms (3.13×); targeted accuracy/completeness checks 4/11 -> 11/11 (false-completeness barriers, high-frequency `set` dispatch, abstract-implements-interface, `.py/.pyi` stub twin, `.d.ts` callable const, nested `dist/esm/types`, sibling Python monorepo).
+- **Concurrency:** 4 concurrent readers + 1 writer on 5,000 files passed with 0 errors.
+- **Limits:** These paired suites measure engine latency, throughput, and targeted bug classes on native Windows; they do not replace re-running the December 2026 large multi-repo Linux accuracy corpora. [Protocol & raw JSON](../validation/results/20261228-production-benchmarks/NOTE.md).
 
 ## What a project is made of — 2026-12-26
 

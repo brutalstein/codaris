@@ -94,8 +94,12 @@ jobs:
         shell: pwsh
         run: |
           .\target\release\findex.exe --version
+          .\target\release\findex.exe -V
           .\target\release\findex.exe help
           .\target\release\findex.exe doctor
+          .\target\release\findex.exe doctor --json | ConvertFrom-Json | Out-Null
+          .\target\release\findex.exe status --json | ConvertFrom-Json | Out-Null
+          .\target\release\findex.exe completions powershell | Out-Null
           $messages = @(
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
             '{"jsonrpc":"2.0","method":"notifications/initialized"}'
@@ -103,17 +107,27 @@ jobs:
             '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"findex_search","arguments":{"query":"findex_search","limit":3}}}'
             '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"findex_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
             '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"findex_find_symbol","arguments":{"name":"WatchedIndex","limit":3}}}'
+            '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"findex_rank","arguments":{"query":"WatchedIndex","limit":3}}}'
+            '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"findex_overview","arguments":{}}}'
           ) -join "`n"
           $responses = $messages | .\target\release\findex.exe mcp
           if ($LASTEXITCODE -ne 0) { throw "MCP server exited unsuccessfully" }
           $parsed = @($responses | ForEach-Object { $_ | ConvertFrom-Json })
           $warmSearch = (@($parsed | Where-Object { $_.id -eq 3 })[0].result.content[0].text) | ConvertFrom-Json
           $warmSym = (@($parsed | Where-Object { $_.id -eq 5 })[0].result.content[0].text) | ConvertFrom-Json
+          $warmRank = (@($parsed | Where-Object { $_.id -eq 6 })[0].result.content[0].text) | ConvertFrom-Json
+          $warmOverview = (@($parsed | Where-Object { $_.id -eq 7 })[0].result.content[0].text) | ConvertFrom-Json
           if ($warmSearch.retrieval -ne "sqlite-fts5-bm25-native-watch" -or $warmSearch.sync.examined -ne 0) {
             throw "Warm MCP search unexpectedly scanned workspace"
           }
           if ($warmSym.retrieval -ne "sqlite-symbol-exact-hash-native-watch" -or $warmSym.sync.examined -ne 0) {
             throw "Warm MCP symbol lookup unexpectedly scanned workspace"
+          }
+          if ($warmRank.sync.examined -ne 0) {
+            throw "Warm MCP rank unexpectedly scanned workspace"
+          }
+          if ($warmOverview.sync.examined -ne 0) {
+            throw "Warm MCP overview unexpectedly scanned workspace"
           }
       - name: Detect Authenticode signing certificate
         id: signing
@@ -143,11 +157,11 @@ jobs:
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
-      - name: Package Windows x64 release and plugin archives
+      - name: Package & verify Windows x64 release and plugin archives
         shell: pwsh
         run: |
           $signed = if ('${{ steps.signing.outputs.configured }}' -eq 'true') { 'signed' } else { 'unsigned' }
-          python scripts/package-release.py --platform windows-x64 --target x86_64-pc-windows-msvc --binary target/release/findex.exe --out dist --signed $signed
+          python scripts/package-release.py --platform windows-x64 --target x86_64-pc-windows-msvc --binary target/release/findex.exe --out dist --signed $signed --verify
           if ($LASTEXITCODE -ne 0) { throw "Release packaging failed" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -164,7 +178,9 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/findex-windows-x64.zip
+          subject-path: |
+            dist/findex-windows-x64.zip
+            dist/findex-claude-plugin-windows-x64.zip
 
   # ---------------------------------------------------------------------------
   # 2. macOS (Apple Silicon arm64 + Intel x64)
@@ -203,12 +219,16 @@ jobs:
           python3 validation/harness/sensitive_paths.py target/aarch64-apple-darwin/release/findex --output sensitive-paths-macos.json
           python3 validation/harness/hardening_offline.py target/aarch64-apple-darwin/release/findex --output hardening-macos.json
           python3 validation/harness/project_overview_smoke.py target/aarch64-apple-darwin/release/findex --output overview-macos.json
+          python3 validation/harness/section5_stress.py target/aarch64-apple-darwin/release/findex --files 1200 --out section5-macos.json
           ./target/aarch64-apple-darwin/release/findex --version
-          ./target/aarch64-apple-darwin/release/findex doctor
-      - name: Package macOS arm64 and x64 releases
+          ./target/aarch64-apple-darwin/release/findex doctor --json >/dev/null
+          ./target/aarch64-apple-darwin/release/findex completions zsh >/dev/null
+      - name: Package & verify macOS arm64 and x64 releases
         run: |
-          python3 scripts/package-release.py --platform macos-arm64 --target aarch64-apple-darwin --binary target/aarch64-apple-darwin/release/findex --out dist
-          python3 scripts/package-release.py --platform macos-x64 --target x86_64-apple-darwin --binary target/x86_64-apple-darwin/release/findex --out dist
+          file target/aarch64-apple-darwin/release/findex | grep -q arm64
+          file target/x86_64-apple-darwin/release/findex | grep -q x86_64
+          python3 scripts/package-release.py --platform macos-arm64 --target aarch64-apple-darwin --binary target/aarch64-apple-darwin/release/findex --out dist --verify
+          python3 scripts/package-release.py --platform macos-x64 --target x86_64-apple-darwin --binary target/x86_64-apple-darwin/release/findex --out dist --verify --no-exec-verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-macos
@@ -231,7 +251,9 @@ jobs:
         with:
           subject-path: |
             dist/findex-macos-arm64.tar.gz
+            dist/findex-claude-plugin-macos-arm64.tar.gz
             dist/findex-macos-x64.tar.gz
+            dist/findex-claude-plugin-macos-x64.tar.gz
 
   # ---------------------------------------------------------------------------
   # 3. Linux (x64 & arm64 native runners)
@@ -276,11 +298,13 @@ jobs:
           python3 validation/harness/sensitive_paths.py target/release/findex --output sensitive-paths-linux.json
           python3 validation/harness/hardening_offline.py target/release/findex --output hardening-linux.json
           python3 validation/harness/project_overview_smoke.py target/release/findex --output overview-linux.json
+          python3 validation/harness/section5_stress.py target/release/findex --files 1200 --out section5-linux.json
           ./target/release/findex --version
-          ./target/release/findex doctor
-      - name: Package Linux release and plugin archives
+          ./target/release/findex doctor --json >/dev/null
+          ./target/release/findex completions bash >/dev/null
+      - name: Package & verify Linux release and plugin archives
         run: |
-          python3 scripts/package-release.py --platform ${{ matrix.platform }} --target ${{ matrix.target }} --binary target/release/findex --out dist
+          python3 scripts/package-release.py --platform ${{ matrix.platform }} --target ${{ matrix.target }} --binary target/release/findex --out dist --verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: release-${{ matrix.platform }}
@@ -296,7 +320,9 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/findex-${{ matrix.platform }}.tar.gz
+          subject-path: |
+            dist/findex-${{ matrix.platform }}.tar.gz
+            dist/findex-claude-plugin-${{ matrix.platform }}.tar.gz
 
   # ---------------------------------------------------------------------------
   # 4. Supply-chain audit (RustSec + multi-platform cargo-deny)
@@ -411,7 +437,7 @@ jobs:
             echo
             echo '**Windows (PowerShell)**'
             echo '```powershell'
-            echo "irm https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/install.ps1 | iex"
+            echo "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/install.ps1))) -Version $GITHUB_REF_NAME"
             echo '```'
             echo
             echo "### Verify downloads"
@@ -420,7 +446,9 @@ jobs:
             echo "sha256sum -c SHA256SUMS.txt --ignore-missing"
             echo "gh attestation verify findex-windows-x64.zip --repo $GITHUB_REPOSITORY"
             echo "gh attestation verify findex-macos-arm64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify findex-macos-x64.tar.gz --repo $GITHUB_REPOSITORY"
             echo "gh attestation verify findex-linux-x64.tar.gz --repo $GITHUB_REPOSITORY"
+            echo "gh attestation verify findex-linux-arm64.tar.gz --repo $GITHUB_REPOSITORY"
             echo '```'
             echo
             if [ "$SIGNED" = "true" ]; then

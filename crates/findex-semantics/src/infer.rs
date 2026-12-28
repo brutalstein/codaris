@@ -23,7 +23,7 @@ pub(crate) const OUTSIDE: u32 = u32::MAX;
 /// Deepest chain of questions one answer may need.
 const MAX_ACTIVE: usize = 160;
 /// Questions one site may ask before it is given up as unknown.
-const MAX_STEPS: u32 = 60_000;
+pub(crate) const MAX_STEPS: u32 = 60_000;
 pub(crate) const MAX_UNION: usize = 24;
 /// Parts of a type, counted as a tree. Shared parts make larger ones explode when they are compared or specialised.
 const MAX_WEIGHT: u32 = 2_000;
@@ -126,6 +126,9 @@ pub struct Program {
     pub(crate) builtins: FileId,
     pub(crate) script: FileId,
     memo: HashMap<Ask, Ty>,
+    /// Top-level asks that already exhausted `MAX_STEPS`: avoid re-burning 60k
+    /// steps on repeated queries against the same immutable snapshot.
+    exhausted_asks: HashSet<Ask>,
     linear: HashMap<At, Line>,
     pub(crate) active: HashMap<Ask, usize>,
     pub(crate) low: usize,
@@ -298,6 +301,7 @@ impl Program {
             builtins: 0,
             script: 0,
             memo: HashMap::new(),
+            exhausted_asks: HashSet::new(),
             linear: HashMap::new(),
             active: HashMap::new(),
             low: usize::MAX,
@@ -411,6 +415,7 @@ impl Program {
     pub(crate) fn forget(&mut self) {
         self.futile.clear();
         self.memo.clear();
+        self.exhausted_asks.clear();
         self.linear.clear();
         self.steps = 0;
     }
@@ -467,6 +472,9 @@ impl Program {
         if let Some(found) = self.memo.get(&key) {
             return found.clone();
         }
+        if self.exhausted_asks.contains(&key) {
+            return Ty::Unknown;
+        }
         if let Some(depth) = self.active.get(&key) {
             self.low = self.low.min(*depth);
             return Ty::Unknown;
@@ -480,9 +488,15 @@ impl Program {
         let found = work(self);
         self.active.remove(&key);
         if self.low >= depth && self.steps < MAX_STEPS {
+            if self.memo.len() >= 200_000 {
+                self.memo.clear();
+            }
             self.memo.insert(key, found.clone());
             self.low = before;
         } else {
+            if depth == 0 && self.steps >= MAX_STEPS && self.exhausted_asks.len() < 16_384 {
+                self.exhausted_asks.insert(key);
+            }
             self.low = self.low.min(before);
         }
         found

@@ -32,11 +32,29 @@ impl Program {
             return;
         }
         let mut scopes: Vec<(FileId, Option<Sym>, ScopeId, DefId)> = Vec::new();
+        // Only inspect `.d.ts`/`.d.mts`/`.d.cts` files and files whose text index
+        // contains `declare`, avoiding a full disk read + hash of every TS file.
+        let mut candidates: Vec<String> = Vec::new();
+        let mut seen_candidates: HashSet<String> = HashSet::new();
         for path in self.source.paths() {
-            let script = [".ts", ".tsx", ".mts", ".cts"];
-            if !script.iter().any(|end| path.ends_with(end)) || path.contains("node_modules/") {
-                continue;
+            if (path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts"))
+                && !path.contains("node_modules/")
+                && seen_candidates.insert(path.clone())
+            {
+                candidates.push(path);
             }
+        }
+        for path in self.source.containing("declare") {
+            let script = [".ts", ".tsx", ".mts", ".cts"];
+            if script.iter().any(|end| path.ends_with(end))
+                && !path.contains("node_modules/")
+                && seen_candidates.insert(path.clone())
+            {
+                candidates.push(path);
+            }
+        }
+        candidates.sort();
+        for path in candidates {
             let Some(text) = self.source.read(&path) else {
                 continue;
             };

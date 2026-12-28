@@ -3,19 +3,31 @@
 use crate::ir::*;
 use crate::lower::is_shallow;
 use crate::lower::{children, has_token, Lower, Parts, MAX_DEPTH};
+use std::cell::RefCell;
 use tree_sitter::Node;
 
+thread_local! {
+    static PY_PARSER: RefCell<Option<tree_sitter::Parser>> = const { RefCell::new(None) };
+}
+
 pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<File> {
-    let mut parser = tree_sitter::Parser::new();
-    parser
-        .set_language(&tree_sitter_python::LANGUAGE.into())
-        .ok()?;
-    let tree = parser.parse(source, None).filter(is_shallow)?;
-    let mut lower = Lower::new(names, path, source, Lang::Py, library);
-    lower.file.has_errors = tree.root_node().has_error();
-    lower.py_block(tree.root_node());
-    lower.join_overloads();
-    Some(lower.file)
+    PY_PARSER.with(|cell| {
+        let mut borrow = cell.borrow_mut();
+        if borrow.is_none() {
+            let mut parser = tree_sitter::Parser::new();
+            parser
+                .set_language(&tree_sitter_python::LANGUAGE.into())
+                .ok()?;
+            *borrow = Some(parser);
+        }
+        let parser = borrow.as_mut()?;
+        let tree = parser.parse(source, None).filter(is_shallow)?;
+        let mut lower = Lower::new(names, path, source, Lang::Py, library);
+        lower.file.has_errors = tree.root_node().has_error();
+        lower.py_block(tree.root_node());
+        lower.join_overloads();
+        Some(lower.file)
+    })
 }
 
 /// Does control never reach what follows this block?

@@ -1,0 +1,25 @@
+{
+  "version": "0.3.0",
+  "description": "Local-first, hash-verified code navigation and MCP server for AI coding agents",
+  "homepage": "https://github.com/brutalstein/findex",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/brutalstein/findex/releases/download/v0.3.0/findex-windows-x64.zip",
+      "hash": "REPLACE_WITH_WINDOWS_X64_SHA256"
+    }
+  },
+  "extract_dir": "findex",
+  "bin": "findex.exe",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/brutalstein/findex/releases/download/v$version/findex-windows-x64.zip",
+        "hash": {
+          "url": "$baseurl/findex-windows-x64.sha256"
+        }
+      }
+    }
+  }
+}

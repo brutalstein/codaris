@@ -1,6 +1,6 @@
 //! Which file needs which: one row per source file and target, each with the line that says so.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use findex_semantics::project::Project;
 use findex_semantics::Source;
@@ -136,18 +136,92 @@ impl Graph {
             snapshot,
             ..Graph::default()
         };
-        for (from, path) in files.iter().enumerate().filter(|(_, p)| reads(p)) {
-            let Some(text) = texts.read(path) else {
-                continue;
-            };
+        // Bulk-load readable source bodies in one SQLite pass instead of N+1
+        // per-file queries, then parse imports in parallel across CPU cores.
+        let mut bodies: HashMap<String, String> = HashMap::new();
+        {
+            let mut stmt = conn.prepare_cached(
+                "SELECT f.path, d.body FROM files f JOIN docs d ON d.rowid = f.id",
+            )?;
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                let path: String = row.get(0)?;
+                if reads(&path) {
+                    let body: String = row.get(1)?;
+                    bodies.insert(path, body);
+                }
+            }
+        }
+        let readable: Vec<(usize, &str, &str)> = files
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| reads(p))
+            .filter_map(|(from, path)| {
+                let text = bodies.get(path.as_str())?;
+                Some((from, path.as_str(), text.as_str()))
+            })
+            .collect();
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+        let worker_count = if readable.len() < 16 {
+            1
+        } else {
+            threads.min(readable.len())
+        };
+        let mut parsed: Vec<(usize, Vec<imports::Import>)> = if worker_count <= 1 {
+            readable
+                .iter()
+                .map(|&(from, path, text)| {
+                    let found = if path.ends_with(".rs") {
+                        imports::rust(text, &crates.names)
+                    } else if is_script(path) {
+                        imports::script(path, text)
+                    } else {
+                        imports::python(text)
+                    };
+                    (from, found)
+                })
+                .collect()
+        } else {
+            let readable_ref = &readable;
+            let crate_names = &crates.names;
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = (0..worker_count)
+                    .map(|worker| {
+                        scope.spawn(move || {
+                            readable_ref
+                                .iter()
+                                .skip(worker)
+                                .step_by(worker_count)
+                                .map(|&(from, path, text)| {
+                                    let found = if path.ends_with(".rs") {
+                                        imports::rust(text, crate_names)
+                                    } else if is_script(path) {
+                                        imports::script(path, text)
+                                    } else {
+                                        imports::python(text)
+                                    };
+                                    (from, found)
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                let mut combined = Vec::with_capacity(readable_ref.len());
+                for handle in handles {
+                    combined.extend(
+                        handle
+                            .join()
+                            .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                    );
+                }
+                combined
+            })
+        };
+        parsed.sort_unstable_by_key(|(from, _)| *from);
+
+        for (from, found) in parsed {
+            let path = &files[from];
             let rust = path.ends_with(".rs");
-            let found = if rust {
-                imports::rust(&text, &crates.names)
-            } else if is_script(path) {
-                imports::script(path, &text)
-            } else {
-                imports::python(&text)
-            };
             // The first statement that leads there speaks for the rest; their names are kept.
             let mut to: BTreeMap<usize, Edge> = BTreeMap::new();
             for import in &found {

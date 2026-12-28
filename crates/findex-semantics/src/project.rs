@@ -52,6 +52,9 @@ pub struct Project {
     packages: HashMap<String, Package>,
     by_dir: HashMap<String, String>,
     python_roots: Vec<String>,
+    /// Sibling Python package roots discovered from nested `pyproject.toml`,
+    /// `setup.cfg`, and `setup.py` manifests, keyed by top-level module name.
+    python_packages: HashMap<String, Vec<String>>,
     cache: RefCell<HashMap<(String, String, bool), Module>>,
 }
 
@@ -200,13 +203,80 @@ impl Project {
         }
         // The configuration nearest the importing file is asked first.
         configs.sort_by_key(|c| std::cmp::Reverse(c.dir.len()));
-        let python_roots = ["", "src", "lib", "python"]
+        let python_roots: Vec<String> = ["", "src", "lib", "python"]
             .into_iter()
             .filter(|r| {
                 r.is_empty() || folders.contains(*r) && !files.contains(&format!("{r}/__init__.py"))
             })
             .map(str::to_owned)
             .collect();
+        // Discover sibling Python monorepo package roots from nested `pyproject.toml`,
+        // `setup.cfg`, and `setup.py` manifests (e.g. `libs/alpha/src/alpha/...`).
+        let mut py_candidate_roots: Vec<String> = Vec::new();
+        for path in &paths {
+            let name = path.rsplit('/').next().unwrap_or_default();
+            if !matches!(name, "pyproject.toml" | "setup.cfg" | "setup.py")
+                || path.contains("node_modules/")
+            {
+                continue;
+            }
+            let dir = dir_of(path);
+            if dir.is_empty() {
+                continue;
+            }
+            let src_dir = format!("{dir}/src");
+            if folders.contains(&src_dir) && !files.contains(&format!("{src_dir}/__init__.py")) {
+                py_candidate_roots.push(src_dir);
+            }
+            if !files.contains(&format!("{dir}/__init__.py")) {
+                py_candidate_roots.push(dir.to_owned());
+            }
+        }
+        py_candidate_roots.sort();
+        py_candidate_roots.dedup();
+        let mut python_packages: HashMap<String, Vec<String>> = HashMap::new();
+        if !py_candidate_roots.is_empty() {
+            let root_set: HashSet<&str> = py_candidate_roots.iter().map(String::as_str).collect();
+            for path in &paths {
+                if !(path.ends_with(".py") || path.ends_with(".pyi")) {
+                    continue;
+                }
+                // Walk ancestor prefixes of `path` to see if it lives inside a sibling root.
+                let mut cur = dir_of(path);
+                let mut prev = path.as_str();
+                while !cur.is_empty() {
+                    if root_set.contains(cur) {
+                        if let Some(after) =
+                            prev.strip_prefix(cur).and_then(|s| s.strip_prefix('/'))
+                        {
+                            let top = after
+                                .split('/')
+                                .next()
+                                .unwrap_or_default()
+                                .trim_end_matches(".pyi")
+                                .trim_end_matches(".py");
+                            if !top.is_empty()
+                                && top != "setup"
+                                && top != "conftest"
+                                && top != "tests"
+                                && top != "test"
+                            {
+                                let entry = python_packages.entry(top.to_owned()).or_default();
+                                if !entry.iter().any(|r| r == cur) {
+                                    entry.push(cur.to_owned());
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    prev = cur;
+                    cur = dir_of(cur);
+                }
+            }
+            for roots in python_packages.values_mut() {
+                roots.sort_by_key(|r| (depth(r), r.clone()));
+            }
+        }
         Project {
             files,
             folders,
@@ -214,6 +284,7 @@ impl Project {
             packages,
             by_dir,
             python_roots,
+            python_packages,
             cache: RefCell::default(),
         }
     }
@@ -238,10 +309,8 @@ impl Project {
     }
 
     fn script_file(&self, base: &str) -> Option<String> {
-        if self.has(base) && SCRIPT.iter().any(|e| base.ends_with(e)) {
-            // `x.js` beside `x.d.ts`: the declarations are what the compiler reads.
-            return Some(base.to_owned());
-        }
+        // `x.js` beside `x.ts`/`x.d.ts`: prefer the TypeScript source or declaration file
+        // before falling back to the plain JS file (ESM NodeNext imports write `.js`).
         for (written, real) in [
             (".js", [".ts", ".tsx", ".d.ts"]),
             (".jsx", [".tsx", ".ts", ".d.ts"]),
@@ -257,6 +326,9 @@ impl Project {
                     return Some(found);
                 }
             }
+        }
+        if self.has(base) && SCRIPT.iter().any(|e| base.ends_with(e)) {
+            return Some(base.to_owned());
         }
         SCRIPT
             .iter()
@@ -322,8 +394,10 @@ impl Project {
                 }
             }
             if let Some(base) = &config.base {
-                if let Some(found) = join(base, module).and_then(|p| self.script_path(required, &p))
-                {
+                if let Some(found) = join(base, module).and_then(|p| {
+                    self.script_path(required, &p)
+                        .or_else(|| self.source_of_built(&p))
+                }) {
                     return Module::File(found);
                 }
             }
@@ -493,16 +567,31 @@ impl Project {
                 break;
             }
         }
-        let parts: Vec<&str> = stem.split('/').collect();
-        let built = parts.iter().rposition(|p| {
+        let is_build_dir = |p: &str| {
             matches!(
-                *p,
-                "dist" | "lib" | "build" | "out" | "es" | "esm" | "cjs" | "types" | "umd" | "dts"
+                p,
+                "dist"
+                    | "lib"
+                    | "build"
+                    | "out"
+                    | "es"
+                    | "esm"
+                    | "esm5"
+                    | "esm2015"
+                    | "fesm2015"
+                    | "fesm2022"
+                    | "cjs"
+                    | "mjs"
+                    | "types"
+                    | "umd"
+                    | "dts"
             )
-        })?;
-        // The first of several (`dist/esm`) marks where the build folder starts.
+        };
+        let parts: Vec<&str> = stem.split('/').collect();
+        let built = parts.iter().rposition(|p| is_build_dir(p))?;
+        // The first of several (`dist/esm/types`) marks where the build folder starts.
         let mut first = built;
-        while first > 0 && matches!(parts[first - 1], "dist" | "lib" | "build" | "out") {
+        while first > 0 && is_build_dir(parts[first - 1]) {
             first -= 1;
         }
         let (before, after) = (parts[..first].join("/"), parts[built + 1..].join("/"));
@@ -517,7 +606,7 @@ impl Project {
                 }
                 if after.split('/').next_back() != before.split('/').next_back() && name != "index"
                 {
-                    continue;
+                    break;
                 }
             }
         }
@@ -591,6 +680,14 @@ impl Project {
                     return found;
                 }
                 dir = dir_of(dir);
+            }
+            let top = rest.split('/').next().unwrap_or_default();
+            if let Some(roots) = self.python_packages.get(top) {
+                for root in roots {
+                    if let Some(found) = look(root) {
+                        return found;
+                    }
+                }
             }
         } else {
             return Module::External;

@@ -1,11 +1,16 @@
 //! Bounded native file I/O; SQLite writes and result ordering stay on the caller.
 use findex_core::MAX_SOURCE_BYTES;
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
+#[cfg(test)]
 use std::sync::mpsc::{self, Receiver, SyncSender};
+#[cfg(test)]
 use std::thread::{self, JoinHandle};
 
 type ReadResult = io::Result<Vec<u8>>;
+#[cfg(test)]
 type Job = (usize, PathBuf);
 
 pub(super) fn read_one(path: &Path) -> ReadResult {
@@ -27,12 +32,14 @@ pub(super) fn read_one(path: &Path) -> ReadResult {
     Ok(bytes)
 }
 
+#[cfg(test)]
 struct Pool {
     jobs: Vec<SyncSender<Job>>,
     results: Receiver<(usize, ReadResult)>,
     workers: Vec<JoinHandle<()>>,
 }
 
+#[cfg(test)]
 impl Pool {
     fn new(width: usize) -> io::Result<Self> {
         let (results_tx, results) = mpsc::sync_channel(width);
@@ -81,6 +88,7 @@ impl Pool {
     }
 }
 
+#[cfg(test)]
 impl Drop for Pool {
     fn drop(&mut self) {
         self.jobs.clear();
@@ -90,12 +98,14 @@ impl Drop for Pool {
     }
 }
 
+#[cfg(test)]
 pub(super) struct SourceReads {
     width: usize,
     pool: Option<Pool>,
     attempted: bool,
 }
 
+#[cfg(test)]
 impl SourceReads {
     pub(super) fn new(width: usize) -> Self {
         Self {
@@ -103,10 +113,6 @@ impl SourceReads {
             pool: None,
             attempted: false,
         }
-    }
-
-    pub(super) fn capacity(&self) -> usize {
-        self.width
     }
 
     pub(super) fn read(&mut self, paths: &[PathBuf]) -> io::Result<Vec<ReadResult>> {

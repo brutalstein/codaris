@@ -142,14 +142,23 @@ impl Model {
 
     fn embed(&self, text: &str, known: &mut HashMap<String, Vec<u32>>) -> Row {
         let mut sum = [0_i32; DIM];
+        let mut scratch = String::with_capacity(64);
         let mut add = |word: &str| {
-            let word = word.to_lowercase();
-            if word.len() > 100 {
+            scratch.clear();
+            for ch in word.chars() {
+                for lower in ch.to_lowercase() {
+                    scratch.push(lower);
+                }
+            }
+            if scratch.len() > 100 {
                 return;
             }
-            let ids = known
-                .entry(word)
-                .or_insert_with_key(|word| self.pieces(word));
+            let ids = if let Some(cached) = known.get(scratch.as_str()) {
+                cached
+            } else {
+                let pieces = self.pieces(&scratch);
+                known.entry(scratch.clone()).or_insert(pieces)
+            };
             for id in ids.iter() {
                 let at = HEADER + *id as usize * DIM;
                 for (total, value) in sum.iter_mut().zip(&self.table[at..at + DIM]) {
@@ -193,14 +202,13 @@ fn quantize(sum: &[i32; DIM]) -> Row {
     row
 }
 
-fn cosine(a: &[u8], b: &[u8]) -> f32 {
-    let dot: i32 = a[..DIM]
-        .iter()
-        .zip(&b[..DIM])
-        .map(|(a, b)| i32::from(i8::from_ne_bytes([*a])) * i32::from(i8::from_ne_bytes([*b])))
-        .sum();
+fn cosine(a: &[u8; ROW], b: &[u8; ROW]) -> f32 {
+    let mut dot: i32 = 0;
+    for i in 0..DIM {
+        dot += i32::from(a[i] as i8) * i32::from(b[i] as i8);
+    }
     let norm =
-        |row: &[u8]| f32::from_le_bytes([row[DIM], row[DIM + 1], row[DIM + 2], row[DIM + 3]]);
+        |row: &[u8; ROW]| f32::from_le_bytes([row[DIM], row[DIM + 1], row[DIM + 2], row[DIM + 3]]);
     dot as f32 * norm(a) * norm(b)
 }
 
@@ -257,10 +265,9 @@ pub(crate) fn update(conn: &Connection) -> Result<bool> {
             complete = false;
             break;
         }
-        let text: String =
-            conn.query_row("SELECT body FROM docs WHERE rowid = ?1", [id], |row| {
-                row.get(0)
-            })?;
+        let text: String = conn
+            .prepare_cached("SELECT body FROM docs WHERE rowid = ?1")?
+            .query_row([id], |row| row.get(0))?;
         bytes += text.len();
         let names = outline(conn, &path, &text)?;
         sources.push(Source {
@@ -377,17 +384,27 @@ pub(crate) fn similar_files(conn: &Connection, task: &str) -> Result<Option<Simi
         let Some((outline, rest)) = data.split_at_checked(ROW) else {
             continue;
         };
+        let Ok(outline_row): std::result::Result<&[u8; ROW], _> = outline.try_into() else {
+            continue;
+        };
         let mut top = [0.0_f32; 4];
         for passage in rest.as_chunks::<ROW>().0 {
             let score = cosine(passage, &raw);
             if score > top[3] {
-                top[3] = score;
-                top.sort_by(|a, b| b.total_cmp(a));
+                if score > top[0] {
+                    top = [score, top[0], top[1], top[2]];
+                } else if score > top[1] {
+                    top = [top[0], score, top[1], top[2]];
+                } else if score > top[2] {
+                    top = [top[0], top[1], score, top[2]];
+                } else {
+                    top[3] = score;
+                }
             }
         }
         similar.insert(
             row.get(0)?,
-            [top[0], top[1..].iter().sum(), cosine(outline, &words)],
+            [top[0], top[1..].iter().sum(), cosine(outline_row, &words)],
         );
     }
     Ok(Some(similar))

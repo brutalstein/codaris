@@ -279,24 +279,41 @@ pub(super) fn signals(
     functions: &[Function],
     scores: &[f32],
     leading: &[usize],
+    cached_bodies: &HashMap<String, String>,
 ) -> Result<Vec<CloserSignals>> {
     let mut out = vec![[0.0; closer::ALL.len()]; leading.len()];
     let best = leading.first().map_or(0.0, |i| scores[*i]);
     let mut words = Words::read(task);
-    let mut texts: Vec<(&str, String)> = Vec::new();
+    let mut owned_texts: Vec<(&str, String)> = Vec::new();
     let mut body = conn.prepare_cached(
         "SELECT d.body FROM docs AS d JOIN files AS f ON f.id = d.rowid WHERE f.path = ?1",
     )?;
+    let mut seen_paths: Vec<&str> = Vec::new();
     for index in leading {
         let path = functions[*index].path.as_str();
-        if texts.iter().all(|(known, _)| *known != path) {
-            let text: Option<String> = body.query_row([path], |row| row.get(0)).optional()?;
-            texts.push((path, text.unwrap_or_default()));
+        if !seen_paths.contains(&path) {
+            seen_paths.push(path);
+            if !cached_bodies.contains_key(path) {
+                let text: Option<String> = body.query_row([path], |row| row.get(0)).optional()?;
+                owned_texts.push((path, text.unwrap_or_default()));
+            }
         }
     }
-    let texts: Vec<(&str, Vec<&str>)> = texts
+    let texts: Vec<(&str, Vec<&str>)> = seen_paths
         .iter()
-        .map(|(path, text)| (*path, text.lines().collect()))
+        .map(|&path| {
+            let text = cached_bodies
+                .get(path)
+                .map(String::as_str)
+                .or_else(|| {
+                    owned_texts
+                        .iter()
+                        .find(|(p, _)| *p == path)
+                        .map(|(_, t)| t.as_str())
+                })
+                .unwrap_or_default();
+            (path, text.lines().collect())
+        })
         .collect();
     // How common a word is in these files, not in the project: they are what is to be told apart.
     let (mut held, mut stretches) = (vec![0.0_f32; words.numbers.len().max(1)], 0.0);

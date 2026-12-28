@@ -1,7 +1,7 @@
 {
   "name": "findex",
   "displayName": "Findex — Local Code Navigation",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local-first cross-platform code navigation for Claude Code (Windows, macOS, Linux): source-backed retrieval, exact symbols, static TS/JS/Python relationships, optional SCIP/LSP imports, and task-aware exploration.",
   "author": {"name": "Findex contributors"}
 }

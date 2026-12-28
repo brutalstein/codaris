@@ -359,8 +359,10 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
     if known.len() >= FILES {
         return Ok(Vec::new());
     }
-    let folder = |path: &str| path.rsplit_once('/').map_or("", |(f, _)| f).to_owned();
-    let mut near: HashMap<String, usize> = HashMap::new();
+    fn folder(path: &str) -> &str {
+        path.rsplit_once('/').map_or("", |(f, _)| f)
+    }
+    let mut near: HashMap<&str, usize> = HashMap::new();
     for (place, file) in ranking.files.iter().enumerate() {
         near.entry(folder(&file.path)).or_insert(place);
     }
@@ -375,7 +377,7 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
             && context::is_code_path(&path)
             && !context::is_test_path(&path)
         {
-            let place = near.get(&folder(&path)).copied().unwrap_or(usize::MAX);
+            let place = near.get(folder(&path)).copied().unwrap_or(usize::MAX);
             out.push((place, Ranked::unmatched(path, hash, lowest)));
         }
     }
@@ -385,7 +387,11 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
 }
 
 /// Functions of the ranked files with their signals, in file and line order.
-fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec<Function>> {
+fn candidates(
+    conn: &Connection,
+    ranking: &Ranking,
+    clues: &Clues,
+) -> Result<(Vec<Function>, HashMap<String, String>)> {
     // In order, so that sums over them do not change from run to run.
     let mut names: Vec<&String> = clues.written.keys().collect();
     names.sort_unstable();
@@ -398,6 +404,9 @@ fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec
     let mut functions: Vec<Function> = Vec::new();
     let mut bags: Vec<Bag> = Vec::new();
     let mut files: Vec<File> = Vec::new();
+    let mut cached_bodies: HashMap<String, String> = HashMap::new();
+    let mut scratch_words: Vec<u64> = Vec::new();
+    let has_phrases = !clues.phrases.is_empty();
     let best = ranking.files.first().map_or(0.0, |f| f.score);
     let near = ranking.files.iter().take(12);
     let total: f32 = near.map(|f| (f.score - best).exp()).sum::<f32>().max(1e-6);
@@ -433,23 +442,27 @@ fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec
                     longest: 0,
                 };
                 for token in tokens(line) {
-                    if !known.contains_key(token) {
+                    let (terms, name) = if let Some(cached) = known.get(token) {
+                        cached
+                    } else {
                         let entry = (clues.answers(token), name_index.get(token).copied());
-                        known.insert(token.to_owned(), entry);
-                    }
-                    let (terms, name) = &known[token];
+                        known.entry(token.to_owned()).or_insert(entry)
+                    };
                     out.terms.extend(terms);
                     out.names.extend(name);
                     out.words += 1.0;
                 }
-                let words: Vec<u64> = plain(line).collect();
-                let mut run = 0;
-                for gram in words.windows(PHRASE) {
-                    if clues.phrases.contains(&hash(gram)) {
-                        run += 1;
-                        out.longest = out.longest.max(run);
-                    } else {
-                        run = 0;
+                if has_phrases {
+                    scratch_words.clear();
+                    scratch_words.extend(plain(line));
+                    let mut run = 0;
+                    for gram in scratch_words.windows(PHRASE) {
+                        if clues.phrases.contains(&hash(gram)) {
+                            run += 1;
+                            out.longest = out.longest.max(run);
+                        } else {
+                            run = 0;
+                        }
                     }
                 }
                 out
@@ -461,6 +474,7 @@ fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec
             functions: Vec::new(),
         };
         let role = file.signals[NOT_SOURCE];
+        let file_roles = role_of(&file.path);
         for (at, span) in spans.iter().enumerate() {
             if !callable(&span.kind) || span.start_line > lines.len() {
                 continue;
@@ -558,7 +572,7 @@ fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec
             signals[own::NAME_IN_TITLE] = flag(long && clues.title_names.contains(&name));
             signals[own::CLASS_IN_TITLE] =
                 flag(class.is_some_and(|c| clues.title_names.contains(c)));
-            signals[own::ROLE_SAMPLE..=own::ROLE_DECLARED].copy_from_slice(&role_of(&file.path));
+            signals[own::ROLE_SAMPLE..=own::ROLE_DECLARED].copy_from_slice(&file_roles);
             signals[own::OWN_SHARE] = share(bag.own_length, bag.length);
             group.functions.push(functions.len());
             functions.push(Function {
@@ -575,9 +589,10 @@ fn candidates(conn: &Connection, ranking: &Ranking, clues: &Clues) -> Result<Vec
             bags.push(bag);
         }
         files.push(group);
+        cached_bodies.insert(file.path.clone(), text);
     }
     weigh(clues, &names, &mut functions, &bags, &files);
-    Ok(functions)
+    Ok((functions, cached_bodies))
 }
 
 /// The signals that compare a function with the others.
@@ -830,7 +845,7 @@ pub(crate) fn examined(
     task: &str,
 ) -> Result<(Verdict, Closer)> {
     let clues = Clues::read(task, &ranking.query);
-    let functions = candidates(conn, ranking, &clues)?;
+    let (functions, cached_bodies) = candidates(conn, ranking, &clues)?;
     let alone = functions.iter().map(|f| dot(&f.signals, &ALONE));
     let mut scores: Vec<f32> = alone.collect();
     let place = |i: &usize| (&functions[*i].path, functions[*i].first);
@@ -841,7 +856,7 @@ pub(crate) fn examined(
     let mut order: Vec<usize> = (0..functions.len()).collect();
     order.sort_by(|a, b| by(&scores, a, b));
     let leading = &order[..order.len().min(CLOSER)];
-    let looked = closer::signals(conn, task, &functions, &scores, leading)?;
+    let looked = closer::signals(conn, task, &functions, &scores, leading, &cached_bodies)?;
     let looked: Closer = leading.iter().copied().zip(looked).collect();
     let after = looked
         .iter()

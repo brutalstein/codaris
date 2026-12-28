@@ -83,9 +83,9 @@ fetch() {
     url="$1"
     dest="$2"
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --proto '=https' --tlsv1.2 -o "$dest" "$url"
+        curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 -o "$dest" "$url"
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO "$dest" "$url"
+        wget -q --https-only --tries=3 -O "$dest" "$url"
     else
         printf 'findex-install: curl or wget is required.\n' >&2
         exit 1

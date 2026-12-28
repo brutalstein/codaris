@@ -29,7 +29,7 @@ pub use investigate::{
     MAX_BUDGET,
 };
 pub use lsp::import_lsp_snapshot;
-pub use resolve::{symbol_at, SymbolAtReport};
+pub use resolve::{symbol_at, symbol_at_in_db, SymbolAtReport};
 pub use scip_import::{import_scip, import_scip_bytes};
 pub use trace::{
     trace, trace_in_db, Answer, Definition, Question, Relationship, Row, MAX_ROWS, MAX_STEPS,
@@ -207,62 +207,64 @@ fn try_open(db: &Path) -> rusqlite::Result<Connection> {
     if version > RELATIONS_SCHEMA {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;")?;
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version > RELATIONS_SCHEMA {
-        return Err(rusqlite::Error::InvalidQuery);
-    }
-    tx.execute_batch(
-        "CREATE TABLE IF NOT EXISTS snapshot(
-            id INTEGER PRIMARY KEY CHECK(id = 1), source TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS evidence_files(
-            path TEXT PRIMARY KEY, digest TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS occurrences(
-            symbol TEXT NOT NULL, path TEXT NOT NULL, line INTEGER NOT NULL,
-            is_definition INTEGER NOT NULL CHECK(is_definition IN (0,1)),
-            PRIMARY KEY(symbol,path,line,is_definition)
-        );
-        CREATE INDEX IF NOT EXISTS occ_target ON occurrences(path,is_definition,symbol);
-        CREATE INDEX IF NOT EXISTS occ_symbol ON occurrences(symbol,is_definition,path);
-        CREATE TABLE IF NOT EXISTS symbol_provenance(
-            symbol TEXT PRIMARY KEY, source TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS semantic_sites(
-            symbol TEXT NOT NULL, path TEXT NOT NULL, line INTEGER NOT NULL,
-            column INTEGER NOT NULL, language TEXT NOT NULL,
-            kind TEXT NOT NULL CHECK(kind IN ('definition','import','reference')),
-            PRIMARY KEY(symbol,path,line,column,kind)
-        );
-        CREATE INDEX IF NOT EXISTS semantic_sites_symbol
-          ON semantic_sites(symbol,path,line);
-        CREATE TABLE IF NOT EXISTS semantic_links(
-            owner_symbol TEXT NOT NULL, target_symbol TEXT NOT NULL,
-            kind TEXT NOT NULL CHECK(kind IN
-              ('implements','reference_equivalence','type_definition','definition_alias')),
-            path TEXT NOT NULL, language TEXT NOT NULL,
-            PRIMARY KEY(owner_symbol,target_symbol,kind,path)
-        );
-        CREATE INDEX IF NOT EXISTS semantic_links_owner ON semantic_links(owner_symbol);",
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY;",
     )?;
-    if version < 3 {
-        tx.execute_batch(
-            "ALTER TABLE semantic_sites ADD COLUMN end_line INTEGER;
-            ALTER TABLE semantic_sites ADD COLUMN end_column INTEGER;
-            ALTER TABLE semantic_sites ADD COLUMN position_encoding INTEGER NOT NULL DEFAULT 0;",
-        )?;
-    }
-    tx.execute_batch(
-        "CREATE INDEX IF NOT EXISTS semantic_sites_position ON semantic_sites(path,line,column);",
-    )?;
-    // A schema-0/legacy snapshot cannot provide typed information until
-    // explicitly reimported. Its existing untyped impact evidence is preserved.
     if version < RELATIONS_SCHEMA {
-        tx.execute_batch(&format!("PRAGMA user_version = {RELATIONS_SCHEMA};"))?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version > RELATIONS_SCHEMA {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        if version < RELATIONS_SCHEMA {
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS snapshot(
+                    id INTEGER PRIMARY KEY CHECK(id = 1), source TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS evidence_files(
+                    path TEXT PRIMARY KEY, digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS occurrences(
+                    symbol TEXT NOT NULL, path TEXT NOT NULL, line INTEGER NOT NULL,
+                    is_definition INTEGER NOT NULL CHECK(is_definition IN (0,1)),
+                    PRIMARY KEY(symbol,path,line,is_definition)
+                );
+                CREATE INDEX IF NOT EXISTS occ_target ON occurrences(path,is_definition,symbol);
+                CREATE INDEX IF NOT EXISTS occ_symbol ON occurrences(symbol,is_definition,path);
+                CREATE TABLE IF NOT EXISTS symbol_provenance(
+                    symbol TEXT PRIMARY KEY, source TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS semantic_sites(
+                    symbol TEXT NOT NULL, path TEXT NOT NULL, line INTEGER NOT NULL,
+                    column INTEGER NOT NULL, language TEXT NOT NULL,
+                    kind TEXT NOT NULL CHECK(kind IN ('definition','import','reference')),
+                    PRIMARY KEY(symbol,path,line,column,kind)
+                );
+                CREATE INDEX IF NOT EXISTS semantic_sites_symbol
+                  ON semantic_sites(symbol,path,line);
+                CREATE TABLE IF NOT EXISTS semantic_links(
+                    owner_symbol TEXT NOT NULL, target_symbol TEXT NOT NULL,
+                    kind TEXT NOT NULL CHECK(kind IN
+                      ('implements','reference_equivalence','type_definition','definition_alias')),
+                    path TEXT NOT NULL, language TEXT NOT NULL,
+                    PRIMARY KEY(owner_symbol,target_symbol,kind,path)
+                );
+                CREATE INDEX IF NOT EXISTS semantic_links_owner ON semantic_links(owner_symbol);",
+            )?;
+            if version < 3 {
+                tx.execute_batch(
+                    "ALTER TABLE semantic_sites ADD COLUMN end_line INTEGER;
+                    ALTER TABLE semantic_sites ADD COLUMN end_column INTEGER;
+                    ALTER TABLE semantic_sites ADD COLUMN position_encoding INTEGER NOT NULL DEFAULT 0;",
+                )?;
+            }
+            tx.execute_batch(
+                "CREATE INDEX IF NOT EXISTS semantic_sites_position ON semantic_sites(path,line,column);",
+            )?;
+            tx.execute_batch(&format!("PRAGMA user_version = {RELATIONS_SCHEMA};"))?;
+        }
+        tx.commit()?;
     }
-    tx.commit()?;
     Ok(conn)
 }
 fn project_file(project: &Path, relative: &Path) -> Result<(String, PathBuf)> {
@@ -328,14 +330,18 @@ fn admitted(project: &Path, db: &Connection, raw: &str) -> Result<Evidence> {
         lines: source_lines(source).count(),
     })
 }
-fn prepare(project: &Path) -> Result<Connection> {
-    // Scan performs .gitignore / hidden / binary / secrets checks consistently.
-    findex_index::synchronize(project)?;
-    let index = storage_dir(project)?.join("index.sqlite3");
+pub(crate) fn open_index_ro(index: &Path) -> Result<Connection> {
     Ok(Connection::open_with_flags(
         index,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?)
+}
+
+fn prepare(project: &Path) -> Result<Connection> {
+    // Scan performs .gitignore / hidden / binary / secrets checks consistently.
+    findex_index::synchronize(project)?;
+    let index = storage_dir(project)?.join("index.sqlite3");
+    open_index_ro(&index)
 }
 fn persist(
     project: &Path,
@@ -590,6 +596,22 @@ pub fn symbol_evidence(project: &Path, symbol: &str, limit: usize) -> Result<Sym
     symbol_evidence_in_db(project, symbol, limit, &indexed, &conn)
 }
 
+/// Exact-symbol lookup against an already-reconciled lexical index (watcher-backed MCP).
+pub fn symbol_evidence_at_index(
+    project: &Path,
+    index: &Path,
+    symbol: &str,
+    limit: usize,
+) -> Result<SymbolEvidenceReport> {
+    if symbol.is_empty() || symbol.len() > MAX_SYMBOL_LENGTH || symbol.chars().any(char::is_control)
+    {
+        return Err("invalid semantic symbol identity".into());
+    }
+    let indexed = open_index_ro(index)?;
+    let conn = open(project)?;
+    symbol_evidence_in_db(project, symbol, limit, &indexed, &conn)
+}
+
 /// Load symbol sites for a given symbol, filtering by admission and hash verification.
 fn load_symbol_sites(
     conn: &Connection,
@@ -776,7 +798,20 @@ fn symbol_evidence_in_db(
 /// Breadth-first *file* impact. A link means "this file references a symbol
 /// defined in that file"; no exact invocation, execution, or impact guarantee.
 pub fn impact(project: &Path, relative: &Path, depth: usize, limit: usize) -> Result<ImpactReport> {
-    let accepted_files = prepare(project)?;
+    findex_index::synchronize(project)?;
+    let index = storage_dir(project)?.join("index.sqlite3");
+    impact_in_db(project, &index, relative, depth, limit)
+}
+
+/// File impact against an already-reconciled lexical index (watcher-backed MCP).
+pub fn impact_in_db(
+    project: &Path,
+    index: &Path,
+    relative: &Path,
+    depth: usize,
+    limit: usize,
+) -> Result<ImpactReport> {
+    let accepted_files = open_index_ro(index)?;
     let (changed, _) = project_file(project, relative)?;
     let conn = open(project)?;
     let origin: Option<String> = conn
@@ -784,7 +819,7 @@ pub fn impact(project: &Path, relative: &Path, depth: usize, limit: usize) -> Re
         .optional()?;
     let Some(source) = origin else {
         if findex_semantics::supported(&changed) {
-            return trace::impact_from_source(project, relative, depth, limit);
+            return trace::impact_from_source_in_db(project, index, relative, depth, limit);
         }
         return Err("no semantic snapshot: import SCIP or captured LSP references first".into());
     };
@@ -902,6 +937,17 @@ pub fn blast_radius(
     impact(project, relative, depth, limit)
 }
 
+/// Blast radius against an already-reconciled lexical index (watcher-backed MCP).
+pub fn blast_radius_in_db(
+    project: &Path,
+    index: &Path,
+    relative: &Path,
+    depth: usize,
+    limit: usize,
+) -> Result<ImpactReport> {
+    impact_in_db(project, index, relative, depth, limit)
+}
+
 /// Which project files have stale semantic evidence since the last import.
 /// A file is stale when its source hash changed or it is no longer admitted
 /// by the scanner (ignored, deleted, sensitive, etc.). Callers should
@@ -922,7 +968,14 @@ pub struct StaleSemanticReport {
 /// Scan all files with semantic evidence and return those whose evidence is
 /// stale (source changed or no longer admitted). Does not modify the database.
 pub fn stale_semantic_report(project: &Path) -> Result<StaleSemanticReport> {
-    let indexed = prepare(project)?;
+    findex_index::synchronize(project)?;
+    let index = storage_dir(project)?.join("index.sqlite3");
+    stale_semantic_report_in_db(project, &index)
+}
+
+/// Stale semantic evidence report against an already-reconciled lexical index.
+pub fn stale_semantic_report_in_db(project: &Path, index: &Path) -> Result<StaleSemanticReport> {
+    let indexed = open_index_ro(index)?;
     let conn = open(project)?;
     let mut rows: Vec<(String, String)> = Vec::new();
     {

@@ -8,7 +8,7 @@ use findex_semantics::query::Tier;
 use findex_semantics::{supported, LinkKind, Program, Source};
 use rusqlite::{params, Connection};
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Sender};
@@ -71,7 +71,6 @@ impl Source for Indexed {
 }
 
 struct Engine {
-    database: PathBuf,
     conn: Rc<Connection>,
     /// Changes whenever another connection commits.
     version: i64,
@@ -83,7 +82,44 @@ struct Engine {
 /// Opens what a compiler's index knows. Runs on the worker, next to the parsed files.
 pub type Snapshot = Box<dyn FnOnce() -> Result<Rc<Compiled>> + Send>;
 
-type Job = Box<dyn FnOnce(&mut Option<Engine>) + Send>;
+/// Bounded number of simultaneously cached project engines on the worker thread.
+const MAX_CACHED_ENGINES: usize = 3;
+
+struct EnginePool {
+    tick: u64,
+    engines: HashMap<PathBuf, (u64, Engine)>,
+}
+
+impl EnginePool {
+    fn new() -> Self {
+        Self {
+            tick: 0,
+            engines: HashMap::new(),
+        }
+    }
+
+    fn take(&mut self, database: &Path) -> Option<Engine> {
+        self.engines.remove(database).map(|(_, engine)| engine)
+    }
+
+    fn put(&mut self, database: PathBuf, engine: Engine) {
+        self.tick = self.tick.wrapping_add(1);
+        let now = self.tick;
+        if self.engines.len() >= MAX_CACHED_ENGINES && !self.engines.contains_key(&database) {
+            if let Some(oldest) = self
+                .engines
+                .iter()
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(k, _)| k.clone())
+            {
+                self.engines.remove(&oldest);
+            }
+        }
+        self.engines.insert(database, (now, engine));
+    }
+}
+
+type Job = Box<dyn FnOnce(&mut EnginePool) + Send>;
 
 /// Types and syntax are walked recursively, deeper than a default thread stack
 /// allows on some platforms. Try bounded stack sizes in descending order so
@@ -101,9 +137,9 @@ fn worker() -> std::io::Result<Sender<Job>> {
             .name("findex-semantics".to_owned())
             .stack_size(stack)
             .spawn(move || {
-                let mut engine = None;
+                let mut pool = EnginePool::new();
                 for job in waiting {
-                    job(&mut engine);
+                    job(&mut pool);
                 }
             })
             .is_ok()
@@ -115,9 +151,9 @@ fn worker() -> std::io::Result<Sender<Job>> {
     std::thread::Builder::new()
         .name("findex-semantics".to_owned())
         .spawn(move || {
-            let mut engine = None;
+            let mut pool = EnginePool::new();
             for job in waiting {
-                job(&mut engine);
+                job(&mut pool);
             }
         })?;
     Ok(jobs)
@@ -129,7 +165,11 @@ fn admitted(conn: &Connection) -> Result<BTreeMap<String, String>> {
     let mut files = BTreeMap::new();
     for row in rows {
         let (path, hash) = row?;
-        if supported(&path) || path.ends_with(".json") {
+        if supported(&path)
+            || path.ends_with(".json")
+            || path.ends_with("pyproject.toml")
+            || path.ends_with("setup.cfg")
+        {
             files.insert(path, hash);
         }
     }
@@ -170,17 +210,21 @@ pub fn ask<T: Send + 'static>(
 const STOPPED: &str = "static analysis stopped before it had an answer";
 
 fn run<T>(
-    slot: &mut Option<Engine>,
+    pool: &mut EnginePool,
     project: &Path,
     database: &Path,
     compiled: Option<Snapshot>,
     question: impl FnOnce(&mut Program) -> T,
 ) -> Result<T> {
     let compiled = compiled.map(|open| open()).transpose()?;
-    let old = slot.take().filter(|e| e.database == database);
+    let old = pool.take(database);
     let conn = match &old {
         Some(engine) => engine.conn.clone(),
-        None => Rc::new(connect(database)?),
+        None => {
+            let conn = connect(database)?;
+            let _ = conn.execute_batch("PRAGMA mmap_size=268435456; PRAGMA temp_store=MEMORY;");
+            Rc::new(conn)
+        }
     };
     let version: i64 = conn.query_row("PRAGMA data_version", [], |row| row.get(0))?;
     let assisted = compiled.is_some();
@@ -201,7 +245,6 @@ fn run<T>(
                 None => Program::new(source.clone()),
             };
             Engine {
-                database: database.to_path_buf(),
                 conn,
                 version,
                 source,
@@ -212,7 +255,7 @@ fn run<T>(
     };
     let answer = question(&mut engine.program);
     if engine.program.held() <= MAX_HELD {
-        *slot = Some(engine);
+        pool.put(database.to_path_buf(), engine);
     }
     Ok(answer)
 }

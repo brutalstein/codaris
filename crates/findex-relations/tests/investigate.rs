@@ -126,12 +126,8 @@ fn only_the_kinds_asked_for_are_followed() {
 #[test]
 fn no_path_is_made_up() {
     let dir = sample();
-    // The other way round, between strangers, and past the depth.
-    for (from, to) in [
-        ("Service.persist", "handle"),
-        ("unrelated", "write_row"),
-        ("write_row", "write_file"),
-    ] {
+    // Clean negatives with zero unresolved/dynamic calls stay marked complete.
+    for (from, to) in [("unrelated", "write_row"), ("write_row", "write_file")] {
         let found = ask(dir.path(), from, to);
         assert!(found.paths.is_empty(), "{from} {to}: {:?}", ways(&found));
         assert!(
@@ -140,6 +136,15 @@ fn no_path_is_made_up() {
             found.notes
         );
     }
+    // `Service.persist` reaches `retry(callback)` which invokes a dynamic `callback()`,
+    // so an absent path must be marked incomplete rather than falsely claiming full coverage.
+    let dynamic = ask(dir.path(), "Service.persist", "handle");
+    assert!(dynamic.paths.is_empty());
+    assert!(
+        !dynamic.searched_every_known_step,
+        "dynamic callback barrier must mark missing path incomplete: {:?}",
+        dynamic.notes
+    );
     let mut near = between("handle", "write_file");
     near.depth = 3;
     assert!(investigate(dir.path(), &near)
@@ -277,4 +282,72 @@ fn a_long_path_keeps_to_a_small_budget() {
             "{budget}\n{text}"
         );
     }
+}
+
+#[test]
+fn intermediate_opaque_steps_mark_missing_paths_incomplete() {
+    let dir = tempdir().expect("project");
+    write(
+        dir.path(),
+        "opaque.ts",
+        "export function target(): number { return 1; }\n\
+         export function mid(): number { return target(); }\n\
+         export function viaUntyped(box: any): number { return box.mid(); }\n\
+         export function viaUnresolvedPass(box: any): any { return box.handler; }\n\
+         export function cleanStart(): number { return 2; }\n",
+    );
+    let untyped = ask(dir.path(), "viaUntyped", "target");
+    assert!(untyped.paths.is_empty());
+    assert!(!untyped.searched_every_known_step);
+    assert!(untyped
+        .notes
+        .iter()
+        .any(|n| n.contains("could hide a path")));
+
+    let pass = ask(dir.path(), "viaUnresolvedPass", "target");
+    assert!(pass.paths.is_empty());
+    assert!(!pass.searched_every_known_step);
+
+    let clean = ask(dir.path(), "cleanStart", "target");
+    assert!(clean.paths.is_empty());
+    assert!(clean.searched_every_known_step);
+}
+
+#[test]
+fn dispatch_handles_abstract_interfaces_pyi_twins_and_common_method_names() {
+    let dir = tempdir().expect("project");
+    // 1. Abstract class implementing interface without redeclaring the method.
+    write(
+        dir.path(),
+        "iface.ts",
+        "export function sinkA(): void {}\n\
+         export interface Runner { execute(): void; }\n\
+         export abstract class BaseRunner implements Runner {}\n\
+         export class ConcreteRunner extends BaseRunner { execute(): void { sinkA(); } }\n\
+         export function startRunner(r: Runner): void { r.execute(); }\n",
+    );
+    let iface = ask(dir.path(), "startRunner", "sinkA");
+    assert!(
+        !iface.paths.is_empty(),
+        "abstract-implements-interface dispatch"
+    );
+
+    // 2. Python .py / .pyi stub twin override.
+    write(
+        dir.path(),
+        "stubpkg/__init__.py",
+        "class Base:\n    def evict(self, k: str) -> None:\n        pass\n\ndef kick(b: Base, k: str) -> None:\n    b.evict(k)\n",
+    );
+    write(
+        dir.path(),
+        "stubpkg/__init__.pyi",
+        "class Base:\n    def evict(self, k: str) -> None: ...\ndef kick(b: Base, k: str) -> None: ...\n",
+    );
+    write(
+        dir.path(),
+        "app.py",
+        "from stubpkg import Base\ndef sink_py() -> int:\n    return 1\nclass Sub(Base):\n    def evict(self, k: str) -> None:\n        sink_py()\n",
+    );
+    let stub = ask(dir.path(), "kick", "sink_py");
+    assert!(!stub.paths.is_empty(), "py/pyi stub twin dispatch");
 }

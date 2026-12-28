@@ -1,7 +1,7 @@
 //! Resolve an imported semantic identity from a hash-verified source position.
 use super::{
-    currently_admitted, open, prepare, project_file, symbol_evidence_in_db, verify_path, Result,
-    SymbolEvidenceReport, MAX_TYPED_RESULTS,
+    currently_admitted, open, open_index_ro, prepare, project_file, symbol_evidence_in_db,
+    verify_path, Result, SymbolEvidenceReport, MAX_TYPED_RESULTS,
 };
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
@@ -56,6 +56,33 @@ pub fn symbol_at(
         return Err("invalid UTF-8 source position".into());
     }
     let indexed = prepare(project)?;
+    symbol_at_with_index(project, &indexed, relative, line, column, limit)
+}
+
+/// Position-based semantic identity lookup against an already-reconciled lexical index.
+pub fn symbol_at_in_db(
+    project: &Path,
+    index: &Path,
+    relative: &Path,
+    line: usize,
+    column: usize,
+    limit: usize,
+) -> Result<SymbolAtReport> {
+    if line == 0 || column > super::MAX_SOURCE_BYTES as usize {
+        return Err("invalid UTF-8 source position".into());
+    }
+    let indexed = open_index_ro(index)?;
+    symbol_at_with_index(project, &indexed, relative, line, column, limit)
+}
+
+fn symbol_at_with_index(
+    project: &Path,
+    indexed: &rusqlite::Connection,
+    relative: &Path,
+    line: usize,
+    column: usize,
+    limit: usize,
+) -> Result<SymbolAtReport> {
     let (path, full) = project_file(project, relative)?;
     let bytes = fs::read(full)?;
     if bytes.len() as u64 > super::MAX_SOURCE_BYTES || bytes.contains(&0) {
@@ -90,7 +117,7 @@ pub fn symbol_at(
         return Ok(report);
     };
     if blake3::hash(&bytes).to_hex().as_str() != digest
-        || !currently_admitted(&indexed, &report.path, &digest)
+        || !currently_admitted(indexed, &report.path, &digest)
     {
         report.resolution = "stale";
         report.stale_evidence_discarded = 1;
@@ -182,7 +209,7 @@ pub fn symbol_at(
         "resolved"
     };
     if report.resolution == "resolved" {
-        let evidence = symbol_evidence_in_db(project, &report.symbols[0], max, &indexed, &tx)?;
+        let evidence = symbol_evidence_in_db(project, &report.symbols[0], max, indexed, &tx)?;
         report.truncated |= evidence.truncated;
         report.stale_evidence_discarded += evidence.stale_evidence_discarded;
         report.evidence = Some(evidence);

@@ -10,8 +10,9 @@ mod parts;
 mod render;
 mod words;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use findex_core::storage_dir;
 use rusqlite::{params, Connection};
@@ -227,17 +228,157 @@ impl Reader<'_> {
     }
 }
 
+const MAX_CACHED_MODELS: usize = 4;
+
+struct CachedModel {
+    graph: Graph,
+    parts: Vec<Part>,
+    home: Vec<Option<usize>>,
+    ids: Vec<String>,
+    folders: BTreeSet<String>,
+    words: Words,
+    between: BTreeMap<(usize, usize), Vec<usize>>,
+    cycles: Vec<Vec<String>>,
+}
+
+struct ArchCacheEntry {
+    identity: Option<crate::DbIdentity>,
+    data_version: i64,
+    write_epoch: u64,
+    last_used: u64,
+    model: Arc<CachedModel>,
+}
+
+struct ArchCache {
+    tick: u64,
+    entries: HashMap<PathBuf, ArchCacheEntry>,
+}
+
+static ARCH_CACHE: OnceLock<Mutex<ArchCache>> = OnceLock::new();
+
+fn arch_cache() -> &'static Mutex<ArchCache> {
+    ARCH_CACHE.get_or_init(|| {
+        Mutex::new(ArchCache {
+            tick: 0,
+            entries: HashMap::new(),
+        })
+    })
+}
+
+fn load_or_build_model(database: &Path, conn: &Connection) -> Result<Arc<CachedModel>> {
+    let identity = crate::db_identity(database);
+    let data_version: i64 = conn.query_row("PRAGMA data_version", [], |row| row.get(0))?;
+    let epoch = crate::write_epoch();
+    {
+        let mut cache = arch_cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cache.tick = cache.tick.wrapping_add(1);
+        let now = cache.tick;
+        if let Some(entry) = cache.entries.get_mut(database) {
+            if identity.is_some()
+                && entry.identity == identity
+                && entry.data_version == data_version
+                && entry.write_epoch == epoch
+            {
+                entry.last_used = now;
+                return Ok(entry.model.clone());
+            }
+        }
+    }
+
+    let graph = Graph::read(conn)?;
+    let parts = parts_of(&graph);
+    let home = homes(&graph, &parts);
+    let folders_ref: BTreeSet<&str> = graph
+        .files
+        .iter()
+        .flat_map(|p| p.match_indices('/').map(|(at, _)| &p[..at]))
+        .collect();
+    let words = Words::read(conn, &graph, &folders_ref)?;
+    let folders: BTreeSet<String> = folders_ref.into_iter().map(str::to_owned).collect();
+    let ids: Vec<String> = parts
+        .iter()
+        .map(|p| match (p.dir.as_str(), p.loose) {
+            ("", _) => ".".to_owned(),
+            (dir, false) => dir.to_owned(),
+            (dir, true) => format!("{dir}/*"),
+        })
+        .collect();
+    let mut between: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    for (edge_idx, edge) in graph
+        .edges
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| !graph.tests[e.from] && !graph.tests[e.to])
+    {
+        if let (Some(a), Some(b)) = (home[edge.from], home[edge.to]) {
+            if a != b {
+                between.entry((a, b)).or_default().push(edge_idx);
+            }
+        }
+    }
+    let arrows: Vec<(usize, usize)> = between
+        .iter()
+        .filter(|(_, edge_idxs)| edge_idxs.iter().any(|&i| graph.edges[i].kind != Kind::Type))
+        .map(|(pair, _)| *pair)
+        .collect();
+    let cycles = circles(parts.len(), &arrows)
+        .into_iter()
+        .map(|all| all.into_iter().map(|i| ids[i].clone()).collect())
+        .collect();
+    let model = Arc::new(CachedModel {
+        graph,
+        parts,
+        home,
+        ids,
+        folders,
+        words,
+        between,
+        cycles,
+    });
+    let mut cache = arch_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    cache.tick = cache.tick.wrapping_add(1);
+    let now = cache.tick;
+    if cache.entries.len() >= MAX_CACHED_MODELS && !cache.entries.contains_key(database) {
+        if let Some(oldest) = cache
+            .entries
+            .iter()
+            .min_by_key(|(_, e)| e.last_used)
+            .map(|(k, _)| k.clone())
+        {
+            cache.entries.remove(&oldest);
+        }
+    }
+    cache.entries.insert(
+        database.to_path_buf(),
+        ArchCacheEntry {
+            identity,
+            data_version,
+            write_epoch: epoch,
+            last_used: now,
+            model: model.clone(),
+        },
+    );
+    Ok(model)
+}
+
 /// Describes a project from an index that is already up to date.
 pub fn architecture_in_db(
     project: &Path,
     database: &Path,
     request: &Request,
 ) -> Result<Architecture> {
-    let conn = crate::connect(database)?;
+    let cached = crate::cached_connect(database)?;
+    let conn = cached
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // One view of the index for the whole answer, also while another process writes to it.
     conn.execute_batch("BEGIN DEFERRED")?;
     let answer = describe(project, database, &conn, request);
-    conn.execute_batch("COMMIT")?;
+    let _ = conn.execute_batch("COMMIT");
     answer
 }
 
@@ -247,28 +388,18 @@ fn describe(
     conn: &Connection,
     request: &Request,
 ) -> Result<Architecture> {
-    let graph = Graph::read(conn)?;
-    let parts = parts_of(&graph);
-    let home = homes(&graph, &parts);
+    let model = load_or_build_model(database, conn)?;
+    let graph = &model.graph;
+    let parts = &model.parts;
+    let home = &model.home;
+    let ids = &model.ids;
+    let words = &model.words;
+    let folders: BTreeSet<&str> = model.folders.iter().map(String::as_str).collect();
     let mut reader = Reader {
         root: project.canonicalize()?,
         conn,
         checked: BTreeMap::new(),
     };
-    let folders: BTreeSet<&str> = graph
-        .files
-        .iter()
-        .flat_map(|p| p.match_indices('/').map(|(at, _)| &p[..at]))
-        .collect();
-    let words = Words::read(conn, &graph, &folders)?;
-    let ids: Vec<String> = parts
-        .iter()
-        .map(|p| match (p.dir.as_str(), p.loose) {
-            ("", _) => ".".to_owned(),
-            (dir, false) => dir.to_owned(),
-            (dir, true) => format!("{dir}/*"),
-        })
-        .collect();
 
     let mut chosen = Chosen::default();
     if let Some(about) = request
@@ -277,39 +408,24 @@ fn describe(
         .map(str::trim)
         .filter(|a| !a.is_empty())
     {
-        chosen = named(about, &graph, &parts, &ids, &home, &folders);
+        chosen = named(about, graph, parts, ids, home, &folders);
         if chosen.parts.is_empty() {
-            chosen = guessed(
-                about, database, &graph, &parts, &ids, &home, &folders, &words,
-            )?;
+            chosen = guessed(about, conn, graph, parts, ids, home, &folders, words)?;
         }
     }
     let focus: BTreeSet<usize> = chosen.parts.iter().copied().collect();
 
-    // Edges between parts, tests left out on both sides.
-    let mut between: BTreeMap<(usize, usize), Vec<&Edge>> = BTreeMap::new();
-    for edge in graph
-        .edges
-        .iter()
-        .filter(|e| !graph.tests[e.from] && !graph.tests[e.to])
-    {
-        if let (Some(a), Some(b)) = (home[edge.from], home[edge.to]) {
-            if a != b {
-                between.entry((a, b)).or_default().push(edge);
-            }
-        }
-    }
     let mut dependencies = Vec::new();
-    for ((a, b), edges) in &between {
+    for ((a, b), edge_idxs) in &model.between {
         let wanted = focus.is_empty()
             || focus.contains(a) && request.direction != Direction::UsedBy
             || focus.contains(b) && request.direction != Direction::Uses;
         if !wanted {
             continue;
         }
-        let files: BTreeSet<usize> = edges.iter().map(|e| e.from).collect();
+        let files: BTreeSet<usize> = edge_idxs.iter().map(|&i| graph.edges[i].from).collect();
         // The lines that name most stand for the others.
-        let mut best: Vec<&&Edge> = edges.iter().collect();
+        let mut best: Vec<&Edge> = edge_idxs.iter().map(|&i| &graph.edges[i]).collect();
         best.sort_by_key(|e| {
             (
                 e.kind != Kind::Import,
@@ -342,8 +458,8 @@ fn describe(
             from: ids[*a].clone(),
             to: ids[*b].clone(),
             files: files.len(),
-            imports: edges.len(),
-            types_only: edges.iter().all(|e| e.kind == Kind::Type),
+            imports: edge_idxs.len(),
+            types_only: edge_idxs.iter().all(|&i| graph.edges[i].kind == Kind::Type),
             evidence,
         });
     }
@@ -356,28 +472,18 @@ fn describe(
     let mut components = Vec::new();
     for (index, part) in parts.iter().enumerate() {
         components.push(component(
-            &graph,
-            &parts,
+            graph,
+            parts,
             index,
-            &ids,
-            &home,
-            &words,
+            ids,
+            home,
+            words,
             &mut reader,
             focus.contains(&index),
             &chosen,
         )?);
         debug_assert_eq!(part.files.len(), components[index].files);
     }
-    let real = |edges: &Vec<&Edge>| edges.iter().any(|e| e.kind != Kind::Type);
-    let arrows: Vec<(usize, usize)> = between
-        .iter()
-        .filter(|(_, edges)| real(edges))
-        .map(|(pair, _)| *pair)
-        .collect();
-    let cycles = circles(parts.len(), &arrows)
-        .into_iter()
-        .map(|all| all.into_iter().map(|i| ids[i].clone()).collect())
-        .collect();
     Ok(Architecture {
         snapshot: graph.snapshot.clone(),
         source_files: graph.tests.iter().filter(|t| !**t).count(),
@@ -385,8 +491,8 @@ fn describe(
         packages: graph.packages.clone(),
         components,
         dependencies,
-        cycles,
-        decisions: words.decisions,
+        cycles: model.cycles.clone(),
+        decisions: words.decisions.clone(),
         matches: chosen.matches,
         likely_files: chosen.files,
         about: chosen.parts.iter().map(|i| ids[*i].clone()).collect(),
@@ -499,7 +605,7 @@ fn terms(text: &str) -> BTreeSet<String> {
 #[allow(clippy::too_many_arguments)]
 fn guessed(
     question: &str,
-    database: &Path,
+    conn: &Connection,
     graph: &Graph,
     parts: &[Part],
     ids: &[String],
@@ -516,7 +622,7 @@ fn guessed(
         .map(|(i, p)| (p.as_str(), i))
         .collect();
     let mut matches = Vec::new();
-    let (likely, mut files) = crate::locate::likely_places(database, question, 60)?;
+    let (likely, mut files) = crate::locate::likely_places_in_conn(conn, question, 60)?;
     files.truncate(MAX_FILES);
     for (rank, one) in likely.into_iter().enumerate() {
         let part = place.get(one.path.as_str()).and_then(|f| home[*f]);

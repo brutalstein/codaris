@@ -176,6 +176,88 @@ impl Program {
                             }
                         }
                     }
+                    // Declaration file constant with a callable type (`export declare const fn: FnType`):
+                    // resolve to the sibling JS definition when present, or the callable signature.
+                    if fixed && var.value.is_none() && var.ty.is_some() && !self.is_py(*file) {
+                        let path_str = self.files[*file as usize].path.to_string();
+                        let js_twin = path_str
+                            .strip_suffix(".d.ts")
+                            .map(|b| format!("{b}.js"))
+                            .or_else(|| path_str.strip_suffix(".d.mts").map(|b| format!("{b}.mjs")))
+                            .or_else(|| {
+                                path_str.strip_suffix(".d.cts").map(|b| format!("{b}.cjs"))
+                            });
+                        if path_str.ends_with(".d.ts")
+                            || path_str.ends_with(".d.mts")
+                            || path_str.ends_with(".d.cts")
+                        {
+                            let ty = self.hit_type(hit);
+                            let callable = match &ty {
+                                Ty::Func(..) => true,
+                                Ty::Inst(d, _) if !self.is_lib(d.0) => {
+                                    self.linear(*d).iter().any(|(base, _)| {
+                                        base.0 != OUTSIDE
+                                            && self
+                                                .def(*base)
+                                                .members
+                                                .iter()
+                                                .any(|m| matches!(m.kind, MemberKind::Call(_)))
+                                    })
+                                }
+                                _ => false,
+                            };
+                            if callable {
+                                let var_name: String = self.files[*file as usize].source
+                                    [*at as usize..]
+                                    .chars()
+                                    .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$')
+                                    .collect();
+                                if let Some(js_path) =
+                                    js_twin.filter(|p| self.project.has(p) && !var_name.is_empty())
+                                {
+                                    if let Some(js_file) = self.load(&js_path) {
+                                        let sym = self.names.id(&var_name);
+                                        let js_hits = self.exported(
+                                            js_file,
+                                            sym,
+                                            Space::Value,
+                                            &mut HashSet::new(),
+                                        );
+                                        let before = found.targets.len();
+                                        for jh in &js_hits {
+                                            if let Slot::Def(def_at) = jh.slot {
+                                                self.add_target(def_at, found);
+                                            }
+                                        }
+                                        if found.targets.len() > before {
+                                            continue;
+                                        }
+                                    }
+                                }
+                                if let Ty::Func(sig_at, _) = ty {
+                                    self.add_target(sig_at, found);
+                                    continue;
+                                }
+                                if let Ty::Inst(d, _) = ty {
+                                    if let Some(call_def) =
+                                        self.linear(d).iter().find_map(|(base, _)| {
+                                            (base.0 != OUTSIDE).then(|| {
+                                                self.def(*base).members.iter().find_map(|m| match m
+                                                    .kind
+                                                {
+                                                    MemberKind::Call(sig) => Some((base.0, sig)),
+                                                    _ => None,
+                                                })
+                                            })?
+                                        })
+                                    {
+                                        self.add_target(call_def, found);
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     // `Setting = Meta("Setting", (Setting,), {})`: rebuilt under its own name.
                     let mut fixed = fixed;
                     if self.is_py(*file) && whole && !fixed && hits.len() == 1 {
@@ -284,9 +366,14 @@ impl Program {
         if parts.len() < 2 {
             return answer;
         }
+        let mut retry_steps: u32 = 0;
         for part in parts {
+            if retry_steps >= MAX_STEPS {
+                break;
+            }
             self.begin();
             self.expr_type(file, part);
+            retry_steps = retry_steps.saturating_add(self.steps);
         }
         let again = self.attempt(file, site);
         // Untyped code of thousands of lines gains nothing from it.
@@ -658,14 +745,23 @@ impl Program {
         }
     }
 
-    /// Nearest declarations of a method in each base and implemented interface.
+    /// Nearest declarations of a method in each base and implemented interface,
+    /// including interfaces implemented by ancestor/abstract classes.
     pub fn overridden(&mut self, class: At, name: Sym) -> Vec<At> {
         let mut out = Vec::new();
-        for base in self.base_types(class, true) {
-            for hit in self.find(&base, name) {
-                if let Slot::Def(at) = hit.slot {
-                    if !self.is_lib(at.0) {
-                        out.push(at);
+        let ancestors: Vec<At> = self
+            .linear(class)
+            .iter()
+            .map(|(at, _)| *at)
+            .filter(|at| at.0 != OUTSIDE)
+            .collect();
+        for ancestor in ancestors {
+            for base in self.base_types(ancestor, true) {
+                for hit in self.find(&base, name) {
+                    if let Slot::Def(at) = hit.slot {
+                        if !self.is_lib(at.0) && at != class {
+                            out.push(at);
+                        }
                     }
                 }
             }

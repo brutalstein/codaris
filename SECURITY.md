@@ -1,6 +1,6 @@
 # Security Policy
 
-Findex (version 0.2.0) is local-first developer tooling. **Do not assume that the initial 0.2.x release has undergone an independent third-party security audit.**
+Findex (version 0.3.0) is local-first developer tooling. **Do not assume that the 0.3.x release has undergone an independent third-party security audit.**
 
 ## Reporting Vulnerabilities
 
@@ -8,7 +8,7 @@ Please do **not** disclose proof-of-concept secrets or sensitive repository cont
 
 ## Supported Platforms & Versions
 
-Only the latest release receives security fixes (currently `0.2.x`). Release archives for **Windows (x64)**, **macOS (arm64 & x64)**, and **Linux (x64 & arm64)** are built by CI from a version tag after all test, lint, and supply-chain gates pass. Always verify downloads before execution:
+Only the latest release receives security fixes (currently `0.3.x`). Release archives for **Windows (x64)**, **macOS (arm64 & x64)**, and **Linux (x64 & arm64)** are built by CI from a version tag after all test, lint, and supply-chain gates pass. Always verify downloads before execution:
 
 ```sh
 sha256sum -c SHA256SUMS.txt --ignore-missing

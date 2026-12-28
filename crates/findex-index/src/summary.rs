@@ -4,16 +4,14 @@
 //! defines. It is derived from the indexed text: a missing or outdated row is recomputed.
 
 use crate::ranker::{last_segment, outline, passages, squashed, stem, stems};
-use crate::{camel_parts, is_busy, symbols, Result};
+use crate::{camel_parts, symbols, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::HashMap;
 
 /// Raise when the format or the way words are split changes.
 const REVISION: i64 = 3;
-/// Source read into memory at once while catching up.
-const MAX_BYTES_PER_BATCH: usize = 64 << 20;
 
-fn revision() -> i64 {
+pub(crate) fn revision() -> i64 {
     REVISION * 1000 + symbols::EXTRACTOR_REVISION
 }
 
@@ -31,6 +29,10 @@ pub(crate) struct Summary(Vec<u8>);
 const HEADER: usize = 7;
 
 impl Summary {
+    pub(crate) fn from_bytes(data: Vec<u8>) -> Self {
+        Self(data)
+    }
+
     fn at(&self, index: usize) -> u32 {
         let start = index * 4;
         self.0
@@ -140,6 +142,36 @@ fn token_keys(token: &str) -> Vec<u32> {
     keys
 }
 
+/// Owned-key variant used across files within a worker thread during indexing.
+pub(crate) fn summarize_owned(
+    text: &str,
+    names: &[String],
+    known: &mut HashMap<String, Vec<u32>>,
+) -> Summary {
+    let mut lengths = Vec::new();
+    let mut found: HashMap<(u32, u32), u32> = HashMap::new();
+    for (passage, (range, _)) in passages(text).into_iter().enumerate() {
+        let mut words = 0;
+        for token in text[range]
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|token| !token.is_empty())
+        {
+            let keys = if let Some(cached) = known.get(token) {
+                cached
+            } else {
+                let computed = token_keys(token);
+                known.entry(token.to_owned()).or_insert(computed)
+            };
+            words += keys.len() as u32;
+            for key in keys.iter() {
+                *found.entry((*key, passage as u32)).or_default() += 1;
+            }
+        }
+        lengths.push(words);
+    }
+    encode_summary(lengths, found, names)
+}
+
 /// `known` remembers the identifiers of earlier files: source repeats itself.
 fn summarize<'a>(
     text: &'a str,
@@ -162,6 +194,10 @@ fn summarize<'a>(
         }
         lengths.push(words);
     }
+    encode_summary(lengths, found, names)
+}
+
+fn encode_summary(lengths: Vec<u32>, found: HashMap<(u32, u32), u32>, names: &[String]) -> Summary {
     let mut found: Vec<_> = found.into_iter().collect();
     found.sort_unstable();
     let mut defined: Vec<u32> = names.iter().map(|name| key(last_segment(name))).collect();
@@ -201,6 +237,20 @@ fn summarize<'a>(
     Summary(data.into_iter().flat_map(u32::to_le_bytes).collect())
 }
 
+pub(crate) fn write_in_tx(
+    tx: &rusqlite::Transaction<'_>,
+    file_id: i64,
+    hash: &str,
+    summary: &Summary,
+) -> Result<()> {
+    tx.prepare_cached(
+        "INSERT OR REPLACE INTO summaries(file_id, hash, revision, data)
+         VALUES(?1, ?2, ?3, ?4)",
+    )?
+    .execute(params![file_id, hash, revision(), summary.0])?;
+    Ok(())
+}
+
 pub(crate) fn create_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS summaries(
@@ -214,96 +264,15 @@ pub(crate) fn create_schema(conn: &Connection) -> Result<()> {
 }
 
 struct Source {
-    id: i64,
-    hash: String,
     text: String,
     names: Vec<String>,
 }
 
-fn source(conn: &Connection, id: i64, path: &str, hash: String) -> Result<Source> {
+fn source(conn: &Connection, id: i64, path: &str) -> Result<Source> {
     let mut stmt = conn.prepare_cached("SELECT body FROM docs WHERE rowid = ?1")?;
     let text: String = stmt.query_row([id], |row| row.get(0))?;
     let names = outline(conn, path, &text)?;
-    Ok(Source {
-        id,
-        hash,
-        text,
-        names,
-    })
-}
-
-/// Summarize files that are new or changed.
-pub(crate) fn update(conn: &Connection) -> Result<()> {
-    let missing: Vec<(i64, String, String, usize)> = {
-        let mut stmt = conn.prepare_cached(
-            "SELECT f.id, f.path, f.hash, f.size_bytes FROM files f
-             LEFT JOIN summaries s ON s.file_id = f.id AND s.hash = f.hash AND s.revision = ?1
-             WHERE s.file_id IS NULL ORDER BY f.id",
-        )?;
-        let rows = stmt.query_map([revision()], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-        })?;
-        rows.collect::<std::result::Result<_, _>>()?
-    };
-    let mut batch = Vec::new();
-    let mut bytes = 0;
-    let last = missing.len();
-    for (index, (id, path, hash, size)) in missing.into_iter().enumerate() {
-        batch.push(source(conn, id, &path, hash)?);
-        bytes += size;
-        if bytes > MAX_BYTES_PER_BATCH || index + 1 == last {
-            match store(conn, &mut batch) {
-                // Another process is writing: questions compute what is missing.
-                Err(err) if is_busy(err.as_ref()) => return Ok(()),
-                other => other?,
-            }
-            bytes = 0;
-        }
-    }
-    Ok(())
-}
-
-fn store(conn: &Connection, batch: &mut Vec<Source>) -> Result<()> {
-    // Largest first and interleaved, so one worker does not get every big file.
-    batch.sort_by_key(|s| std::cmp::Reverse(s.text.len()));
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-    let sources = &*batch;
-    let done: Vec<(i64, &str, Summary)> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads.min(sources.len()))
-            .map(|worker| {
-                scope.spawn(move || {
-                    let mut known = HashMap::new();
-                    let mine = sources.iter().skip(worker).step_by(threads);
-                    mine.map(|s| {
-                        let summary = summarize(&s.text, &s.names, &mut known);
-                        (s.id, s.hash.as_str(), summary)
-                    })
-                    .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .flat_map(|w| {
-                w.join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
-    });
-    let tx = conn.unchecked_transaction()?;
-    {
-        // The hash must still be current: another process may have replaced the file.
-        let mut stmt = tx.prepare_cached(
-            "INSERT OR REPLACE INTO summaries(file_id, hash, revision, data)
-             SELECT id, hash, ?3, ?4 FROM files WHERE id = ?1 AND hash = ?2",
-        )?;
-        for (id, hash, summary) in &done {
-            stmt.execute(params![id, hash, revision(), summary.0])?;
-        }
-    }
-    tx.commit()?;
-    batch.clear();
-    Ok(())
+    Ok(Source { text, names })
 }
 
 /// The summary of one indexed file, computed here when none is stored.
@@ -317,7 +286,7 @@ pub(crate) fn load(conn: &Connection, id: i64, path: &str, hash: &str) -> Result
     {
         return Ok(Summary(data));
     }
-    let source = source(conn, id, path, hash.to_owned())?;
+    let source = source(conn, id, path)?;
     Ok(summarize(&source.text, &source.names, &mut HashMap::new()))
 }
 

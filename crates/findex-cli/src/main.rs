@@ -2,6 +2,7 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+mod completions;
 mod hook;
 mod look;
 
@@ -28,8 +29,13 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             print_help();
             return Ok(());
         }
-        "--version" | "version" => {
+        "--version" | "-V" | "version" => {
             println!("findex {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        "completions" => {
+            let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+            completions::run(&args)?;
             return Ok(());
         }
         "look" => {
@@ -400,7 +406,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 );
             }
         }
-        "doctor" => doctor(&project),
+        "doctor" => doctor(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "refresh-semantic" => {
             let report = findex_relations::stale_semantic_report(&project)?;
             println!(
@@ -420,13 +426,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 );
             }
         }
-        "status" | "stats" => {
-            println!("Project: {}", project.display());
-            println!("Index: {}", findex_core::storage_dir(&project)?.display());
-            println!(
-                "Token savings: not measured per session; study results are in docs/EVIDENCE.md"
-            );
-        }
+        "status" | "stats" => status(&project, args.map(|a| a.to_string_lossy().into_owned()))?,
         "forget" => {
             if args.next().is_some() {
                 return Err("usage: findex forget".into());
@@ -517,7 +517,88 @@ fn bundled_plugin_dir() -> Option<std::path::PathBuf> {
     })
 }
 
-fn doctor(project: &Path) {
+fn status(
+    project: &Path,
+    args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut as_json = false;
+    for arg in args {
+        match arg.as_str() {
+            "--json" => as_json = true,
+            _ => return Err("usage: findex status [--json]".into()),
+        }
+    }
+    let storage = findex_core::storage_dir(project)?;
+    let db = storage.join("index.sqlite3");
+    let index_exists = db.is_file();
+    let index_bytes = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
+    if as_json {
+        let payload = serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "project": findex_core::display_path(project),
+            "storage_dir": findex_core::display_path(&storage),
+            "index_exists": index_exists,
+            "index_bytes": index_bytes,
+            "token_savings": "not measured per session; study results are in docs/EVIDENCE.md",
+        });
+        println!("{}", serde_json::to_string_pretty(&payload)?);
+    } else {
+        println!("Project: {}", project.display());
+        println!("Index: {}", storage.display());
+        println!("Token savings: not measured per session; study results are in docs/EVIDENCE.md");
+    }
+    Ok(())
+}
+
+fn doctor(
+    project: &Path,
+    args: impl Iterator<Item = String>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut as_json = false;
+    for arg in args {
+        match arg.as_str() {
+            "--json" => as_json = true,
+            _ => return Err("usage: findex doctor [--json]".into()),
+        }
+    }
+    let storage = findex_core::storage_dir(project).ok();
+    let db = storage.as_ref().map(|d| d.join("index.sqlite3"));
+    let index_present = db.as_ref().is_some_and(|p| p.is_file());
+    let index_bytes = db
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let plugin_dir = bundled_plugin_dir();
+    let available = find_native_claude(project).is_some();
+    let api_key_set = env::var_os("ANTHROPIC_API_KEY").is_some();
+    let mut warnings = Vec::new();
+    if api_key_set {
+        warnings.push("ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
+    }
+    let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python static binder, optional imported SCIP/LSP references";
+    let limitations = "no live LSP service; typed call graphs cover TS/JS/Python only; see docs/EVIDENCE.md for measured results";
+
+    if as_json {
+        let payload = serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "os": env::consts::OS,
+            "arch": env::consts::ARCH,
+            "project_root": findex_core::display_path(project),
+            "storage_dir": storage.as_ref().map(|v| findex_core::display_path(v)),
+            "index_present": index_present,
+            "index_bytes": index_bytes,
+            "bundled_plugin_dir": plugin_dir.as_ref().map(|v| findex_core::display_path(v)),
+            "native_claude_found": available,
+            "anthropic_api_key_set": api_key_set,
+            "warnings": warnings,
+            "engine": engine,
+            "limitations": limitations,
+        });
+        println!("{}", serde_json::to_string_pretty(&payload)?);
+        return Ok(());
+    }
+
     println!(
         "Findex native diagnostics ({}/{})",
         env::consts::OS,
@@ -526,32 +607,29 @@ fn doctor(project: &Path) {
     println!("Project root: {}", findex_core::display_path(project));
     println!(
         "Local index storage: {}",
-        findex_core::storage_dir(project)
-            .map(|v| findex_core::display_path(&v))
-            .unwrap_or_else(|_| "unavailable".into())
+        storage
+            .as_ref()
+            .map(|v| findex_core::display_path(v))
+            .unwrap_or_else(|| "unavailable".into())
     );
     println!(
         "Bundled plugin: {}",
-        if let Some(dir) = bundled_plugin_dir() {
+        if let Some(dir) = plugin_dir {
             format!("present ({})", findex_core::display_path(&dir))
         } else {
             "missing (install via marketplace or release archive)".into()
         }
     );
-    let available = find_native_claude(project).is_some();
     println!(
         "Native Claude CLI ({CLAUDE_BIN_NAME}): {}",
         if available { "found" } else { "not found" }
     );
-    if env::var_os("ANTHROPIC_API_KEY").is_some() {
+    if api_key_set {
         eprintln!("WARNING: ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
     }
-    println!(
-        "Index engine: SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python static binder, optional imported SCIP/LSP references"
-    );
-    println!(
-        "Limitations: no live LSP service; typed call graphs cover TS/JS/Python only; see docs/EVIDENCE.md for measured results"
-    );
+    println!("Index engine: {engine}");
+    println!("Limitations: {limitations}");
+    Ok(())
 }
 
 const LOCATE_USAGE: &str = "usage: findex locate [--limit N] [--json] <report...>, or - to read the report from standard input";
@@ -716,12 +794,15 @@ fn print_help() {
     println!("  findex graph-symbol <symbol-id> Show imported definition/reference sites");
     println!("  findex graph-symbol --at <file> <line> <column> Resolve imported identity (1-based line, UTF-8 byte column)");
     println!("  findex refresh <paths...>       Refresh known relative files without a full scan");
-    println!("  findex doctor                   Check local integration and system");
-    println!("  findex status                   Show current project and index location");
+    println!("  findex doctor [--json]          Check local integration and system");
+    println!(
+        "  findex status [--json]          Show current project and index location (alias: stats)"
+    );
+    println!("  findex completions <shell>      Generate shell completions (bash, zsh, fish, powershell)");
     println!("  findex index-check              Verify index integrity");
     println!("  findex forget                   Delete this project's cached indexes");
     println!("  findex mcp                      Start MCP stdio server (for Claude plugin)");
-    println!("  findex version                  Print build version");
+    println!("  findex version | -V             Print build version");
 }
 
 /// Search explicit, absolute PATH directories only. Windows' default executable search

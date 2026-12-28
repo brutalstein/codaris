@@ -12,12 +12,29 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Repo = 'brutalstein/findex'
 
 $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
     'X64'   { 'x64' }
-    'Arm64' { 'arm64' }
+    'Arm64' {
+        Write-Warning 'Native Windows ARM64 archive is not published yet; installing Windows x64 binary (runs via Windows ARM64 emulation).'
+        'x64'
+    }
     default { throw "Unsupported Windows architecture: $_" }
+}
+
+function Invoke-FetchWithRetry {
+    param([string]$Uri, [string]$OutFile, [int]$Attempts = 3)
+    for ($i = 1; $i -le $Attempts; $i++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+            return
+        } catch {
+            if ($i -eq $Attempts) { throw }
+            Start-Sleep -Seconds (2 * $i)
+        }
+    }
 }
 
 $archiveName = "findex-windows-$arch.zip"
@@ -38,8 +55,8 @@ try {
     $checksumPath = Join-Path $tmp $checksumName
 
     Write-Host "Downloading $archiveName ($Version)..."
-    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$archiveName" -OutFile $archivePath
-    Invoke-WebRequest -UseBasicParsing -Uri "$baseUrl/$checksumName" -OutFile $checksumPath
+    Invoke-FetchWithRetry -Uri "$baseUrl/$archiveName" -OutFile $archivePath
+    Invoke-FetchWithRetry -Uri "$baseUrl/$checksumName" -OutFile $checksumPath
 
     $expected = ((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
     $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
@@ -57,7 +74,17 @@ try {
     }
 
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-    Copy-Item -LiteralPath (Join-Path $sourceRoot 'findex.exe') -Destination (Join-Path $InstallDir 'findex.exe') -Force
+    $destExe = Join-Path $InstallDir 'findex.exe'
+    $oldExe = Join-Path $InstallDir 'findex.exe.old'
+    if (Test-Path -LiteralPath $oldExe) {
+        Remove-Item -Force -LiteralPath $oldExe -ErrorAction SilentlyContinue
+    }
+    # Atomic swap so upgrades succeed even if an active MCP server holds findex.exe open.
+    if (Test-Path -LiteralPath $destExe) {
+        Move-Item -LiteralPath $destExe -Destination $oldExe -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $sourceRoot 'findex.exe') -Destination $destExe -Force
+    Remove-Item -Force -LiteralPath $oldExe -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath (Join-Path $sourceRoot 'plugin')) {
         $pluginDest = Join-Path $InstallDir 'plugin'
         if (Test-Path -LiteralPath $pluginDest) { Remove-Item -Recurse -Force -LiteralPath $pluginDest }

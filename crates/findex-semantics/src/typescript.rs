@@ -3,33 +3,52 @@
 use crate::ir::*;
 use crate::lower::is_shallow;
 use crate::lower::{children, has_token, Lower, Parts, MAX_DEPTH};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<File> {
-    let mut parser = tree_sitter::Parser::new();
-    let plain = path.ends_with(".ts") || path.ends_with(".mts") || path.ends_with(".cts");
-    let language = if plain {
-        tree_sitter_typescript::LANGUAGE_TYPESCRIPT
-    } else {
-        tree_sitter_typescript::LANGUAGE_TSX
-    };
-    parser.set_language(&language.into()).ok()?;
-    let mut tree = parser.parse(source, None).filter(is_shallow)?;
-    let mut text = std::borrow::Cow::Borrowed(source);
-    if tree.root_node().has_error() {
-        let separated = separate_signatures(source);
-        let again = parser.parse(&separated, None).filter(is_shallow)?;
-        if errors(again.root_node()) < errors(tree.root_node()) {
-            (tree, text) = (again, separated.into());
+thread_local! {
+    static TS_PARSER: RefCell<Option<tree_sitter::Parser>> = const { RefCell::new(None) };
+    static TSX_PARSER: RefCell<Option<tree_sitter::Parser>> = const { RefCell::new(None) };
+}
+
+fn with_parser<T>(plain: bool, f: impl FnOnce(&mut tree_sitter::Parser) -> Option<T>) -> Option<T> {
+    let slot = if plain { &TS_PARSER } else { &TSX_PARSER };
+    slot.with(|cell| {
+        let mut borrow = cell.borrow_mut();
+        if borrow.is_none() {
+            let mut parser = tree_sitter::Parser::new();
+            let language = if plain {
+                tree_sitter_typescript::LANGUAGE_TYPESCRIPT
+            } else {
+                tree_sitter_typescript::LANGUAGE_TSX
+            };
+            parser.set_language(&language.into()).ok()?;
+            *borrow = Some(parser);
         }
-    }
-    let mut lower = Lower::new(names, path, &text, Lang::Ts, library);
-    lower.file.lines = line_starts(source);
-    lower.file.has_errors = tree.root_node().has_error();
-    lower.statements(&children(tree.root_node()));
-    lower.join_overloads();
-    Some(lower.file)
+        f(borrow.as_mut()?)
+    })
+}
+
+pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<File> {
+    let plain = path.ends_with(".ts") || path.ends_with(".mts") || path.ends_with(".cts");
+    with_parser(plain, |parser| {
+        let mut tree = parser.parse(source, None).filter(is_shallow)?;
+        let mut text = std::borrow::Cow::Borrowed(source);
+        if tree.root_node().has_error() {
+            let separated = separate_signatures(source);
+            let again = parser.parse(&separated, None).filter(is_shallow)?;
+            if errors(again.root_node()) < errors(tree.root_node()) {
+                (tree, text) = (again, separated.into());
+            }
+        }
+        let mut lower = Lower::new(names, path, &text, Lang::Ts, library);
+        lower.file.lines = line_starts(source);
+        lower.file.has_errors = tree.root_node().has_error();
+        lower.statements(&children(tree.root_node()));
+        lower.join_overloads();
+        Some(lower.file)
+    })
 }
 
 /// Bytes that the grammar could not place.

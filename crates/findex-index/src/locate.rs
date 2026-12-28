@@ -65,7 +65,10 @@ pub(crate) const SCOPE: &str = "functions and methods of admitted indexed files,
 pub fn locate(project: &Path, report: &str, limit: usize) -> Result<Located> {
     crate::synchronize(project)?;
     let database = findex_core::storage_dir(project)?.join("index.sqlite3");
-    let conn = crate::connect(&database)?;
+    let cached = crate::cached_connect(&database)?;
+    let conn = cached
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let ranking = ranker::rank_report(&conn, report)?;
     located(project, &database, &conn, &ranking, report, limit, None)
 }
@@ -92,9 +95,20 @@ pub(crate) fn likely_places(
     question: &str,
     limit: usize,
 ) -> Result<(Vec<Likely>, Vec<String>)> {
-    let conn = crate::connect(database)?;
-    let ranking = ranker::rank_report(&conn, question)?;
-    let verdict = functions::ranked(&conn, &ranking, question)?;
+    let cached = crate::cached_connect(database)?;
+    let conn = cached
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    likely_places_in_conn(&conn, question, limit)
+}
+
+pub(crate) fn likely_places_in_conn(
+    conn: &Connection,
+    question: &str,
+    limit: usize,
+) -> Result<(Vec<Likely>, Vec<String>)> {
+    let ranking = ranker::rank_report(conn, question)?;
+    let verdict = functions::ranked(conn, &ranking, question)?;
     let best = verdict.order.first().map_or(0.0, |i| verdict.scores[*i]);
     let all = verdict.order.iter().take(limit).map(|i| {
         let f = &verdict.functions[*i];

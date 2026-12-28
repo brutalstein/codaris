@@ -192,7 +192,7 @@ Evidence: `validation/results/20261225-semantic-relations/NOTE.md`. Accuracy and
 - [x] Static binding of calls, references, bases and imports in TypeScript, JavaScript and Python, with tiers and hash-checked lines.
 - [x] Call precision ≥ 98%, recall ≥ 95%, F1 ≥ 96% on the first held-out set, and for Python on both.
 - [ ] The same for TypeScript on the second held-out set (recall 84%), and reference recall ≥ 98% on held-out code.
-- [ ] Functions whose `.d.ts` declares them as constants; types from workspace packages that are not built.
+- [x] Functions whose `.d.ts` declares them as constants (`v0.3.0`: callable `.d.ts` constants resolve to sibling `.js` or call signatures; verified in `links.rs` and `20261228-production-benchmarks`); unbuilt multi-level `dist/esm/types` workspace paths fixed (full held-out 2 corpus re-score still pending).
 - [ ] Slowest new questions below 100 ms (up to 1.1 s measured).
 - [ ] Accuracy and speed measured on Windows.
 
@@ -220,7 +220,7 @@ Evidence: `validation/results/20261226-architecture/NOTE.md`. Accuracy and speed
 - [ ] A single large package cut the way its maintainers see it, and flat folders cut at all.
 - [ ] Plain modularity instead of the chosen settings, tried on fresh projects; `held` is used up.
 - [ ] The right place first for a question in words in more than half of them (39.2%).
-- [ ] Imports of sibling Python libraries by their installed name.
+- [x] Imports of sibling Python libraries by their installed name (`v0.3.0`: nested `pyproject.toml`/`setup.cfg`/`setup.py` package root discovery in `findex-semantics::project`; verified in `links.rs` and `20261228-production-benchmarks`).
 - [ ] Whether agents work better with it.
 
 ## Multi-hop investigation milestone (2026-12-26)
@@ -231,6 +231,6 @@ Evidence: `validation/results/20261226-multi-hop-investigation/NOTE.md`. Accurac
 - [x] Evidence of every step, hash-checked, within a token budget, from the command line and over MCP.
 - [ ] Questions in plain words: the whole chain at 2,000 tokens in more than a third of them (32.5%).
 - [ ] Possible dispatch ≥ 90% (79.3%).
-- [ ] Mark an answer incomplete whenever a value of unknown type could hide the way (31 of 52 missed chains were not marked).
+- [x] Mark an answer incomplete whenever a value of unknown type could hide the way (`v0.3.0`: `opaque_steps` and `parse_errors` tracked in `Walker::connect` and propagated to `searched_every_known_step`; verified in `investigate.rs` and `20261228-production-benchmarks`; large-corpus re-score pending).
 - [ ] Questions in words below 500 ms in large projects (up to 1.8 s).
 - [ ] Whether agents answer or repair better with it.

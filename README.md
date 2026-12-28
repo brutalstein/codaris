@@ -87,10 +87,13 @@ claude plugin install findex@findex-marketplace
 .\plugin\scripts\install-codex.ps1 -Binary (Get-Command findex.exe).Source
 ```
 
-### Build from source (Rust 1.89+)
-```sh
-cargo build --locked --release -p findex
-```
+### Build from source or package managers
+
+- **Build from source (Rust 1.89+):** `cargo build --locked --release -p findex`
+- **Cargo Binstall:** `cargo binstall findex` *(via `[package.metadata.binstall]`)*
+- **Homebrew / Scoop templates:** Ready-to-use manifests live under [`packaging/homebrew/findex.rb`](packaging/homebrew/findex.rb) and [`packaging/scoop/findex.json`](packaging/scoop/findex.json).
+- **Shell completions:** `findex completions <bash|zsh|fish|powershell>`
+- **Machine-readable diagnostics:** `findex doctor --json` and `findex status --json`
 
 ---
 
@@ -172,9 +175,33 @@ Every claim in this repository is backed by committed raw runs under [`validatio
   - **Codex Bugfix Pilot (6 sessions, [`20261029-locality-bugfix-live`](validation/results/20261029-locality-bugfix-live/NOTE.md)):** All 3 tools passed 2/2. Findex used `-31.6%` fewer tokens than Graphify (`495k` vs. `724k`), but **`+17.9%` more than Codebase Memory** (`420k`) and had slower model wall time (`81.0 s` vs. `70.9 s`).
   - **Opt-in Session Hooks ([`20261228-session-hooks`](validation/results/20261228-session-hooks/NOTE.md), [`20261228-hooks-large-projects`](validation/results/20261228-hooks-large-projects/NOTE.md)):** Reduce exploratory tool calls by **20%–37%** without hurting answer accuracy, but **do not reliably save money** (`+55%` cost on single questions, `+9% [-8, +35]` in Run 4, `-16% [-30, +18]` on large repos, `+48%` on `hono`).
 
+### 5. Production Engine Benchmarks: v0.2.0 vs. v0.3.0 (Native Windows x64)
+
+Paired back-to-back runs of the frozen `v0.2.0` binary and `v0.3.0` on the same Windows x64 machine (32 logical cores, MSVC `+crt-static`), reproducible offline via `python validation/harness/production_bench.py`:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-production-dark.svg">
+  <img src="docs/assets/benchmark-production-light.svg" width="100%" alt="Paired v0.2.0 vs v0.3.0 production benchmarks on native Windows x64: warm MCP latency, parallel cold indexing, semantic ambient scan speed, and 11-check semantic accuracy suite.">
+</picture>
+
+| Benchmark (Native Windows x64) | Findex v0.2.0 | Findex v0.3.0 | Speedup / Delta | Raw Results |
+| :--- | :---: | :---: | :---: | :--- |
+| **Warm MCP `findex_refresh_semantic` (5k polyglot p50)** | 267.31 ms | **1.66 ms** | **161.0&times; faster** | [`20261228-production-benchmarks`](validation/results/20261228-production-benchmarks/NOTE.md) |
+| **Warm MCP `findex_graph_symbol` (5k polyglot p50)** | 250.45 ms | **1.82 ms** | **137.6&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Warm MCP `findex_architecture` overview (5k polyglot p50)** | 55.48 ms | **0.75 ms** | **74.0&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Warm MCP `findex_overview` (5k polyglot p50)** | 261.78 ms | **4.55 ms** | **57.5&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Warm MCP `findex_rank` / `findex_benchmark` (5k p50)** | 260.8 / 261.8 ms | **11.9 / 10.2 ms** | **21.9&times;–25.7&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Warm MCP `findex_impact` / `findex_blast_radius` (5k p50)** | 286.2 / 291.7 ms | **23.7 / 23.5 ms** | **12.1&times;–12.4&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Warm MCP `findex_find_symbol` / `findex_symbols` (5k p50)** | 1.27 / 1.37 ms | **0.47 / 0.62 ms** | **2.2&times;–2.7&times; faster** | [`comparison-v0.2.0-vs-v0.3.0.json`](validation/results/20261228-production-benchmarks/comparison-v0.2.0-vs-v0.3.0.json) |
+| **Parallel Cold Index (Real repo 1.1k / 5k / 10k polyglot)** | 2.50s / 7.83s / 15.76s | **1.39s / 4.56s / 10.77s** | **1.46&times;–1.79&times; faster** | [`candidate-v0.3.0.json`](validation/results/20261228-production-benchmarks/candidate-v0.3.0.json) |
+| **Semantic First TS / Post-Edit TS Query (400-file suite)** | 89.95 / 71.32 ms | **39.62 / 22.81 ms** | **2.27&times;–3.13&times; faster** | [`candidate-v0.3.0.json`](validation/results/20261228-production-benchmarks/candidate-v0.3.0.json) |
+| **Semantic Completeness & Dispatch Regression Suite** | 4 / 11 (36%) | **11 / 11 (100%)** | **+7 fixed classes** | [`candidate-v0.3.0.json`](validation/results/20261228-production-benchmarks/candidate-v0.3.0.json) |
+
+> **Honest v0.3.0 tradeoffs:** Enabling a 32 MiB SQLite page cache (`PRAGMA cache_size=-32768`) accelerated cold indexing by `1.46×–1.79×` while raising 10,000-file cold-index peak RSS from `32.4 MB` to `49.7 MB`. The synthetic 5,000-file polyglot and 400-file semantic suites validate engine speedups and bug fixes locally on Windows, but do **not** replace re-running the large Linux multi-repo accuracy campaigns (`validation/results/20261225-*` and `20261226-*`).
+
 ### Before You Quote These Numbers
 
-1. **OS provenance:** All December 2026 accuracy and latency benchmarks were measured on **Linux**; October 2026 lookup/scaling/live studies were measured on **native Windows 11**. Cross-platform CI validates correctness and offline harnesses on Windows, macOS, and Linux, but benchmark timings will vary by OS and filesystem.
+1. **OS provenance:** December 2026 competitive multi-repo accuracy studies were measured on **Linux**; the October 2026 lookup/scaling/live studies and December 2026 `v0.3.0` paired production benchmarks were measured on **native Windows x64**. Cross-platform CI validates correctness, stress durability (`section5_stress`), and offline harnesses on Windows, macOS, and Linux.
 2. **Synthetic agent phrasing:** The 832 agent-worded queries used six held-out author templates rather than recorded production transcripts.
 3. **Retrieval &ne; end-to-end bugfix superiority:** Better file/function/path ranking has **not** yet been proven to increase end-to-end agent bug-fixing pass rates across Sonnet/Opus/GPT models.
 
@@ -212,11 +239,12 @@ findex/
 │   ├── findex-core/        # Cross-platform OS layer (platform.rs), project root, 0700 storage, redaction, scan policy
 │   ├── findex-syntax/      # Bounded 9-language Tree-sitter definition extraction & local Rust receiver hints
 │   ├── findex-semantics/   # Pure, zero-I/O demand-driven static binder for TypeScript, JavaScript & Python
-│   ├── findex-index/       # SQLite FTS5 + BLAKE3 cache, linear ranker, optional embeddings, context & architecture engine
+│   ├── findex-index/       # Parallel SQLite FTS5 + BLAKE3 cache, ranker, embeddings, modular context/ & cached architecture/
 │   ├── findex-relations/   # Static trace/investigate walker + explicit SCIP protobuf & captured-LSP graph adapters
 │   ├── findex-watch/       # Native OS filesystem watcher (ReadDirectoryChangesW / FSEvents / excluded-dir inotify)
-│   ├── findex-mcp/         # Modular JSON-RPC stdio server (transport, schema, tools, lib) — 15 bounded tools
-│   └── findex-cli/         # Native `findex` binary, CLI subcommands, `look`, opt-in `hook`, official Claude launcher
+│   ├── findex-mcp/         # Modular JSON-RPC stdio server (transport, schema, tools, lib) — all 14 DB tools watcher-backed
+│   └── findex-cli/         # Native `findex` binary, CLI subcommands, `--json` diagnostics, completions, `look`, opt-in `hook`
+├── packaging/              # Homebrew formula (`homebrew/findex.rb`) & Scoop manifest (`scoop/findex.json`)
 ├── plugin/                 # Cross-platform Claude Code & Codex plugin manifests, skills & OS launchers (.sh / .ps1)
 ├── scripts/                # End-user installers (install.sh, install.ps1) & deterministic release packager
 ├── docs/                   # Architecture, technical reference, ADRs, EVIDENCE.md & programmatic SVG chart generator

@@ -346,3 +346,48 @@ fn hook_settings_name_this_executable() {
         .as_str()
         .is_some_and(|c| c.contains("findex")));
 }
+
+#[test]
+fn doctor_status_json_and_shell_completions_work() {
+    let tmp = TempDir::new().expect("temp dir");
+    std::fs::write(tmp.path().join("main.rs"), "fn main() {}\n").expect("write");
+
+    let ver = run_findex(&["-V"], tmp.path());
+    assert!(ver.status.success());
+    assert!(String::from_utf8_lossy(&ver.stdout).starts_with("findex "));
+
+    let doc = run_findex(&["doctor", "--json"], tmp.path());
+    assert!(
+        doc.status.success(),
+        "{}",
+        String::from_utf8_lossy(&doc.stderr)
+    );
+    let doc_json: serde_json::Value = serde_json::from_slice(&doc.stdout).expect("doctor JSON");
+    assert_eq!(doc_json["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(doc_json["os"], std::env::consts::OS);
+    assert!(doc_json["project_root"].is_string());
+
+    let st = run_findex(&["status", "--json"], tmp.path());
+    assert!(
+        st.status.success(),
+        "{}",
+        String::from_utf8_lossy(&st.stderr)
+    );
+    let st_json: serde_json::Value = serde_json::from_slice(&st.stdout).expect("status JSON");
+    assert_eq!(st_json["version"], env!("CARGO_PKG_VERSION"));
+    assert!(st_json["index_exists"].is_boolean());
+
+    for shell in ["bash", "zsh", "fish", "powershell"] {
+        let comp = run_findex(&["completions", shell], tmp.path());
+        assert!(comp.status.success(), "completions {shell} failed");
+        let text = String::from_utf8_lossy(&comp.stdout);
+        assert!(text.contains("findex"), "completions {shell} empty");
+        assert!(
+            text.contains("investigate"),
+            "completions {shell} missing subcommands"
+        );
+    }
+
+    let bad = run_findex(&["completions", "cmd"], tmp.path());
+    assert!(!bad.status.success());
+}

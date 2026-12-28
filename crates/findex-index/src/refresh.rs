@@ -50,6 +50,8 @@ pub fn refresh_known_paths_into(
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let mut seen = BTreeSet::new();
     let mut report = RefreshReport::default();
+    let mut analyzer = findex_syntax::Analyzer::new();
+    let mut known = std::collections::HashMap::new();
 
     for relative in paths {
         if relative.as_os_str().is_empty()
@@ -144,10 +146,20 @@ pub fn refresh_known_paths_into(
                 report.sync.unchanged += 1;
                 continue;
             }
-            if symbols::upsert(&tx, &key, &digest, contents)? {
+            let analysis = if findex_syntax::supports_path(relative) {
+                let parsed = analyzer
+                    .analyze(relative, contents)?
+                    .ok_or("supported language unexpectedly missing its grammar")?;
+                symbols::upsert_analysis(&tx, &key, &digest, &parsed, true)?;
                 report.sync.symbols_parsed += 1;
-            }
-            super::store_document(&tx, &key, contents, &digest, bytes.len() as i64)?;
+                Some(parsed)
+            } else {
+                None
+            };
+            let file_id = super::store_document(&tx, &key, contents, &digest, bytes.len() as i64)?;
+            let names = super::names_for_summary(&key, contents, analysis.as_ref());
+            let summary = super::summary::summarize_owned(contents, &names, &mut known);
+            super::summary::write_in_tx(&tx, file_id, &digest, &summary)?;
             report.sync.indexed += 1;
         } else {
             // Removal also applies to unreadable, oversized and binary sources.
@@ -159,7 +171,9 @@ pub fn refresh_known_paths_into(
     }
 
     tx.commit()?;
-    super::summary::update(&conn)?;
+    if report.sync.indexed + report.sync.removed + report.sync.symbols_parsed > 0 {
+        super::bump_write_epoch();
+    }
     if report.sync.indexed + report.sync.removed > 0 {
         super::flush_wal(&conn)?;
     }

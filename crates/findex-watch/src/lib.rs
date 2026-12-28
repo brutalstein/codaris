@@ -128,11 +128,11 @@ impl SearchBackend {
         }
     }
 
-    /// Brings the index up to date, for a reader that opens it itself.
-    pub fn reconcile(&mut self) -> Result<()> {
+    /// Brings the index up to date, returning the synchronization counters.
+    pub fn reconcile_stats(&mut self) -> Result<SyncStats> {
         if let Self::Watched(index) = self {
             match index.refresh_before_search() {
-                Ok(_) => return Ok(()),
+                Ok(sync) => return Ok(sync),
                 Err(err) => {
                     let project = index.project.clone();
                     eprintln!("findex: native watcher failed ({err}); switching to full scans");
@@ -140,10 +140,23 @@ impl SearchBackend {
                 }
             }
         }
-        if let Self::Scanning(project) = self {
-            findex_index::synchronize(project)?;
+        match self {
+            Self::Scanning(project) => findex_index::synchronize(project),
+            Self::Watched(_) => Ok(SyncStats::default()),
         }
-        Ok(())
+    }
+
+    /// Brings the index up to date, for a reader that opens it itself.
+    pub fn reconcile(&mut self) -> Result<()> {
+        self.reconcile_stats().map(|_| ())
+    }
+
+    /// Path to this session's SQLite lexical index.
+    pub fn database(&self) -> Result<PathBuf> {
+        match self {
+            Self::Watched(index) => Ok(index.database.clone()),
+            Self::Scanning(project) => Ok(storage_dir(project)?.join("index.sqlite3")),
+        }
     }
 
     pub fn search(&mut self, query: &str, limit: usize) -> Result<SearchReport> {

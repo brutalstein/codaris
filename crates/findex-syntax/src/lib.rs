@@ -9,6 +9,7 @@ use findex_core::{
     is_cloud_only, is_disallowed_project_path, is_sensitive_filename, MAX_SOURCE_BYTES,
 };
 use serde::Serialize;
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path};
@@ -99,6 +100,40 @@ pub fn inspect_file(project: &Path, relative: &Path) -> io::Result<Option<Analys
     analyze(&candidate, source).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }
 
+/// Reusable per-thread Tree-sitter analyzer that keeps one `Parser` per
+/// language instead of allocating and configuring a fresh parser for each file.
+#[derive(Default)]
+pub struct Analyzer {
+    parsers: HashMap<&'static str, Parser>,
+}
+
+impl Analyzer {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn analyze(&mut self, path: &Path, source: &str) -> Result<Option<Analysis>, String> {
+        let Some((label, language)) = language_for(path) else {
+            return Ok(None);
+        };
+        if source.len() as u64 > MAX_SOURCE_BYTES || source.as_bytes().contains(&0) {
+            return Err("source exceeds size limit or contains binary data".into());
+        }
+        let parser = match self.parsers.entry(label) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                let mut parser = Parser::new();
+                parser
+                    .set_language(&language)
+                    .map_err(|err| format!("incompatible grammar: {err}"))?;
+                slot.insert(parser)
+            }
+        };
+        analyze_with_parser(parser, label, source).map(Some)
+    }
+}
+
 /// A source-only analyzer, useful for deterministic tests and later index updates.
 pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
     let Some((label, language)) = language_for(path) else {
@@ -111,6 +146,14 @@ pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
     parser
         .set_language(&language)
         .map_err(|err| format!("incompatible grammar: {err}"))?;
+    analyze_with_parser(&mut parser, label, source).map(Some)
+}
+
+fn analyze_with_parser(
+    parser: &mut Parser,
+    label: &'static str,
+    source: &str,
+) -> Result<Analysis, String> {
     let tree = parser
         .parse(source, None)
         .ok_or_else(|| "Tree-sitter parser did not finish".to_owned())?;
@@ -134,13 +177,13 @@ pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
                         end_line,
                     });
                     if symbols.len() >= MAX_SYMBOLS {
-                        return Ok(Some(Analysis {
+                        return Ok(Analysis {
                             language: label,
                             has_syntax_errors: tree.root_node().has_error(),
                             symbols,
                             capability: "syntax-definitions-only",
                             truncated: true,
-                        }));
+                        });
                     }
                 }
             }
@@ -149,13 +192,13 @@ pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
         let children = node.named_children(&mut cursor).collect::<Vec<_>>();
         pending.extend(children.into_iter().rev());
     }
-    Ok(Some(Analysis {
+    Ok(Analysis {
         language: label,
         has_syntax_errors: tree.root_node().has_error(),
         symbols,
         capability: "syntax-definitions-only",
         truncated: false,
-    }))
+    })
 }
 
 /// Not recursive: a file may nest declarators deeper than the stack allows.

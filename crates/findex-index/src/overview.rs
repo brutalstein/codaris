@@ -1,6 +1,6 @@
 //! Bounded, deterministic first-contact map. It is a file *inventory*, not
 //! an LLM-generated architectural conclusion or a resolved call graph.
-use super::{connect, context::is_test_path, live_source, synchronize, Result, SyncStats};
+use super::{context::is_test_path, live_source, synchronize, Result, SyncStats};
 use findex_core::storage_dir;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -127,37 +127,36 @@ pub fn overview(project: &Path) -> Result<ProjectOverview> {
     overview_in_db(project, &database, sync)
 }
 
-pub(crate) fn overview_in_db(
-    project: &Path,
-    database: &Path,
-    sync: SyncStats,
-) -> Result<ProjectOverview> {
+pub fn overview_in_db(project: &Path, database: &Path, sync: SyncStats) -> Result<ProjectOverview> {
     let root = project.canonicalize()?;
-    let conn = connect(database)?;
     let mut languages = BTreeMap::<String, usize>::new();
     let mut modules = BTreeMap::<String, usize>::new();
     let mut candidates = Vec::<(String, String, bool, bool)>::new();
     let mut tests = 0;
     let mut total = 0;
-    let mut statement = conn.prepare("SELECT path, hash FROM files ORDER BY path")?;
-    let rows = statement.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for row in rows {
-        let (path, digest) = row?;
-        total += 1;
-        *languages.entry(language(&path).to_string()).or_default() += 1;
-        *modules.entry(module(&path)).or_default() += 1;
-        if is_test_path(&path) {
-            tests += 1;
-        }
-        let (manifest, entry) = landmarks(&path);
-        if manifest || entry {
-            candidates.push((path, digest, manifest, entry));
+    {
+        let cached = crate::cached_connect(database)?;
+        let conn = cached
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut statement = conn.prepare_cached("SELECT path, hash FROM files ORDER BY path")?;
+        let rows = statement.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (path, digest) = row?;
+            total += 1;
+            *languages.entry(language(&path).to_string()).or_default() += 1;
+            *modules.entry(module(&path)).or_default() += 1;
+            if is_test_path(&path) {
+                tests += 1;
+            }
+            let (manifest, entry) = landmarks(&path);
+            if manifest || entry {
+                candidates.push((path, digest, manifest, entry));
+            }
         }
     }
-    drop(statement);
-    drop(conn);
     // Verify only bounded candidate source bytes. Counts explicitly describe
     // the indexed snapshot and are not claims of a live exhaustive filesystem.
     let (languages_by_extension, language_cut) = top(languages, MAX_MODULES);

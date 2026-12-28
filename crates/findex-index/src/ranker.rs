@@ -647,7 +647,7 @@ const KEYWORDS: &[&str] = &[
 
 /// Definition names by keyword, for languages without a bundled grammar.
 /// Only ranking uses them; they are never returned as syntax evidence.
-fn keyword_definitions(text: &str) -> Vec<String> {
+pub(crate) fn keyword_definitions(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for line in text.lines() {
         let line = line.trim_start();
@@ -776,9 +776,9 @@ impl Reported {
 
 /// Rank indexed files for `task`. Callers must verify the live hash before citing one.
 pub fn rank_files(conn: &Connection, task: &str, tests_first: bool) -> Result<Ranking> {
-    if report::read(task).is_some() {
+    if let Some(parsed) = report::read(task) {
         // A report tells a story line by line; nothing in it is an instruction.
-        return rank_subject(conn, task, tests_first, report::read(task));
+        return rank_subject(conn, task, tests_first, Some(parsed));
     }
     let subject = request::subject(task);
     let ranking = rank_subject(conn, &subject, tests_first, report::read(&subject))?;
@@ -860,15 +860,25 @@ fn rank_subject(
 
     let mut candidates = Vec::with_capacity(ids.len());
     {
-        let mut stmt = conn.prepare_cached("SELECT path, hash FROM files WHERE id = ?1")?;
+        let rev = summary::revision();
+        let mut stmt = conn.prepare_cached(
+            "SELECT f.path, f.hash, s.data FROM files f
+             LEFT JOIN summaries s ON s.file_id = f.id AND s.hash = f.hash AND s.revision = ?2
+             WHERE f.id = ?1",
+        )?;
         for id in ids {
-            let row = stmt
-                .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))
+            let row: Option<(String, String, Option<Vec<u8>>)> = stmt
+                .query_row(params![id, rev], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })
                 .optional()?;
-            let Some((path, hash)): Option<(String, String)> = row else {
+            let Some((path, hash, data)) = row else {
                 continue;
             };
-            let summary = summary::load(conn, id, &path, &hash)?;
+            let summary = match data {
+                Some(bytes) => Summary::from_bytes(bytes),
+                None => summary::load(conn, id, &path, &hash)?,
+            };
             let similar = similar
                 .as_ref()
                 .and_then(|s| s.get(&id))
@@ -924,16 +934,25 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             .sum()
     };
 
-    let titled = |counts: &[f32]| -> Vec<f32> {
-        let terms = query.terms.iter().zip(counts);
-        terms
-            .map(|(t, count)| if t.in_title { *count } else { 0.0 })
-            .collect()
+    let bm25_titled = |counts: &[f32], length: f32, mean: f32| -> f32 {
+        query
+            .terms
+            .iter()
+            .zip(counts)
+            .map(|(t, count)| {
+                let c = if t.in_title { *count } else { 0.0 };
+                t.weight * saturate(c, length, mean)
+            })
+            .sum()
     };
 
     let squashed_task = squashed(&query.task);
+    let squashed_names: HashSet<String> = query.names.iter().map(|n| squashed(n)).collect();
     let mut ranked = Vec::with_capacity(candidates.len());
     let mut summaries = Vec::with_capacity(candidates.len());
+    let mut counts = vec![0.0_f32; keys.len()];
+    let mut in_outline = vec![0.0_f32; keys.len()];
+    let mut by_passage: HashMap<usize, f32> = HashMap::new();
     for candidate in candidates {
         let summary = &candidate.summary;
         let path = std::path::Path::new(&candidate.path);
@@ -948,24 +967,24 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
         let directory = directory(&candidate.path);
         let stem_words: HashSet<String> = stems(stem_name).collect();
         let covered = query.mask(stem_name);
-        let mut counts = vec![0.0; keys.len()];
-        let mut by_passage: HashMap<usize, Vec<f32>> = HashMap::new();
+        let dir_mask = query.mask(directory);
+        counts.fill(0.0);
+        by_passage.clear();
         for (term, key) in keys.iter().enumerate() {
+            let weight = query.terms[term].weight;
             for (passage, count) in summary.occurrences(*key) {
                 counts[term] += count;
-                by_passage
-                    .entry(passage)
-                    .or_insert_with(|| vec![0.0; keys.len()])[term] += count;
+                *by_passage.entry(passage).or_insert(0.0) +=
+                    weight * saturate(count, summary.passage_words(passage), mean_passage);
             }
         }
         let present = counts.iter().enumerate().fold(0_u64, |mask, (i, count)| {
             mask | (u64::from(*count > 0.0) << i)
         });
-        let in_outline: Vec<f32> = keys.iter().map(|key| summary.in_outline(*key)).collect();
-        let mut passages: Vec<f32> = by_passage
-            .iter()
-            .map(|(passage, counts)| bm25(counts, summary.passage_words(*passage), mean_passage))
-            .collect();
+        for (slot, key) in in_outline.iter_mut().zip(&keys) {
+            *slot = summary.in_outline(*key);
+        }
+        let mut passages: Vec<f32> = by_passage.values().copied().collect();
         passages.sort_by(|a, b| b.total_cmp(a));
         let defines = query.names.iter().filter(|n| summary.defines(n)).count();
         let key = squashed(stem_name);
@@ -978,11 +997,11 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             query.weight(present) / total,
             query.weight(covered) / total,
             covered.count_ones() as f32 / stem_words.len().max(1) as f32,
-            query.weight(query.mask(directory)) / total,
+            query.weight(dir_mask) / total,
             passages.first().copied().unwrap_or(0.0),
             passages.iter().skip(1).take(3).sum(),
             defines.min(2) as f32,
-            flag(query.names.iter().any(|n| squashed(n) == key)),
+            flag(squashed_names.contains(&key)),
             // Copied and test code outweighs prose and helpers as a reason to look elsewhere.
             if other_role {
                 2.0
@@ -999,12 +1018,12 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             candidate.similar[2].max(0.0),
             // A test named after the subject points at the subject, not at itself.
             flag(!other_role && key.len() > 3 && squashed_task.contains(&key)),
-            query.weight(covered | query.mask(directory)) / total,
+            query.weight(covered | dir_mask) / total,
             0.0,
             0.0,
             candidate.pointed.share,
             if query.report.is_some() {
-                bm25(&titled(&counts), summary.words(), mean_words)
+                bm25_titled(&counts, summary.words(), mean_words)
             } else {
                 0.0
             },

@@ -341,19 +341,30 @@ fn between(
             steps: lead.reached.as_ref().map(Vec::len),
         });
     }
-    out.searched_every_known_step = !found.capped && found.unread == 0 && found.leads.is_empty();
+    out.searched_every_known_step = !found.capped
+        && found.unread == 0
+        && found.leads.is_empty()
+        && found.opaque_steps == 0
+        && found.parse_errors == 0;
     if found.unread > 0 {
         out.notes.push(format!(
             "{} files changed since they were indexed or could not be read",
             found.unread
         ));
     }
+    if found.parse_errors > 0 {
+        out.notes.push(format!(
+            "{} reached definitions live in files with syntax errors; some calls may be missing",
+            found.parse_errors
+        ));
+    }
     if out.paths.is_empty() {
         let steps = bounds.depth;
-        out.notes.push(match (found.capped, found.leads.len()) {
-            (true, _) => format!("no path found before a limit was reached ({} definitions followed); there may be one", found.visited),
-            (false, 0) => format!("no path of at most {steps} known steps and no unresolved call by that name; code this analysis does not follow may still connect them"),
-            (false, n) => format!("no path of at most {steps} known steps; {n} calls by that name could not be bound"),
+        out.notes.push(match (found.capped, found.leads.len(), found.opaque_steps) {
+            (true, _, _) => format!("no path found before a limit was reached ({} definitions followed); there may be one", found.visited),
+            (false, 0, 0) => format!("no path of at most {steps} known steps and no unresolved call by that name; code this analysis does not follow may still connect them"),
+            (false, 0, opaque) => format!("no path of at most {steps} known steps; {opaque} unresolved or dynamic calls/references along reached definitions could hide a path"),
+            (false, n, _) => format!("no path of at most {steps} known steps; {n} calls by that name could not be bound"),
         });
     }
 }
@@ -400,8 +411,13 @@ fn around(
     seeds.sort_by(|a, b| alone(&b.1).total_cmp(&alone(&a.1)).then(a.0.cmp(&b.0)));
     let given =
         |all: &[At]| -> Vec<(At, [f32; 3])> { all.iter().map(|at| (*at, [1.0; 3])).collect() };
+    const MAX_AROUND_SEEDS: usize = 32;
     let begins = match from.is_empty() {
-        true => seeds.clone(),
+        true => seeds
+            .iter()
+            .take(MAX_AROUND_SEEDS.max(said.len()))
+            .cloned()
+            .collect(),
         false => given(&walker.nodes(from)),
     };
     let ends = match to.is_empty() {
@@ -410,8 +426,11 @@ fn around(
     };
     let mut ways: Vec<(f32, Vec<Hop>)> = Vec::new();
     for (begin, first) in &begins {
+        if walker.visited >= bounds.nodes {
+            break;
+        }
         let near = Bounds {
-            nodes: walker.visited + NEAR,
+            nodes: (walker.visited + NEAR).min(bounds.nodes),
             ..*bounds
         };
         let reached = walker.spread(&[*begin], &[], kinds, &near);

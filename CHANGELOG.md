@@ -6,6 +6,31 @@ may change CLI output, MCP tool output and the index schema. An index written
 by a newer Findex is refused, not misread; `findex forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
+## [0.3.0] — 2026-12-28
+
+Production engine performance, semantic accuracy/completeness fixes, and global packaging release.
+
+### Engine performance & watcher architecture
+- **All 14 DB-backed MCP tools routed through warm watcher sessions (`findex-mcp`, `findex-watch`, `findex-relations`, `findex-index`):** `findex_overview`, `findex_rank`, `findex_benchmark`, `findex_impact`, `findex_blast_radius`, `findex_graph_symbol`, and `findex_refresh_semantic` now reuse `SessionBackend::warm(root)` + `*_in_db` + `cached_connect` instead of triggering full workspace rescans on every call. Guarded `findex-relations` schema DDL behind `user_version < RELATIONS_SCHEMA` so reads never acquire a `BEGIN IMMEDIATE` write lock.
+  - Measured p50 speedups on 5,000-file polyglot repo (native Windows x64): `findex_refresh_semantic` `267.3 -> 1.66 ms` (**161×**), `findex_graph_symbol` `250.5 -> 1.82 ms` (**138×**), `findex_overview` `261.8 -> 4.55 ms` (**58×**), `findex_benchmark` `261.8 -> 10.17 ms` (**26×**), `findex_rank` `260.8 -> 11.92 ms` (**22×**), `findex_blast_radius`/`findex_impact` `286–292 -> 23.5–23.7 ms` (**12×**), `findex_find_symbol` `1.27 -> 0.47 ms` (**2.7×**), `findex_symbols` `1.37 -> 0.62 ms` (**2.2×**).
+- **Cached architecture graph + parallel cold import parsing (`findex-index::architecture`):** Bounded LRU cache keyed by `(DbIdentity, PRAGMA data_version, write_epoch)` with live per-request disk BLAKE3 verification intact; bulk SQLite body read + `std::thread::scope` parallel import parsing on cold builds. Warm `findex_architecture` overview dropped from `55.48 -> 0.75 ms` (**74.0×**) and word queries from `80.58 -> 14.80 ms` (**5.4×**).
+- **Parallel cold/batch indexing (`findex-syntax::Analyzer`, `findex-index`):** Reusable per-thread Tree-sitter parsers, parallel file read + BLAKE3 + AST analysis + `identifier_terms` + in-memory `Summary` computation across `std::thread::scope` into a single atomic SQLite write transaction (eliminating the post-commit full read-back pass), plus fast ASCII `camel_parts`, `PRAGMA synchronous=NORMAL`, `temp_store=MEMORY`, and `cache_size=-32768`.
+  - Cold indexing sped up **1.79×** on the real `findex` repo (`2.50 -> 1.39 s`) and **1.46×–1.74×** across 1k/5k/10k polyglot repos (`15.76 -> 10.77 s` at 10k; honest tradeoff: 10k cold peak RSS rose `32.4 -> 49.7 MB` from the 32 MiB SQLite cache).
+- **Zero-score-change ranker/dense hot-loop wins:** Eliminated duplicate report parsing, combined candidate `files`+`summaries` `LEFT JOIN`, removed per-passage `Vec` allocations, reused file bodies between `functions.rs` and `closer.rs`, and added fixed-size `[u8; ROW]` `cosine()` + branchless top-4 insertion in `dense.rs`.
+- **Modularized `crates/findex-index/src/context.rs`** (4,396 lines) cleanly into `context/{mod,router,lexer,render}.rs` with zero API changes.
+
+### Semantic accuracy, completeness & tail-latency fixes (`findex-semantics`, `findex-relations`)
+- **Fixed multi-hop false-completeness bug:** Tracked unresolved/dynamic calls, unresolved `Via::Passes` references, unresolved `Via::Extends` bases, and reached syntax-error files (`opaque_steps`, `parse_errors`), fixed stage `spent |= reached.capped` accumulation, and matched `.py/.pyi` and `.js/.d.ts` stub twins in `Walker::connect`. Missing paths blocked by unknown receivers or dynamic callbacks are now honestly marked incomplete (`searched_every_known_step: false`).
+- **Fixed possible dispatch recall gaps:** Class-hierarchy-driven `replacing()` for high-frequency method names (>300 files such as `set`/`read`/`close`), `overridden()` traversing `implements` through abstract ancestor classes, and `.py`/`.pyi` stub twin matching.
+- **Fixed TypeScript & Python resolution gaps:** `.d.ts` callable constant declarations (`export declare const fn: FnType`) beside `.js` with NodeNext `.js -> .d.ts` priority, multi-level unbuilt workspace paths (`dist/esm/types`, `esm5`/`esm2015`/`fesm2022`), dead `continue -> break` in `source_of_built()`, and sibling Python monorepo packages discovered from nested `pyproject.toml`/`setup.cfg`/`setup.py`.
+- **Semantic tail latency:** FTS5 pre-filtered `scan_ambient()` (`containing("declare")` union `*.d.ts`), thread-local reusable Tree-sitter parsers, exhausted top-level `Ask` memoization, bounded retry budget in `resolve::answer`, bounded 3-project semantic engine LRU pool, and bounded plain-word seed expansion in `investigate::around`. Cold first TS query improved `89.95 -> 39.62 ms` (**2.27×**) and post-edit TS query `71.32 -> 22.81 ms` (**3.13×**); targeted semantic regression suite rose from **4/11 to 11/11**.
+
+### CLI, global packaging, CI & benchmarks
+- Added `findex doctor --json`, `findex status --json` (with OS-normalized paths and index byte size), `findex completions <bash|zsh|fish|powershell>`, and `-V`.
+- Added deterministic timestamps/uid/gid and `--verify` archive checks to `scripts/package-release.py`, atomic swap + TLS 1.2 + retry + ARM64 x64-emulation fallback to `scripts/install.ps1`, retry/TLS flags to `scripts/install.sh`, Homebrew formula (`packaging/homebrew/findex.rb`), Scoop manifest (`packaging/scoop/findex.json`), and `[package.metadata.binstall]`.
+- Added offline cross-platform production benchmark suite (`validation/harness/production_bench.py`) and paired native Windows x64 results (`validation/results/20261228-production-benchmarks/`).
+- Upgraded CI to verify packaged archives on all 3 OSes, attest Claude plugin bundles, and run `section5_stress.py` across Windows, macOS, and Linux.
+
 ## [0.2.0] — 2026-12-28
 
 First cross-platform release (Windows, macOS, Linux).

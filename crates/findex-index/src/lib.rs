@@ -26,7 +26,7 @@ pub use context::{context, context_in_db, ContextReport, Evidence};
 pub use locate::{estimated_tokens, likely, locate, Likely, Located, Relation, Suspect};
 pub use map::project_map;
 pub use outline::outline;
-pub use overview::{overview, InventoryCount, ProjectOverview};
+pub use overview::{overview, overview_in_db, InventoryCount, ProjectOverview};
 pub use rank::{rank, rank_in_db, RankReport, RankedHit};
 pub use refresh::{refresh_known_paths, refresh_known_paths_into, RefreshReport};
 pub use symbols::{
@@ -45,6 +45,7 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -57,8 +58,22 @@ type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 /// unlinked inodes on Unix.
 const MAX_CACHED_CONNECTIONS: usize = 16;
 
+/// Process-wide generation counter bumped on every index commit or cache
+/// invalidation so in-memory caches (architecture graph, dense vectors, IDF)
+/// invalidate immediately even when SQLite writes occur on the same connection
+/// (where `PRAGMA data_version` does not increment).
+static WRITE_EPOCH: AtomicU64 = AtomicU64::new(1);
+
+pub(crate) fn write_epoch() -> u64 {
+    WRITE_EPOCH.load(Ordering::Acquire)
+}
+
+pub(crate) fn bump_write_epoch() {
+    WRITE_EPOCH.fetch_add(1, Ordering::AcqRel);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct DbIdentity {
+pub(crate) struct DbIdentity {
     #[cfg(unix)]
     dev: u64,
     #[cfg(unix)]
@@ -67,7 +82,7 @@ struct DbIdentity {
     present: bool,
 }
 
-fn db_identity(db: &Path) -> Option<DbIdentity> {
+pub(crate) fn db_identity(db: &Path) -> Option<DbIdentity> {
     let meta = fs::metadata(db).ok()?;
     #[cfg(unix)]
     {
@@ -112,11 +127,12 @@ pub fn invalidate_cached_connection(db: &Path) {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     pool.entries.remove(db);
+    bump_write_epoch();
 }
 
 /// Open (or reuse) a cached connection to the lexical index database.
 /// Schema initialization happens once on first use per database path.
-fn cached_connect(db: &Path) -> Result<Arc<Mutex<Connection>>> {
+pub(crate) fn cached_connect(db: &Path) -> Result<Arc<Mutex<Connection>>> {
     let current_id = db_identity(db);
     let mut pool = connection_cache()
         .lock()
@@ -315,7 +331,9 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
     }
     // Freed pages are zeroed: text of removed or excluded files must not
     // stay recoverable from the cache.
-    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;")?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-32768;",
+    )?;
     if version < LEXICAL_SCHEMA {
         // Rebuild lexical rows under a write lock; forgetting file hashes
         // makes the next reconciliation re-ingest every admitted source.
@@ -344,10 +362,21 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
             ))?;
         }
         tx.commit()?;
+        symbols::create_schema(&conn)?;
+        dense::create_schema(&conn)?;
+        summary::create_schema(&conn)?;
+    } else {
+        let aux_tables: i64 = conn.query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('symbol_state','symbols','vectors','summaries')",
+            [],
+            |row| row.get(0),
+        )?;
+        if aux_tables < 4 {
+            symbols::create_schema(&conn)?;
+            dense::create_schema(&conn)?;
+            summary::create_schema(&conn)?;
+        }
     }
-    symbols::create_schema(&conn)?;
-    dense::create_schema(&conn)?;
-    summary::create_schema(&conn)?;
     Ok(conn)
 }
 
@@ -440,6 +469,26 @@ fn identifier_terms(path: &str, body: &str) -> String {
 
 /// `parseHTTPResponse2` -> ["parse", "http", "response2"].
 fn camel_parts(identifier: &str) -> Vec<String> {
+    if identifier.is_ascii() {
+        let bytes = identifier.as_bytes();
+        let mut parts = Vec::new();
+        let mut start = 0;
+        for index in 1..bytes.len() {
+            let cur = bytes[index];
+            let prev = bytes[index - 1];
+            let boundary = cur.is_ascii_uppercase()
+                && (prev.is_ascii_lowercase()
+                    || prev.is_ascii_digit()
+                    || (prev.is_ascii_uppercase()
+                        && bytes.get(index + 1).is_some_and(u8::is_ascii_lowercase)));
+            if boundary {
+                parts.push(identifier[start..index].to_ascii_lowercase());
+                start = index;
+            }
+        }
+        parts.push(identifier[start..].to_ascii_lowercase());
+        return parts;
+    }
     let chars: Vec<char> = identifier.chars().collect();
     let mut parts = Vec::new();
     let mut start = 0;
@@ -478,14 +527,16 @@ pub fn synchronize_into(project: &Path, database: &Path) -> Result<SyncStats> {
             Err(err) if is_busy(err.as_ref()) && std::time::Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(25));
             }
-            Ok(stats) => {
-                summary::update(&conn)?;
+            Ok((stats, wrote)) => {
+                if wrote {
+                    bump_write_epoch();
+                }
                 if stats.indexed + stats.removed > 0 {
                     flush_wal(&conn)?;
                 }
                 return Ok(stats);
             }
-            other => return other,
+            Err(err) => return Err(err),
         }
     }
 }
@@ -510,11 +561,75 @@ pub(crate) fn flush_wal(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> {
+const SYNC_BATCH_FILES: usize = 512;
+const SYNC_BATCH_BYTES: u64 = 16 << 20;
+
+enum PreparedOutcome {
+    Skipped {
+        keep_existing: bool,
+    },
+    Unchanged {
+        rel_string: String,
+        digest: String,
+        analysis: Option<findex_syntax::Analysis>,
+        symbols_reused: bool,
+        summary: Option<summary::Summary>,
+    },
+    Changed {
+        rel_string: String,
+        digest: String,
+        contents: String,
+        size_bytes: i64,
+        terms: String,
+        analysis: Option<findex_syntax::Analysis>,
+        summary: summary::Summary,
+    },
+}
+
+fn dedup_names(mut names: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    names.retain(|name| seen.insert(name.clone()));
+    names
+}
+
+fn names_for_summary(
+    path: &str,
+    contents: &str,
+    analysis: Option<&findex_syntax::Analysis>,
+) -> Vec<String> {
+    if let Some(analysis) = analysis {
+        let names = analysis
+            .symbols
+            .iter()
+            .filter(|s| s.kind != "impl")
+            .map(|s| s.name.clone())
+            .collect();
+        dedup_names(names)
+    } else if context::is_code_path(path) && !findex_syntax::supports_path(Path::new(path)) {
+        dedup_names(ranker::keyword_definitions(contents))
+    } else {
+        Vec::new()
+    }
+}
+
+fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats, bool)> {
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
-    let existing: HashMap<String, String> = {
-        let mut statement = tx.prepare("SELECT path, hash FROM files")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let existing: HashMap<String, (i64, String)> = {
+        let mut statement = tx.prepare_cached("SELECT path, id, hash FROM files")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+        rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
+    };
+    let existing_symbols: HashMap<String, (String, i64)> = {
+        let mut statement =
+            tx.prepare_cached("SELECT path, hash, extractor_revision FROM symbol_state")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+        rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
+    };
+    let summary_rev = summary::revision();
+    let existing_summaries: HashMap<i64, String> = {
+        let mut statement =
+            tx.prepare_cached("SELECT file_id, hash FROM summaries WHERE revision = ?1")?;
+        let rows = statement.query_map([summary_rev], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
     };
     let mut seen = HashSet::new();
@@ -522,9 +637,10 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
     // was indexed before is removed, without re-reading files a second time.
     let mut admitted = HashSet::new();
     let mut stats = SyncStats::default();
-    let width = std::thread::available_parallelism().map_or(1, |count| count.get().min(8));
-    let mut reader = source_reads::SourceReads::new(width);
-    let mut pending = Vec::with_capacity(reader.capacity());
+    let mut wrote = false;
+    let threads = std::thread::available_parallelism().map_or(1, |count| count.get().min(12));
+    let mut pending: Vec<(String, PathBuf, u64)> = Vec::with_capacity(SYNC_BATCH_FILES);
+    let mut pending_bytes: u64 = 0;
     let walker = WalkBuilder::new(project)
         .hidden(true)
         .git_ignore(true)
@@ -596,7 +712,8 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
                 continue;
             }
         };
-        if metadata.len() > MAX_SOURCE_BYTES {
+        let len = metadata.len();
+        if len > MAX_SOURCE_BYTES {
             stats.skipped += 1;
             continue;
         }
@@ -605,26 +722,34 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
             stats.cloud_only += 1;
             continue;
         }
-        pending.push((rel_string, entry.path().to_path_buf()));
-        if pending.len() == reader.capacity() {
-            store_source_batch(
+        pending_bytes += len;
+        pending.push((rel_string, entry.path().to_path_buf(), len));
+        if pending.len() >= SYNC_BATCH_FILES || pending_bytes >= SYNC_BATCH_BYTES {
+            wrote |= store_source_batch(
                 &tx,
                 &mut pending,
-                &mut reader,
+                threads,
                 &existing,
+                &existing_symbols,
+                &existing_summaries,
                 &mut admitted,
                 &mut stats,
             )?;
+            pending_bytes = 0;
         }
     }
-    store_source_batch(
-        &tx,
-        &mut pending,
-        &mut reader,
-        &existing,
-        &mut admitted,
-        &mut stats,
-    )?;
+    if !pending.is_empty() {
+        wrote |= store_source_batch(
+            &tx,
+            &mut pending,
+            threads,
+            &existing,
+            &existing_symbols,
+            &existing_summaries,
+            &mut admitted,
+            &mut stats,
+        )?;
+    }
 
     // Skipped but previously indexed files must be removed to prevent leaking obsolete results.
     for old_path in existing.keys() {
@@ -632,64 +757,285 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<SyncStats> 
             remove_document(&tx, old_path)?;
             symbols::clear(&tx, old_path)?;
             stats.removed += 1;
+            wrote = true;
         }
     }
     tx.commit()?;
-    Ok(stats)
+    Ok((stats, wrote))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn store_source_batch(
     tx: &rusqlite::Transaction<'_>,
-    pending: &mut Vec<(String, PathBuf)>,
-    reader: &mut source_reads::SourceReads,
-    existing: &HashMap<String, String>,
+    pending: &mut Vec<(String, PathBuf, u64)>,
+    threads: usize,
+    existing: &HashMap<String, (i64, String)>,
+    existing_symbols: &HashMap<String, (String, i64)>,
+    existing_summaries: &HashMap<i64, String>,
     admitted: &mut HashSet<String>,
     stats: &mut SyncStats,
-) -> Result<()> {
-    let paths: Vec<_> = pending.iter().map(|(_, path)| path.clone()).collect();
-    let reads = reader.read(&paths)?;
-    for ((rel_string, _), read) in pending.drain(..).zip(reads) {
-        let bytes = match read {
-            Ok(b) => b,
-            Err(err) => {
-                if keeps_entry(&err) && existing.contains_key(&rel_string) {
-                    // Locked mid-save: keep the entry; hits re-verify the hash.
-                    admitted.insert(rel_string);
+) -> Result<bool> {
+    if pending.is_empty() {
+        return Ok(false);
+    }
+    let batch: Vec<(String, PathBuf, u64)> = std::mem::take(pending);
+    // Schedule largest files first interleaved across workers while preserving
+    // original walker order via `slot` so DB writes remain 100% deterministic.
+    let mut order: Vec<usize> = (0..batch.len()).collect();
+    order.sort_by(|&a, &b| batch[b].2.cmp(&batch[a].2).then_with(|| a.cmp(&b)));
+    let worker_count = threads.min(batch.len()).max(1);
+
+    let mut prepared: Vec<(usize, Result<PreparedOutcome>)> = if worker_count == 1 {
+        let mut analyzer = findex_syntax::Analyzer::new();
+        let mut known = HashMap::new();
+        order
+            .iter()
+            .map(|&slot| {
+                let (ref rel, ref abs, _) = batch[slot];
+                let outcome = prepare_one(
+                    rel,
+                    abs,
+                    existing,
+                    existing_symbols,
+                    existing_summaries,
+                    &mut analyzer,
+                    &mut known,
+                );
+                (slot, outcome)
+            })
+            .collect()
+    } else {
+        let batch_ref = &batch;
+        let order_ref = &order;
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..worker_count)
+                .map(|worker| {
+                    scope.spawn(move || {
+                        let mut analyzer = findex_syntax::Analyzer::new();
+                        let mut known = HashMap::new();
+                        let mut out = Vec::with_capacity(batch_ref.len() / worker_count + 1);
+                        for &slot in order_ref.iter().skip(worker).step_by(worker_count) {
+                            let (ref rel, ref abs, _) = batch_ref[slot];
+                            let outcome = prepare_one(
+                                rel,
+                                abs,
+                                existing,
+                                existing_symbols,
+                                existing_summaries,
+                                &mut analyzer,
+                                &mut known,
+                            );
+                            out.push((slot, outcome));
+                        }
+                        out
+                    })
+                })
+                .collect();
+            let mut combined = Vec::with_capacity(batch_ref.len());
+            for handle in handles {
+                let chunk = handle
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+                combined.extend(chunk);
+            }
+            combined
+        })
+    };
+    prepared.sort_unstable_by_key(|(slot, _)| *slot);
+
+    let mut wrote = false;
+    for (slot, outcome) in prepared {
+        let rel_orig = &batch[slot].0;
+        match outcome? {
+            PreparedOutcome::Skipped { keep_existing } => {
+                if keep_existing {
+                    admitted.insert(rel_orig.clone());
                 }
                 stats.skipped += 1;
-                continue;
             }
-        };
-        if bytes.contains(&0) || bytes.len() as u64 > MAX_SOURCE_BYTES {
-            stats.skipped += 1;
-            continue;
-        }
-        let Ok(contents) = std::str::from_utf8(&bytes) else {
-            stats.skipped += 1;
-            continue;
-        };
-        admitted.insert(rel_string.clone());
-        let digest = blake3::hash(&bytes).to_hex().to_string();
-        if existing
-            .get(&rel_string)
-            .is_some_and(|old| old.as_str() == digest.as_str())
-        {
-            if symbols::upsert(tx, &rel_string, &digest, contents)? {
-                stats.symbols_parsed += 1;
-            } else if findex_syntax::supports_path(Path::new(&rel_string)) {
-                stats.symbols_reused += 1;
+            PreparedOutcome::Unchanged {
+                rel_string,
+                digest,
+                analysis,
+                symbols_reused,
+                summary,
+            } => {
+                admitted.insert(rel_string.clone());
+                if let Some(analysis) = analysis {
+                    let had_sym = existing_symbols.contains_key(&rel_string);
+                    symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
+                    stats.symbols_parsed += 1;
+                    wrote = true;
+                } else if symbols_reused {
+                    stats.symbols_reused += 1;
+                }
+                if let Some(summary) = summary {
+                    if let Some((file_id, _)) = existing.get(&rel_string) {
+                        summary::write_in_tx(tx, *file_id, &digest, &summary)?;
+                        wrote = true;
+                    }
+                }
+                stats.unchanged += 1;
             }
-            stats.unchanged += 1;
-            continue;
+            PreparedOutcome::Changed {
+                rel_string,
+                digest,
+                contents,
+                size_bytes,
+                terms,
+                analysis,
+                summary,
+            } => {
+                admitted.insert(rel_string.clone());
+                let was_existing = existing.contains_key(&rel_string);
+                if let Some(analysis) = analysis {
+                    let had_sym = existing_symbols.contains_key(&rel_string);
+                    symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
+                    stats.symbols_parsed += 1;
+                }
+                let file_id = store_document_prepared(
+                    tx,
+                    &rel_string,
+                    &contents,
+                    &digest,
+                    size_bytes,
+                    &terms,
+                    was_existing,
+                )?;
+                summary::write_in_tx(tx, file_id, &digest, &summary)?;
+                stats.indexed += 1;
+                wrote = true;
+            }
         }
-        if symbols::upsert(tx, &rel_string, &digest, contents)? {
-            stats.symbols_parsed += 1;
-        }
-        store_document(tx, &rel_string, contents, &digest, bytes.len() as i64)?;
-        stats.indexed += 1;
     }
 
-    Ok(())
+    Ok(wrote)
+}
+
+fn prepare_one(
+    rel_string: &str,
+    abs_path: &Path,
+    existing: &HashMap<String, (i64, String)>,
+    existing_symbols: &HashMap<String, (String, i64)>,
+    existing_summaries: &HashMap<i64, String>,
+    analyzer: &mut findex_syntax::Analyzer,
+    known: &mut HashMap<String, Vec<u32>>,
+) -> Result<PreparedOutcome> {
+    let bytes = match source_reads::read_one(abs_path) {
+        Ok(b) => b,
+        Err(err) => {
+            return Ok(PreparedOutcome::Skipped {
+                keep_existing: keeps_entry(&err) && existing.contains_key(rel_string),
+            });
+        }
+    };
+    if bytes.contains(&0) || bytes.len() as u64 > MAX_SOURCE_BYTES {
+        return Ok(PreparedOutcome::Skipped {
+            keep_existing: false,
+        });
+    }
+    let Ok(contents) = String::from_utf8(bytes) else {
+        return Ok(PreparedOutcome::Skipped {
+            keep_existing: false,
+        });
+    };
+    let size_bytes = contents.len() as i64;
+    let digest = blake3::hash(contents.as_bytes()).to_hex().to_string();
+    let rel_path = Path::new(rel_string);
+    let supports_syntax = findex_syntax::supports_path(rel_path);
+
+    if let Some((file_id, old_hash)) = existing.get(rel_string) {
+        if old_hash.as_str() == digest.as_str() {
+            let sym_current = existing_symbols
+                .get(rel_string)
+                .is_some_and(|(h, rev)| h == &digest && *rev == symbols::EXTRACTOR_REVISION);
+            let analysis = if supports_syntax && !sym_current {
+                Some(
+                    analyzer
+                        .analyze(rel_path, &contents)?
+                        .ok_or("supported language unexpectedly missing its grammar")?,
+                )
+            } else {
+                None
+            };
+            let summary_current = existing_summaries
+                .get(file_id)
+                .is_some_and(|h| h == &digest);
+            let summary = if !summary_current {
+                let parsed_for_summary = if analysis.is_none() && supports_syntax {
+                    analyzer.analyze(rel_path, &contents)?
+                } else {
+                    None
+                };
+                let names = names_for_summary(
+                    rel_string,
+                    &contents,
+                    analysis.as_ref().or(parsed_for_summary.as_ref()),
+                );
+                Some(summary::summarize_owned(&contents, &names, known))
+            } else {
+                None
+            };
+            return Ok(PreparedOutcome::Unchanged {
+                rel_string: rel_string.to_owned(),
+                digest,
+                analysis,
+                symbols_reused: supports_syntax && sym_current,
+                summary,
+            });
+        }
+    }
+
+    let analysis = if supports_syntax {
+        Some(
+            analyzer
+                .analyze(rel_path, &contents)?
+                .ok_or("supported language unexpectedly missing its grammar")?,
+        )
+    } else {
+        None
+    };
+    let terms = identifier_terms(rel_string, &contents);
+    let names = names_for_summary(rel_string, &contents, analysis.as_ref());
+    let summary = summary::summarize_owned(&contents, &names, known);
+    Ok(PreparedOutcome::Changed {
+        rel_string: rel_string.to_owned(),
+        digest,
+        contents,
+        size_bytes,
+        terms,
+        analysis,
+        summary,
+    })
+}
+
+fn store_document_prepared(
+    tx: &rusqlite::Transaction<'_>,
+    path: &str,
+    contents: &str,
+    hash: &str,
+    size_bytes: i64,
+    terms: &str,
+    was_existing: bool,
+) -> Result<i64> {
+    let id: i64 = tx
+        .prepare_cached(
+            "INSERT INTO files(path, hash, size_bytes) VALUES(?1, ?2, ?3)
+             ON CONFLICT(path) DO UPDATE SET hash=excluded.hash, size_bytes=excluded.size_bytes
+             RETURNING id",
+        )?
+        .query_row(params![path, hash, size_bytes], |row| row.get(0))?;
+    if was_existing {
+        tx.prepare_cached("DELETE FROM docs WHERE rowid = ?1")?
+            .execute(params![id])?;
+        tx.prepare_cached("DELETE FROM vectors WHERE file_id = ?1")?
+            .execute(params![id])?;
+        tx.prepare_cached("DELETE FROM summaries WHERE file_id = ?1")?
+            .execute(params![id])?;
+    }
+    tx.prepare_cached("INSERT INTO docs(rowid, path, body, terms) VALUES(?1, ?2, ?3, ?4)")?
+        .execute(params![id, path, contents, terms])?;
+    Ok(id)
 }
 
 /// Upsert one file's metadata and lexical row, including derived identifier
@@ -701,22 +1047,9 @@ pub(crate) fn store_document(
     contents: &str,
     hash: &str,
     size_bytes: i64,
-) -> Result<()> {
-    let id: i64 = tx.query_row(
-        "INSERT INTO files(path, hash, size_bytes) VALUES(?1, ?2, ?3)
-         ON CONFLICT(path) DO UPDATE SET hash=excluded.hash, size_bytes=excluded.size_bytes
-         RETURNING id",
-        params![path, hash, size_bytes],
-        |row| row.get(0),
-    )?;
-    tx.execute("DELETE FROM docs WHERE rowid = ?1", params![id])?;
-    tx.execute("DELETE FROM vectors WHERE file_id = ?1", params![id])?;
-    tx.execute("DELETE FROM summaries WHERE file_id = ?1", params![id])?;
-    tx.execute(
-        "INSERT INTO docs(rowid, path, body, terms) VALUES(?1, ?2, ?3, ?4)",
-        params![id, path, contents, identifier_terms(path, contents)],
-    )?;
-    Ok(())
+) -> Result<i64> {
+    let terms = identifier_terms(path, contents);
+    store_document_prepared(tx, path, contents, hash, size_bytes, &terms, true)
 }
 
 /// Remove one file's metadata and lexical row.

@@ -323,3 +323,91 @@ fn only_what_the_given_lines_use_and_replace_is_resolved() {
     assert_eq!(found(6, 7), [(7, "B".to_owned()), (7, "go".to_owned())]);
     assert!(found(1, 2).is_empty());
 }
+
+#[test]
+fn dts_constant_functions_nested_dist_and_sibling_python_packages_resolve() {
+    check(&[
+        // .d.ts constant function declaration beside .js (NodeNext .js import)
+        ("dts/runner.js", "export function runExec(cmd) { return cmd.length; }\n"),
+        (
+            "dts/runner.d.ts",
+            "export interface ExecFn { (cmd: string): number; }\nexport declare const runExec: ExecFn;\n",
+        ),
+        (
+            "dts/caller.ts",
+            "import { runExec } from './runner.js';\nexport function go() { return runExec('ok'); } #: runExec=dts/runner.js:1\n",
+        ),
+        // Unbuilt workspace package with multi-level dist/esm/types build path
+        (
+            "packages/core/package.json",
+            r#"{"name":"@acme/core","exports":{"./util":"./dist/esm/types/sub/util.d.ts"}}"#,
+        ),
+        (
+            "packages/core/src/sub/util.ts",
+            "export function coreUtil(x: number) { return x + 1; }\n",
+        ),
+        (
+            "packages/app/package.json",
+            r#"{"name":"@acme/app","dependencies":{"@acme/core":"workspace:*"}}"#,
+        ),
+        (
+            "packages/app/src/main.ts",
+            "import { coreUtil } from '@acme/core/util';\nexport function runApp() { return coreUtil(2); } #: coreUtil=packages/core/src/sub/util.ts:1\n",
+        ),
+        // Sibling Python monorepo package discovered via pyproject.toml
+        ("libs/alpha/pyproject.toml", "[project]\nname = \"alpha\"\n"),
+        ("libs/alpha/src/alpha/__init__.py", ""),
+        ("libs/alpha/src/alpha/engine.py", "def compute_alpha(n: int) -> int:\n    return n * 2\n"),
+        (
+            "apps/worker/job.py",
+            "from alpha.engine import compute_alpha\ncompute_alpha(3) #: compute_alpha=libs/alpha/src/alpha/engine.py:1\n",
+        ),
+    ]);
+}
+
+#[test]
+fn scan_ambient_only_reads_declaration_or_declare_candidates() {
+    use std::cell::RefCell;
+    struct CountingSource {
+        files: BTreeMap<String, String>,
+        reads: RefCell<Vec<String>>,
+    }
+    impl Source for CountingSource {
+        fn paths(&self) -> Vec<String> {
+            self.files.keys().cloned().collect()
+        }
+        fn read(&self, path: &str) -> Option<String> {
+            self.reads.borrow_mut().push(path.to_owned());
+            self.files.get(path).cloned()
+        }
+        fn containing(&self, word: &str) -> Vec<String> {
+            self.files
+                .iter()
+                .filter(|(_, body)| body.contains(word))
+                .map(|(path, _)| path.clone())
+                .collect()
+        }
+    }
+    let mut files = BTreeMap::new();
+    for i in 0..80 {
+        files.insert(
+            format!("src/mod_{i:02}.ts"),
+            format!("export function fn_{i:02}() {{ return {i}; }}\n"),
+        );
+    }
+    files.insert(
+        "src/global.d.ts".to_owned(),
+        "declare module 'virtual:cfg' { export const id: string; }\n".to_owned(),
+    );
+    let src = Rc::new(CountingSource {
+        files,
+        reads: RefCell::new(Vec::new()),
+    });
+    let mut prog = Program::new(src.clone());
+    prog.load("src/mod_00.ts");
+    let reads = src.reads.borrow().clone();
+    assert!(
+        reads.len() <= 3,
+        "scan_ambient read too many non-ambient files: {reads:?}"
+    );
+}

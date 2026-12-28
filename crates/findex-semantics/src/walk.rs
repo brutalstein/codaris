@@ -77,6 +77,11 @@ pub struct Ways {
     /// A bound was reached or a file could not be read, so there may be more.
     pub capped: bool,
     pub unread: usize,
+    /// Unresolved or dynamic calls, references, or bases encountered along expanded
+    /// definitions that could hide a path to the target.
+    pub opaque_steps: usize,
+    /// Reached source files with syntax errors during forward traversal.
+    pub parse_errors: usize,
     /// Definitions looked at.
     pub visited: usize,
 }
@@ -86,6 +91,12 @@ struct Uses {
     hops: Vec<Hop>,
     /// Calls that could not be bound.
     open: Vec<Link>,
+    /// Unresolved member/value references that could pass a function when `Via::Passes` is enabled.
+    open_passes: bool,
+    /// Unresolved base classes/interfaces when `Via::Extends` is enabled.
+    open_extends: bool,
+    /// The file containing this definition had syntax errors.
+    has_errors: bool,
     whole: bool,
 }
 
@@ -165,6 +176,7 @@ impl<'a> Walker<'a> {
         let (found, whole) = self.program.uses_inside(at);
         let mut out = Uses {
             whole,
+            has_errors: self.program.file(at.0).has_errors,
             ..Uses::default()
         };
         let mut seen = HashSet::new();
@@ -172,6 +184,8 @@ impl<'a> Walker<'a> {
             if matches!(link.status, Status::Unresolved | Status::Value) {
                 if link.kind == LinkKind::Call {
                     out.open.push(link);
+                } else if link.kind == LinkKind::Reference && link.status == Status::Unresolved {
+                    out.open_passes = true;
                 }
                 continue;
             }
@@ -203,6 +217,10 @@ impl<'a> Walker<'a> {
             DefKind::Class | DefKind::Interface
         ) {
             for (link, targets) in self.program.bases_of(at) {
+                if targets.is_empty() && matches!(link.status, Status::Unresolved | Status::Value) {
+                    out.open_extends = true;
+                    continue;
+                }
                 for to in targets {
                     let to = self.program.whole(to);
                     if to != at && seen.insert((to, Via::Extends)) {
@@ -228,21 +246,106 @@ impl<'a> Walker<'a> {
         if let Some(known) = self.replacing.get(&method) {
             return known.clone();
         }
-        let def = self.program.def(method);
+        let (kind, name_sym, owner_def) = {
+            let def = self.program.def(method);
+            let owner = match def.this {
+                This::Def(class) => Some((method.0, class)),
+                _ => None,
+            };
+            (def.kind, def.name, owner)
+        };
         let mut out = (Vec::new(), true);
-        if let (DefKind::Method, Some(name)) = (def.kind, def.name) {
-            let name = self.program.text(name);
-            if self.program.source.containing(&name).len() > MAX_HOLDERS {
-                out.1 = false;
-            } else {
+        if let (DefKind::Method, Some(name_sym)) = (kind, name_sym) {
+            let mut match_targets = vec![method];
+            if let Some(twin) = self.program.twin(method) {
+                match_targets.push(twin);
+            }
+            let name = self.program.text(name_sym);
+            let holders = self.program.source.containing(&name);
+            if holders.len() <= MAX_HOLDERS {
                 let mut all = self.program.definitions_of(&name, None, None);
                 out.1 = all.len() <= MAX_NAMESAKES;
                 all.truncate(MAX_NAMESAKES);
                 for one in all {
-                    if one != method && self.program.replaced(one).contains(&method) {
-                        out.0.push(one);
+                    if !match_targets.contains(&one) {
+                        let repl = self.program.replaced(one);
+                        if repl.iter().any(|r| match_targets.contains(r)) {
+                            out.0.push(one);
+                        }
                     }
                 }
+            } else if let Some(owner) = owner_def {
+                // High-frequency method name (`set`, `read`, `close`, etc.): search via
+                // owning class/interface hierarchy instead of giving up on all holders.
+                let mut seen_classes: HashSet<At> = HashSet::from([owner]);
+                if let Some(owner_twin) = self.program.twin(owner) {
+                    seen_classes.insert(owner_twin);
+                }
+                let mut queue: VecDeque<At> = seen_classes.iter().copied().collect();
+                let mut candidate_methods: Vec<At> = Vec::new();
+                while let Some(class_at) = queue.pop_front() {
+                    let Some(class_name_sym) = self.program.def(class_at).name else {
+                        out.1 = false;
+                        continue;
+                    };
+                    let class_name = self.program.text(class_name_sym);
+                    let class_files = self.program.source.containing(&class_name);
+                    if class_files.len() > MAX_HOLDERS {
+                        out.1 = false;
+                        continue;
+                    }
+                    for path in class_files {
+                        let Some(fid) = self.program.load(&path) else {
+                            continue;
+                        };
+                        let defs_len = self.program.file(fid).defs.len();
+                        for idx in 0..defs_len {
+                            let sub = (fid, idx as DefId);
+                            let sub_kind = self.program.def(sub).kind;
+                            if !matches!(sub_kind, DefKind::Class | DefKind::Interface)
+                                || seen_classes.contains(&sub)
+                            {
+                                continue;
+                            }
+                            let extends_class = self
+                                .program
+                                .bases_of(sub)
+                                .into_iter()
+                                .flat_map(|(_, ts)| ts)
+                                .any(|b| {
+                                    let b = self.program.whole(b);
+                                    seen_classes.contains(&b)
+                                        || self
+                                            .program
+                                            .twin(b)
+                                            .is_some_and(|t| seen_classes.contains(&t))
+                                });
+                            if extends_class && seen_classes.len() < MAX_NAMESAKES {
+                                seen_classes.insert(sub);
+                                queue.push_back(sub);
+                                let f = self.program.file(fid);
+                                for m in &f.defs[idx].members {
+                                    if m.name == Some(name_sym) {
+                                        if let MemberKind::Def(md) = m.kind {
+                                            candidate_methods.push((fid, md));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                for one in candidate_methods {
+                    let one = self.program.whole(one);
+                    if !match_targets.contains(&one) && !out.0.contains(&one) {
+                        let repl = self.program.replaced(one);
+                        if repl.iter().any(|r| match_targets.contains(r)) {
+                            out.0.push(one);
+                        }
+                    }
+                }
+            } else {
+                out.1 = false;
             }
         }
         let out = Rc::new(out);
@@ -420,7 +523,18 @@ impl<'a> Walker<'a> {
         kinds: &[Via],
         bounds: &Bounds,
     ) -> Ways {
-        let (sources, targets) = (self.nodes(sources), self.nodes(targets));
+        let sources = self.nodes(sources);
+        let mut targets = self.nodes(targets);
+        let mut extra_targets = Vec::new();
+        for &t in &targets {
+            if let Some(twin) = self.program.twin(t) {
+                let twin = self.node(twin);
+                if !targets.contains(&twin) && !extra_targets.contains(&twin) {
+                    extra_targets.push(twin);
+                }
+            }
+        }
+        targets.extend(extra_targets);
         let mut out = Ways::default();
         let class = |at: &At| {
             let kind = self.program.def(*at).kind;
@@ -446,7 +560,7 @@ impl<'a> Walker<'a> {
                 }
             }
             out.ways.retain(|w| !w.is_empty());
-            spent = reached.capped;
+            spent |= reached.capped;
             last = Some(reached);
             if !out.ways.is_empty() || self.spent(bounds) {
                 break;
@@ -454,6 +568,30 @@ impl<'a> Walker<'a> {
         }
         out.capped = spent && out.ways.is_empty();
         if let (true, Some(reached)) = (out.ways.is_empty(), last) {
+            // Count unresolved/dynamic barriers and parse errors along expanded definitions
+            // so missing paths behind unknown receivers or callbacks are never marked complete.
+            let checks_calls = kinds.contains(&Via::Call) || kinds.contains(&Via::Dispatch);
+            let checks_passes = kinds.contains(&Via::Passes);
+            let checks_extends = kinds.contains(&Via::Extends);
+            for (&at, &(depth, _)) in &reached.seen {
+                if depth >= bounds.depth {
+                    continue;
+                }
+                if let Some(uses) = self.uses.get(&at) {
+                    if checks_calls {
+                        out.opaque_steps += uses.open.len();
+                    }
+                    if checks_passes && uses.open_passes {
+                        out.opaque_steps += 1;
+                    }
+                    if checks_extends && uses.open_extends {
+                        out.opaque_steps += 1;
+                    }
+                    if uses.has_errors {
+                        out.parse_errors += 1;
+                    }
+                }
+            }
             self.look_back(&targets, &reached, kinds, bounds, &mut out);
         }
         out.unread = self.users.values().map(|u| u.unread).sum();

@@ -77,13 +77,296 @@ impl SessionPool {
     }
 }
 
+type DynError = Box<dyn std::error::Error + Send + Sync>;
+
+trait ToolBackend {
+    fn search(
+        &mut self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<findex_index::SearchReport, DynError>;
+    fn search_symbols(
+        &mut self,
+        root: &Path,
+        name: &str,
+        limit: usize,
+    ) -> Result<findex_index::SymbolSearchReport, DynError>;
+    fn inspect_file(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+    ) -> Result<Option<findex_syntax::Analysis>, DynError>;
+    fn context(
+        &mut self,
+        root: &Path,
+        task: &str,
+        budget: usize,
+    ) -> Result<findex_index::ContextReport, DynError>;
+    fn trace(
+        &mut self,
+        root: &Path,
+        question: &findex_relations::Question,
+    ) -> findex_relations::Result<findex_relations::Answer> {
+        findex_relations::trace(root, question)
+    }
+    fn investigate(
+        &mut self,
+        root: &Path,
+        inquiry: &findex_relations::Inquiry,
+    ) -> findex_relations::Result<findex_relations::Investigation> {
+        findex_relations::investigate(root, inquiry)
+    }
+    fn architecture(
+        &mut self,
+        root: &Path,
+        asked: &findex_index::architecture::Request,
+    ) -> findex_relations::Result<findex_index::architecture::Architecture> {
+        findex_index::architecture::architecture(root, asked)
+    }
+    fn overview(&mut self, root: &Path) -> Result<findex_index::ProjectOverview, DynError> {
+        findex_index::overview(root)
+    }
+    fn rank(
+        &mut self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<findex_index::RankReport, DynError> {
+        findex_index::rank(root, query, limit)
+    }
+    fn impact(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        depth: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::ImpactReport> {
+        findex_relations::impact(root, relative, depth, limit)
+    }
+    fn blast_radius(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        depth: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::ImpactReport> {
+        findex_relations::blast_radius(root, relative, depth, limit)
+    }
+    fn symbol_evidence(
+        &mut self,
+        root: &Path,
+        symbol: &str,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::SymbolEvidenceReport> {
+        findex_relations::symbol_evidence(root, symbol, limit)
+    }
+    fn symbol_at(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        line: usize,
+        column: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::SymbolAtReport> {
+        findex_relations::symbol_at(root, relative, line, column, limit)
+    }
+    fn stale_semantic_report(
+        &mut self,
+        root: &Path,
+    ) -> findex_relations::Result<findex_relations::StaleSemanticReport> {
+        findex_relations::stale_semantic_report(root)
+    }
+}
+
+struct SessionBackend<'a> {
+    sessions: &'a RefCell<SessionPool>,
+}
+
+impl SessionBackend<'_> {
+    fn session(&self, root: &Path) -> RefMut<'_, findex_watch::SearchBackend> {
+        RefMut::map(self.sessions.borrow_mut(), |pool| pool.get_or_create(root))
+    }
+
+    fn warm(&self, root: &Path) -> Result<(PathBuf, findex_index::SyncStats), DynError> {
+        let mut session = self.session(root);
+        let sync = session.reconcile_stats()?;
+        let index = session.database()?;
+        Ok((index, sync))
+    }
+}
+
+impl ToolBackend for SessionBackend<'_> {
+    fn search(
+        &mut self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<findex_index::SearchReport, DynError> {
+        self.session(root).search(query, limit)
+    }
+    fn search_symbols(
+        &mut self,
+        root: &Path,
+        name: &str,
+        limit: usize,
+    ) -> Result<findex_index::SymbolSearchReport, DynError> {
+        self.session(root).search_symbols(name, limit)
+    }
+    fn inspect_file(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+    ) -> Result<Option<findex_syntax::Analysis>, DynError> {
+        self.session(root).inspect_file(relative)
+    }
+    fn context(
+        &mut self,
+        root: &Path,
+        task: &str,
+        budget: usize,
+    ) -> Result<findex_index::ContextReport, DynError> {
+        self.session(root).context(task, budget)
+    }
+    fn trace(
+        &mut self,
+        root: &Path,
+        question: &findex_relations::Question,
+    ) -> findex_relations::Result<findex_relations::Answer> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::trace_in_db(root, &index, question)
+    }
+    fn investigate(
+        &mut self,
+        root: &Path,
+        inquiry: &findex_relations::Inquiry,
+    ) -> findex_relations::Result<findex_relations::Investigation> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::investigate_in_db(root, &index, inquiry)
+    }
+    fn architecture(
+        &mut self,
+        root: &Path,
+        asked: &findex_index::architecture::Request,
+    ) -> findex_relations::Result<findex_index::architecture::Architecture> {
+        let (index, _) = self.warm(root)?;
+        findex_index::architecture::architecture_in_db(root, &index, asked)
+    }
+    fn overview(&mut self, root: &Path) -> Result<findex_index::ProjectOverview, DynError> {
+        let (index, sync) = self.warm(root)?;
+        findex_index::overview_in_db(root, &index, sync)
+    }
+    fn rank(
+        &mut self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<findex_index::RankReport, DynError> {
+        let (index, sync) = self.warm(root)?;
+        findex_index::rank_in_db(root, &index, query, limit, sync)
+    }
+    fn impact(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        depth: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::ImpactReport> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::impact_in_db(root, &index, relative, depth, limit)
+    }
+    fn blast_radius(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        depth: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::ImpactReport> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::blast_radius_in_db(root, &index, relative, depth, limit)
+    }
+    fn symbol_evidence(
+        &mut self,
+        root: &Path,
+        symbol: &str,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::SymbolEvidenceReport> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::symbol_evidence_at_index(root, &index, symbol, limit)
+    }
+    fn symbol_at(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+        line: usize,
+        column: usize,
+        limit: usize,
+    ) -> findex_relations::Result<findex_relations::SymbolAtReport> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::symbol_at_in_db(root, &index, relative, line, column, limit)
+    }
+    fn stale_semantic_report(
+        &mut self,
+        root: &Path,
+    ) -> findex_relations::Result<findex_relations::StaleSemanticReport> {
+        let (index, _) = self.warm(root)?;
+        findex_relations::stale_semantic_report_in_db(root, &index)
+    }
+}
+
+struct ClosureBackend<F, S, I, C> {
+    search: F,
+    symbol_search: S,
+    inspect: I,
+    context: C,
+}
+
+impl<F, S, I, C> ToolBackend for ClosureBackend<F, S, I, C>
+where
+    F: FnMut(&Path, &str, usize) -> Result<findex_index::SearchReport, DynError>,
+    S: FnMut(&Path, &str, usize) -> Result<findex_index::SymbolSearchReport, DynError>,
+    I: FnMut(&Path, &Path) -> Result<Option<findex_syntax::Analysis>, DynError>,
+    C: FnMut(&Path, &str, usize) -> Result<findex_index::ContextReport, DynError>,
+{
+    fn search(
+        &mut self,
+        root: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<findex_index::SearchReport, DynError> {
+        (self.search)(root, query, limit)
+    }
+    fn search_symbols(
+        &mut self,
+        root: &Path,
+        name: &str,
+        limit: usize,
+    ) -> Result<findex_index::SymbolSearchReport, DynError> {
+        (self.symbol_search)(root, name, limit)
+    }
+    fn inspect_file(
+        &mut self,
+        root: &Path,
+        relative: &Path,
+    ) -> Result<Option<findex_syntax::Analysis>, DynError> {
+        (self.inspect)(root, relative)
+    }
+    fn context(
+        &mut self,
+        root: &Path,
+        task: &str,
+        budget: usize,
+    ) -> Result<findex_index::ContextReport, DynError> {
+        (self.context)(root, task, budget)
+    }
+}
+
 pub fn serve(project: &Path) -> io::Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
     // Created lazily when the first search arrives: no expensive startup scan on initialize.
     // One per project asked about: this one, and saved repositories named by `repo`.
     let sessions = RefCell::new(SessionPool::new(project));
-    let session = |root: &Path| RefMut::map(sessions.borrow_mut(), |pool| pool.get_or_create(root));
     serve_io(
         BufReader::new(stdin.lock()),
         &mut stdout.lock(),
@@ -93,29 +376,10 @@ pub fn serve(project: &Path) -> io::Result<()> {
                 Err(refusal) => return Some(refusal),
             };
             let root = saved.as_deref().unwrap_or(project);
-            let mut response = handle_dispatch(
-                request,
-                root,
-                |root, query, limit| session(root).search(query, limit),
-                |root, name, limit| session(root).search_symbols(name, limit),
-                |root, relative| session(root).inspect_file(relative),
-                |root, task, budget| session(root).context(task, budget),
-                |root, question| {
-                    session(root).reconcile()?;
-                    let index = findex_core::storage_dir(root)?.join("index.sqlite3");
-                    findex_relations::trace_in_db(root, &index, question)
-                },
-                |root, inquiry| {
-                    session(root).reconcile()?;
-                    let index = findex_core::storage_dir(root)?.join("index.sqlite3");
-                    findex_relations::investigate_in_db(root, &index, inquiry)
-                },
-                |root, asked| {
-                    session(root).reconcile()?;
-                    let index = findex_core::storage_dir(root)?.join("index.sqlite3");
-                    findex_index::architecture::architecture_in_db(root, &index, asked)
-                },
-            );
+            let mut backend = SessionBackend {
+                sessions: &sessions,
+            };
+            let mut response = handle_dispatch(request, root, &mut backend);
             if request.get("method").and_then(Value::as_str) == Some("tools/list") {
                 let saved = findex_core::saved_repositories().unwrap_or_default();
                 let names: Vec<String> = saved.iter().map(ToString::to_string).collect();
@@ -188,66 +452,20 @@ where
         usize,
     ) -> Result<findex_index::ContextReport, Box<dyn std::error::Error + Send + Sync>>,
 {
-    handle_dispatch(
-        request,
-        project,
+    let mut backend = ClosureBackend {
         search,
         symbol_search,
         inspect,
         context,
-        findex_relations::trace,
-        findex_relations::investigate,
-        findex_index::architecture::architecture,
-    )
+    };
+    handle_dispatch(request, project, &mut backend)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn handle_dispatch<F, S, I, C, T, Inv, Arch>(
+fn handle_dispatch(
     request: &Value,
     project: &Path,
-    mut search: F,
-    mut symbol_search: S,
-    mut inspect: I,
-    mut context: C,
-    mut trace: T,
-    mut investigate: Inv,
-    mut architecture: Arch,
-) -> Option<Value>
-where
-    F: FnMut(
-        &Path,
-        &str,
-        usize,
-    ) -> Result<findex_index::SearchReport, Box<dyn std::error::Error + Send + Sync>>,
-    S: FnMut(
-        &Path,
-        &str,
-        usize,
-    )
-        -> Result<findex_index::SymbolSearchReport, Box<dyn std::error::Error + Send + Sync>>,
-    I: FnMut(
-        &Path,
-        &Path,
-    )
-        -> Result<Option<findex_syntax::Analysis>, Box<dyn std::error::Error + Send + Sync>>,
-    C: FnMut(
-        &Path,
-        &str,
-        usize,
-    ) -> Result<findex_index::ContextReport, Box<dyn std::error::Error + Send + Sync>>,
-    T: FnMut(
-        &Path,
-        &findex_relations::Question,
-    ) -> findex_relations::Result<findex_relations::Answer>,
-    Inv: FnMut(
-        &Path,
-        &findex_relations::Inquiry,
-    ) -> findex_relations::Result<findex_relations::Investigation>,
-    Arch: FnMut(
-        &Path,
-        &findex_index::architecture::Request,
-    ) -> findex_relations::Result<findex_index::architecture::Architecture>,
-{
+    backend: &mut dyn ToolBackend,
+) -> Option<Value> {
     let Some(object) = request.as_object() else {
         // JSON-RPC batches were removed from MCP; scalars are never valid.
         return Some(error(Value::Null, -32600, "request must be a JSON object"));
@@ -313,15 +531,15 @@ where
             let given = request.pointer("/params/arguments").unwrap_or(&empty_args);
             match name {
                 Some("findex_trace") => {
-                    execute_trace(id, given, |question| trace(project, question))
+                    execute_trace(id, given, |question| backend.trace(project, question))
                 }
                 Some("findex_investigate") => {
-                    execute_investigate(id, given, |inquiry| investigate(project, inquiry))
+                    execute_investigate(id, given, |inquiry| backend.investigate(project, inquiry))
                 }
                 Some("findex_architecture") => {
-                    execute_architecture(id, given, |asked| architecture(project, asked))
+                    execute_architecture(id, given, |asked| backend.architecture(project, asked))
                 }
-                Some("findex_overview") => match findex_index::overview(project) {
+                Some("findex_overview") => match backend.overview(project) {
                     Ok(report) => success(
                         id,
                         json!({"content":[{"type":"text",
@@ -384,7 +602,7 @@ where
                         )
                     } else {
                         let budget = budget.unwrap_or(2000);
-                        match context(project, task, budget) {
+                        match backend.context(project, task, budget) {
                             Ok(report) => {
                                 let payload = if format == Some("json") {
                                     report.render_json()
@@ -413,7 +631,7 @@ where
                     } else if name.is_empty() || name.len() > 256 || limit.is_none() {
                         error(id, -32602, "symbol name must be 1-256 bytes and limit 1-32")
                     } else {
-                        match symbol_search(project, name, limit.unwrap_or(8)) {
+                        match backend.search_symbols(project, name, limit.unwrap_or(8)) {
                             Ok(report) => success(
                                 id,
                                 json!({"content":[{"type":"text","text":report_payload(json!(report), format == Some(true))}],"isError":false}),
@@ -437,7 +655,7 @@ where
                             "impact requires relative path, depth 1-3, limit 1-32",
                         )
                     } else {
-                        match findex_relations::impact(
+                        match backend.impact(
                             project,
                             Path::new(path),
                             depth.unwrap_or(1),
@@ -490,17 +708,19 @@ where
                     } else {
                         let limit = limit.unwrap_or(32);
                         let found = if exact {
-                            findex_relations::symbol_evidence(project, symbol, limit)
+                            backend
+                                .symbol_evidence(project, symbol, limit)
                                 .map(|r| json!(r))
                         } else {
-                            findex_relations::symbol_at(
-                                project,
-                                Path::new(path.unwrap_or_default()),
-                                line.unwrap_or_default() as usize,
-                                column.unwrap_or_default() as usize,
-                                limit,
-                            )
-                            .map(|r| json!(r))
+                            backend
+                                .symbol_at(
+                                    project,
+                                    Path::new(path.unwrap_or_default()),
+                                    line.unwrap_or_default() as usize,
+                                    column.unwrap_or_default() as usize,
+                                    limit,
+                                )
+                                .map(|r| json!(r))
                         };
                         match found {
                             Ok(report) => success(
@@ -526,7 +746,7 @@ where
                     if path.is_empty() || path.len() > 500 {
                         error(id, -32602, "project-relative path must be 1-500 bytes")
                     } else {
-                        match inspect(project, Path::new(path)) {
+                        match backend.inspect_file(project, Path::new(path)) {
                             Ok(Some(analysis)) => success(
                                 id,
                                 json!({"content":[{"type":"text","text":serde_json::to_string(&analysis).unwrap_or_default()}],"isError":false}),
@@ -549,7 +769,7 @@ where
                     if query.is_empty() || query.len() > 500 || limit.is_none() {
                         error(id, -32602, "query must be 1-500 bytes and limit 1-32")
                     } else {
-                        match findex_index::rank(project, query, limit.unwrap_or(8)) {
+                        match backend.rank(project, query, limit.unwrap_or(8)) {
                             Ok(report) => success(
                                 id,
                                 json!({"content":[{"type":"text",
@@ -569,7 +789,7 @@ where
                     if query.is_empty() || query.len() > 500 || limit.is_none() {
                         error(id, -32602, "query must be 1-500 bytes and limit 1-32")
                     } else {
-                        match findex_index::rank(project, query, limit.unwrap_or(8)) {
+                        match backend.rank(project, query, limit.unwrap_or(8)) {
                             Ok(report) => success(
                                 id,
                                 json!({"content":[{"type":"text",
@@ -594,7 +814,7 @@ where
                             "blast_radius requires relative path, depth 1-3, limit 1-32",
                         )
                     } else {
-                        match findex_relations::blast_radius(
+                        match backend.blast_radius(
                             project,
                             Path::new(path),
                             depth.unwrap_or(1),
@@ -610,17 +830,15 @@ where
                         }
                     }
                 }
-                Some("findex_refresh_semantic") => {
-                    match findex_relations::stale_semantic_report(project) {
-                        Ok(report) => success(
-                            id,
-                            json!({"content":[{"type":"text",
+                Some("findex_refresh_semantic") => match backend.stale_semantic_report(project) {
+                    Ok(report) => success(
+                        id,
+                        json!({"content":[{"type":"text",
                             "text":serde_json::to_string(&report).unwrap_or_default()}],
                             "isError":false}),
-                        ),
-                        Err(_err) => unavailable(id, "refresh semantic"),
-                    }
-                }
+                    ),
+                    Err(_err) => unavailable(id, "refresh semantic"),
+                },
                 Some("findex_search") => {
                     let args = request.pointer("/params/arguments");
                     let query = args
@@ -634,7 +852,7 @@ where
                     } else if query.is_empty() || query.len() > 500 || limit.is_none() {
                         error(id, -32602, "query must be 1-500 bytes and limit 1-32")
                     } else {
-                        match search(project, query, limit.unwrap_or(8)) {
+                        match backend.search(project, query, limit.unwrap_or(8)) {
                             Ok(found) => {
                                 let payload = report_payload(json!(found), format == Some(true));
                                 success(
@@ -887,22 +1105,68 @@ mod tests {
         assert_eq!(tools["result"]["tools"][0]["name"], "findex_search");
     }
 
+    struct StubBackend;
+
+    impl ToolBackend for StubBackend {
+        fn search(
+            &mut self,
+            _: &Path,
+            _: &str,
+            _: usize,
+        ) -> Result<findex_index::SearchReport, DynError> {
+            Err("not asked".into())
+        }
+        fn search_symbols(
+            &mut self,
+            _: &Path,
+            _: &str,
+            _: usize,
+        ) -> Result<findex_index::SymbolSearchReport, DynError> {
+            Err("not asked".into())
+        }
+        fn inspect_file(
+            &mut self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<Option<findex_syntax::Analysis>, DynError> {
+            Err("not asked".into())
+        }
+        fn context(
+            &mut self,
+            _: &Path,
+            _: &str,
+            _: usize,
+        ) -> Result<findex_index::ContextReport, DynError> {
+            Err("not asked".into())
+        }
+        fn trace(
+            &mut self,
+            _: &Path,
+            _: &findex_relations::Question,
+        ) -> findex_relations::Result<findex_relations::Answer> {
+            Err("not asked".into())
+        }
+        fn investigate(
+            &mut self,
+            _: &Path,
+            _: &findex_relations::Inquiry,
+        ) -> findex_relations::Result<findex_relations::Investigation> {
+            Err("not asked".into())
+        }
+        fn architecture(
+            &mut self,
+            _: &Path,
+            _: &findex_index::architecture::Request,
+        ) -> findex_relations::Result<findex_index::architecture::Architecture> {
+            Err("not asked".into())
+        }
+    }
+
     #[test]
     fn an_investigation_needs_a_question_or_both_ends() {
         let call = |arguments: Value| {
             let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"findex_investigate","arguments":arguments}});
-            handle_dispatch(
-                &request,
-                Path::new("."),
-                |_, _, _| Err("not asked".into()),
-                |_, _, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-            )
-            .expect("an answer")
+            handle_dispatch(&request, Path::new("."), &mut StubBackend).expect("an answer")
         };
         for refused in [
             json!({}),
@@ -927,18 +1191,7 @@ mod tests {
     fn architecture_is_asked_with_checked_arguments() {
         let call = |arguments: Value| {
             let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"findex_architecture","arguments":arguments}});
-            handle_dispatch(
-                &request,
-                Path::new("."),
-                |_, _, _| Err("not asked".into()),
-                |_, _, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-                |_, _| Err("not asked".into()),
-            )
-            .expect("an answer")
+            handle_dispatch(&request, Path::new("."), &mut StubBackend).expect("an answer")
         };
         for refused in [
             json!({"about":7}),
