@@ -18,11 +18,14 @@ const MAP_BYTES: usize = 4_000;
 const MAX_INPUT: u64 = 1 << 20;
 const MAX_TASK: usize = 8_000;
 const PROMPT_BUDGET: usize = 1_200;
-/// A bare word this long that names exactly one definition is meant as that name.
-const MIN_PLAIN_NAME: usize = 8;
+const MIN_PLAIN_NAME: usize = 4;
 const MAX_PLAIN_NAMES: usize = 3;
 /// Words looked up in one prompt at most, so a long one does not use up the hook's time.
 const MAX_LOOKUPS: usize = 40;
+/// A plain word with more definitions than this says too little.
+const MAX_DEFINITIONS: usize = 8;
+/// Definitions read for one word, other capitalisations included.
+const MAX_SPELLINGS: usize = 50;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -124,30 +127,75 @@ fn prompt(project: &Path, prompt: &str) -> Result<Option<String>> {
     Ok(Some(fit(&text, MAX_CONTEXT)))
 }
 
-/// `text` with the words that name one definition put in backticks, if there are any.
+/// `text` with the plain words that name a definition put in backticks, if there are any.
+///
+/// Most words of a prompt are also the name of something in a large project ("validation",
+/// "repository"), so a word counts only where the prompt uses it as a name.
 fn quote_names(project: &Path, database: &Path, text: &str) -> Result<Option<String>> {
-    let mut quoted = String::with_capacity(text.len());
-    let mut asked = HashSet::new();
-    let mut found = 0;
-    let in_word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut at = 0;
     for part in text.split_inclusive(|c: char| !in_word(c)) {
         let word = part.trim_end_matches(|c: char| !in_word(c));
-        let named = word.len() >= MIN_PLAIN_NAME
-            && found < MAX_PLAIN_NAMES
-            && asked.len() < MAX_LOOKUPS
-            && asked.insert(word)
-            && matches!(
-                &findex_index::search_symbols_in_db(project, database, word, 2)?.hits[..],
-                [hit] if hit.name.eq_ignore_ascii_case(word)
-            );
-        if named {
+        if !word.is_empty() {
+            words.push((at, word));
+        }
+        at += part.len();
+    }
+    let mut quoted = String::with_capacity(text.len());
+    let mut copied = 0;
+    let mut asked = HashSet::new();
+    let mut found = 0;
+    for (index, &(start, word)) in words.iter().enumerate() {
+        if found == MAX_PLAIN_NAMES || asked.len() == MAX_LOOKUPS {
+            break;
+        }
+        if word.len() < MIN_PLAIN_NAME
+            || !word.is_ascii()
+            || !used_as_name(text, &words, index)
+            || !asked.insert(word)
+        {
+            continue;
+        }
+        let report = findex_index::search_symbols_in_db(project, database, word, MAX_SPELLINGS)?;
+        let exact = report.hits.iter().filter(|hit| hit.name == word).count();
+        if (1..=MAX_DEFINITIONS).contains(&exact) {
+            let _ = write!(quoted, "{}`{word}`", &text[copied..start]);
+            copied = start + word.len();
             found += 1;
-            let _ = write!(quoted, "`{word}`{}", &part[word.len()..]);
-        } else {
-            quoted.push_str(part);
         }
     }
+    quoted.push_str(&text[copied..]);
     Ok((found > 0).then_some(quoted))
+}
+
+/// Whether the prompt treats this word as a name: capitalised inside a sentence, written as a
+/// call, called by something, or said to be a function or a type.
+fn used_as_name(text: &str, words: &[(usize, &str)], index: usize) -> bool {
+    const KINDS: &[&str] = &["function", "method", "class", "struct", "trait"];
+    // Turkish puts the kind and the verb after the name, with endings.
+    const STEMS: &[&str] = &["fonksiyon", "metod", "metot", "sınıf"];
+    let (start, word) = words[index];
+    let lower = |at: usize| words.get(at).map(|(_, word)| word.to_lowercase());
+    let kind = |word: &String| KINDS.contains(&word.as_str());
+    let before = text[..start].trim_end();
+    let opens_sentence = before.is_empty() || before.ends_with(['.', '?', '!', ':', '\n']);
+    let capitalised = word.starts_with(|c: char| c.is_ascii_uppercase())
+        && word.contains(|c: char| c.is_ascii_lowercase());
+    let calls = |word: String| word == "calls" || word.starts_with("caller");
+    capitalised && !opens_sentence
+        || text[start + word.len()..].starts_with('(')
+        || (1..=2).any(|back| index.checked_sub(back).and_then(lower).is_some_and(calls))
+        || index
+            .checked_sub(1)
+            .and_then(lower)
+            .is_some_and(|word| kind(&word))
+        || lower(index + 1)
+            .is_some_and(|word| kind(&word) || STEMS.iter().any(|stem| word.starts_with(stem)))
+        || (1..=3).any(|next| {
+            lower(index + next)
+                .is_some_and(|word| word.starts_with("çağır") || word.starts_with("çağr"))
+        })
 }
 
 fn floor(text: &str, mut at: usize) -> usize {
@@ -211,8 +259,41 @@ fn print_settings() -> Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plain_word_is_a_name_only_where_the_prompt_uses_it_as_one() {
+        let named = |text: &str, name: &str| {
+            let words: Vec<(usize, &str)> = text
+                .split_whitespace()
+                .map(|word| (word.as_ptr() as usize - text.as_ptr() as usize, word))
+                .map(|(at, word)| (at, word.trim_end_matches(['?', '(', ')'])))
+                .collect();
+            let index = words.iter().position(|(_, word)| *word == name);
+            used_as_name(text, &words, index.expect("the word"))
+        };
+        for (text, name) in [
+            ("who calls compose", "compose"),
+            ("callers of compose", "compose"),
+            ("what does the session class do", "session"),
+            ("what goes into Fingerprint", "Fingerprint"),
+            ("why does compose() fail", "compose"),
+            ("compose fonksiyonunu açıkla", "compose"),
+            ("compose nereden çağırılıyor", "compose"),
+        ] {
+            assert!(named(text, name), "{text}");
+        }
+        for (text, name) in [
+            ("refactor this and add validation", "validation"),
+            ("fix the tests in the repository", "repository"),
+            ("Generate the changelog", "Generate"),
+            ("the call fails without it", "fails"),
+        ] {
+            assert!(!named(text, name), "{text}");
+        }
+    }
 
     #[test]
     fn fitting_keeps_every_section_and_its_first_entry() {

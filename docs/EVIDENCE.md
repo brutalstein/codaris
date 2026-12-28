@@ -267,7 +267,13 @@ Live comparison of 2026-12-28 against the same sessions without hooks
   repeat of five projects, with intervals that include zero for some.
 - Time changed little. The hooks are therefore offered for fewer exploratory steps, not
   as a saving.
-- Tasks were written by the feature's author, on small and medium projects, on Linux,
+- Large projects (django, cargo, scikit-learn) first gained little; after the map was changed to
+  name their folders, tool calls were 37 percent below no hooks [15 to 67], with 142 of 144
+  answers right against 141. Cost was 16 percent lower, an interval that includes zero.
+  On hono the hooks saved nothing and cost more
+  ([numbers](../validation/results/20261228-hooks-large-projects/NOTE.md)).
+- Ordinary prompts that name no code got needless context in 8 of 100 fresh cases, now 2.
+- Tasks were written by the feature's author, on Linux,
   without the Findex MCP server.
 
 ## Not done

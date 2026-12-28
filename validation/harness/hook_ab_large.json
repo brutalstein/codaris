@@ -1,0 +1,25 @@
+{
+  "repos": {
+    "django": {"url": "https://github.com/django/django", "commit": "bb4be85"},
+    "cargo": {"url": "https://github.com/rust-lang/cargo", "commit": "547f5f3"},
+    "sklearn": {"url": "https://github.com/scikit-learn/scikit-learn", "commit": "d7914e8"}
+  },
+  "tasks": [
+    {"id": "dj-multipart", "repo": "django", "kind": "find", "prompt": "Which class parses an uploaded multipart form body? Name the file and the class.", "expect": ["multipartparser.py", "MultiPartParser"]},
+    {"id": "dj-urls", "repo": "django", "kind": "find", "prompt": "Which class matches a request path against included URL patterns? Name the file and the class.", "expect": ["resolvers.py", "URLResolver"]},
+    {"id": "dj-csrf", "repo": "django", "kind": "find", "prompt": "Oturum açılınca CSRF token'ını yenileyen fonksiyon hangisi? Dosya ve fonksiyon adını ver.", "expect": ["csrf.py", "rotate_token"]},
+    {"id": "dj-autodetect", "repo": "django", "kind": "find", "prompt": "Where are model changes compared to produce new migrations? Name the file and the class.", "expect": ["autodetector.py", "MigrationAutodetector"]},
+    {"id": "dj-password", "repo": "django", "kind": "find", "prompt": "Which function turns a plain password into the stored hash? Name the file and the function.", "expect": ["hashers.py", "make_password"]},
+    {"id": "dj-static", "repo": "django", "kind": "find", "prompt": "Which storage class serves static files under names that contain a hash, using a manifest? Name the file and the class.", "expect": ["storage.py", "ManifestStaticFilesStorage"]},
+    {"id": "cg-features", "repo": "cargo", "kind": "find", "prompt": "Which struct does the newer feature resolver use to decide the features of each package? Name the file and the struct.", "expect": ["features.rs", "FeatureResolver"]},
+    {"id": "cg-fingerprint", "repo": "cargo", "kind": "find", "prompt": "Which struct records what decides whether a unit must be rebuilt? Name the file and the struct.", "expect": ["fingerprint/mod.rs", "Fingerprint"]},
+    {"id": "cg-jobs", "repo": "cargo", "kind": "find", "prompt": "Which struct schedules compiler processes by their dependencies? Name the file and the struct.", "expect": ["job_queue/mod.rs", "JobQueue"]},
+    {"id": "cg-suggest", "repo": "cargo", "kind": "find", "prompt": "Yanlış yazılan bir komuta en yakın adı bulan fonksiyon hangi dosyada, adı ne?", "expect": ["edit_distance.rs", "closest"]},
+    {"id": "cg-publish", "repo": "cargo", "kind": "find", "prompt": "Which function uploads a crate to a registry? Name the file and the function.", "expect": ["cargo_publish.rs", "publish"]},
+    {"id": "sk-split", "repo": "sklearn", "kind": "find", "prompt": "Which function splits arrays into random train and test parts? Name the file and the function.", "expect": ["_split.py", "train_test_split"]},
+    {"id": "sk-columns", "repo": "sklearn", "kind": "find", "prompt": "Which class applies different transformers to different columns? Name the file and the class.", "expect": ["_column_transformer.py", "ColumnTransformer"]},
+    {"id": "sk-hist", "repo": "sklearn", "kind": "find", "prompt": "Which file and class implement the histogram-based gradient boosting classifier?", "expect": ["gradient_boosting.py", "HistGradientBoostingClassifier"]},
+    {"id": "sk-blobs", "repo": "sklearn", "kind": "find", "prompt": "Kümeleme için Gauss dağılımlı örnek veri üreten fonksiyon hangisi? Dosya ve fonksiyon adını ver.", "expect": ["_samples_generator.py", "make_blobs"]},
+    {"id": "sk-auc", "repo": "sklearn", "kind": "find", "prompt": "Which function computes the area under the ROC curve from labels and scores? Name the file and the function.", "expect": ["_ranking.py", "roc_auc_score"]}
+  ]
+}

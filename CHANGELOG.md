@@ -10,6 +10,10 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 First release candidate. No earlier version was published.
 
+### Session hooks in large projects (2026-12-28)
+- The session map of a project with more than 150 source files now also names its folders and files, not only the most imported ones. On django, cargo and scikit-learn: 30% fewer tool calls and 29% less cost than with the first map.
+- A prompt's plain words count as code only where they are used as a name. Ordinary prompts no longer pull in unrelated code (25 of 150 before, 0 now), and short names such as "who calls compose" are found. [Numbers and limits](validation/results/20261228-hooks-large-projects/NOTE.md).
+
 ### Claude Code hooks, prototype (2026-12-28)
 - New, off unless you register it: `findex hook session-start` adds a code map built from import statements, `findex hook prompt` the code a prompt names. `findex hook settings` prints the block to add. The plugin itself registers no hooks.
 - Measured in live sessions: 20 to 32% fewer tool calls with no fewer right answers, but no saving in money (about 55% more for a single question) and about the same time. [Method, numbers and limits](validation/results/20261228-session-hooks/NOTE.md).

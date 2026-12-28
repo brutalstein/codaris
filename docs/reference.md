@@ -123,8 +123,8 @@ C:\Tools\Findex\findex.exe hook settings
 
 | Event | What Claude receives |
 |---|---|
-| Session start, `/clear`, compaction | A code map of at most 4,000 bytes: each source file with what its top comment says, how many files import it and where its main definitions start. Most imported first; tests and tooling are only counted |
-| Each prompt | Definitions and sites for code the prompt names (`` `name` ``, `snake_case`, `camelCase`, a word of 8 or more letters that is exactly one definition, a file, a pasted report); nothing otherwise |
+| Session start, `/clear`, compaction | A code map of at most 4,000 bytes: each source file with what its top comment says, how many files import it and where its main definitions start. Most imported first; tests and tooling are only counted. With more than 150 source files, half of the map names the other folders and their files instead |
+| Each prompt | Definitions and sites for code the prompt names (`` `name` ``, `snake_case`, `camelCase`, a plain word the prompt uses as a name, as in "who calls compose" or "the Session class", a file, a pasted report); nothing otherwise |
 
 Both work only inside a Git repository other than the home directory and print nothing on any failure. The
 import links come from import statements in Rust, TypeScript, JavaScript and Python; other languages get files and
