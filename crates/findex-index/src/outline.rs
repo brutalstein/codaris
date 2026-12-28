@@ -46,7 +46,19 @@ fn purpose(path: &str, text: &str) -> Option<String> {
         .into_iter()
         .find(|mark| first.starts_with(mark))?;
     let mut said = String::new();
-    for line in std::iter::once(&first[opener.len()..]).chain(lines) {
+    let underline = |line: &str| {
+        line.len() > 2
+            && line
+                .chars()
+                .all(|c| matches!(c, '~' | '=' | '-' | '^' | '*' | '#'))
+    };
+    let body: Vec<&str> = std::iter::once(&first[opener.len()..])
+        .chain(lines)
+        .collect();
+    for (at, line) in body.iter().copied().enumerate() {
+        if underline(line.trim()) || body.get(at + 1).is_some_and(|next| underline(next)) {
+            continue;
+        }
         let prose = match opener {
             "//!" => match line.strip_prefix("//!") {
                 Some(rest) => rest,
@@ -96,7 +108,7 @@ fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
     let mut stmt = conn.prepare_cached(
         "SELECT name, start_line, end_line, kind = 'module' FROM symbols
          WHERE path = ?1 AND kind NOT IN ('impl', 'method')
-           AND (kind <> 'module' OR name IN ('test', 'tests'))
+           AND (kind <> 'module' OR name LIKE 'test%')
          ORDER BY start_line, end_line DESC",
     )?;
     let rows = stmt.query_map([&file.path], |row| {
@@ -107,7 +119,7 @@ fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
             row.get::<_, bool>(3)?,
         ))
     })?;
-    let mut found = Vec::new();
+    let mut found: Vec<(usize, i64, i64, String)> = Vec::new();
     let mut end = 0;
     for row in rows {
         let (name, first, last, tests) = row?;
@@ -115,6 +127,10 @@ fn symbols(conn: &Connection, file: &File) -> Result<Vec<String>> {
         if first > end {
             end = last;
             if tests {
+                continue;
+            }
+            // Overloads share a name; the first one is where reading starts.
+            if name.starts_with("test_") || found.iter().any(|(.., known)| *known == name) {
                 continue;
             }
             let users = file.wanted.get(&name).copied().unwrap_or(0);
@@ -276,6 +292,13 @@ fn outline_in_db(database: &Path, max: usize) -> Result<Option<String>> {
         return Ok(None);
     }
     let mut out = HEAD.to_owned();
+    // The folder of the most imported file comes first.
+    let mut folders: Vec<_> = folders.into_iter().collect();
+    folders.sort_by_key(|(dir, _)| {
+        files
+            .iter()
+            .position(|file| folder(&file.path) == dir && product(&file.path))
+    });
     for (dir, lines) in folders {
         let _ = write!(out, "\n## {dir}\n{}\n", lines.join("\n"));
     }
@@ -399,6 +422,11 @@ mod tests {
                 "a.py",
                 "#!/usr/bin/env python\n# c\n\"\"\"\nMakes maps.\n\"\"\"\n",
                 "Makes maps",
+            ),
+            (
+                "b.py",
+                "\"\"\"\npkg.b\n~~~~~\n\nHolds hooks.\n\"\"\"\n",
+                "Holds hooks",
             ),
             (
                 "a.ts",
