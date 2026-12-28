@@ -6,9 +6,9 @@ may change CLI output, MCP tool output and the index schema. An index written
 by a newer Findex is refused, not misread; `findex forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
-## [0.2.0] — unreleased
+## [0.2.0] — 2026-12-28
 
-First cross-platform release candidate (Windows, macOS, Linux). No earlier version was published.
+First cross-platform release (Windows, macOS, Linux).
 
 ### Cross-platform support, architecture hardening & release packaging (2026-12-28)
 - Full **macOS (arm64 & x64)** and **Linux (x64 & arm64)** compatibility alongside **Windows (x64)**:

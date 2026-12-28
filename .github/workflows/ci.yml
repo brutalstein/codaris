@@ -195,6 +195,7 @@ jobs:
       - name: Run offline security, hardening & plugin harnesses (macOS arm64)
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
+          FINDEX_BINARY: ${{ github.workspace }}/target/aarch64-apple-darwin/release/findex
         run: |
           python3 -m pip install --quiet --break-system-packages psutil==7.0.0 || python3 -m pip install --quiet psutil==7.0.0
           python3 -m unittest discover -s validation/harness -p 'test_*.py'
