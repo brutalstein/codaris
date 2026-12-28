@@ -255,6 +255,21 @@ was called in 3 of 18 sessions. Run 4 superseded it.
 | Corrupt cache recovery | `findex forget` deletes only this project's cache; then `findex index` rebuilds (`hardening_offline.py`) | Proven |
 | Cold index of VS Code 1.94 (6,877 files) | 14–16 s, from 251 s at start (`validation/campaigns/vnext/PERFORMANCE_RESULTS.md`) | Proven on this machine |
 
+## Claude Code session hooks (opt-in prototype)
+
+Live comparison of 2026-12-28 against the same sessions without hooks
+([setup, numbers and limits](../validation/results/20261228-session-hooks/NOTE.md)).
+
+- Tool calls fell by 20 to 32 percent; correct answers did not fall (run 3 talks
+  204/204 with and without hooks).
+- Money did not: in one-question sessions the cost rose by about 55 percent. In longer
+  conversations the change ran from +6 to +50 percent in run 3 and was +9 percent in a
+  repeat of five projects, with intervals that include zero for some.
+- Time changed little. The hooks are therefore offered for fewer exploratory steps, not
+  as a saving.
+- Tasks were written by the feature's author, on small and medium projects, on Linux,
+  without the Findex MCP server.
+
 ## Not done
 
 - Typed relationships beyond TypeScript, JavaScript and Python. Those three are bound to definitions and were checked against compilers on 32 held-out

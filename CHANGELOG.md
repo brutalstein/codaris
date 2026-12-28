@@ -12,6 +12,7 @@ First release candidate. No earlier version was published.
 
 ### Claude Code hooks, prototype (2026-12-28)
 - New, off unless you register it: `findex hook session-start` adds a code map built from import statements, `findex hook prompt` the code a prompt names. `findex hook settings` prints the block to add. The plugin itself registers no hooks.
+- Measured in live sessions: 20 to 32% fewer tool calls with no fewer right answers, but no saving in money (about 55% more for a single question) and about the same time. [Method, numbers and limits](validation/results/20261228-session-hooks/NOTE.md).
 
 ### What a project is made of (2026-12-26)
 - New: `findex architecture` and the MCP tool `findex_architecture` show a project's parts, their packages, purposes, interfaces and entry points, which part imports which with the line, and
