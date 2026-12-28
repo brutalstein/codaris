@@ -82,11 +82,12 @@ def session(task: dict, arm: str, model: str, rep: int, args: argparse.Namespace
                 for block in event["message"].get("content", []):
                     if block.get("type") == "tool_use":
                         tools[block["name"]] = tools.get(block["name"], 0) + 1
-        for model_usage in result.get("modelUsage", {}).values():
-            for key in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"):
-                usage[key] = usage.get(key, 0) + model_usage.get(key, 0)
+        # Cost and model usage of a resumed conversation count from its start: keep the last.
+        usage = {key: sum(model.get(key, 0) for model in result.get("modelUsage", {}).values())
+                 for key in ("inputTokens", "outputTokens", "cacheReadInputTokens",
+                             "cacheCreationInputTokens")}
         answers.append(result.get("result") or "")
-        cost += result.get("total_cost_usd") or 0.0
+        cost = result.get("total_cost_usd") or cost
         turns += result.get("num_turns") or 0
         failed = failed or bool(result.get("is_error", True))
     seconds = time.monotonic() - started
