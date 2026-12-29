@@ -1,9 +1,11 @@
-//! Which function does this call reach, for Rust and Go: from source alone, without a compiler or a build.
+//! Which function does this call reach, for Rust, Go, Java, C#, C and C++: from source alone, without a compiler or a build.
 //!
 //! What every file declares is read once and kept while the file stays the same. The calls inside a file are bound when a
 //! question needs them. A call whose receiver could not be worked out stays `Unresolved`: it is never matched by name.
 
+mod classes;
 mod go;
+mod native;
 mod rust;
 
 use crate::project::Source;
@@ -35,6 +37,25 @@ pub fn is_manifest(path: &str) -> bool {
 pub enum Tongue {
     Rust,
     Go,
+    Java,
+    Sharp,
+    /// C and C++, which share headers.
+    Native,
+}
+
+/// Every language, in the order answers are put in.
+const TONGUES: [Tongue; 5] = [
+    Tongue::Rust,
+    Tongue::Go,
+    Tongue::Java,
+    Tongue::Sharp,
+    Tongue::Native,
+];
+
+fn is_native(path: &str) -> bool {
+    const ENDS: [&str; 8] = ["c", "h", "cc", "cpp", "cxx", "hh", "hpp", "hxx"];
+    path.rsplit_once('.')
+        .is_some_and(|(_, end)| ENDS.contains(&end))
 }
 
 impl Tongue {
@@ -43,6 +64,12 @@ impl Tongue {
             Some(Self::Rust)
         } else if path.ends_with(".go") {
             Some(Self::Go)
+        } else if path.ends_with(".java") {
+            Some(Self::Java)
+        } else if path.ends_with(".cs") {
+            Some(Self::Sharp)
+        } else if is_native(path) {
+            Some(Self::Native)
         } else {
             None
         }
@@ -71,6 +98,8 @@ struct DefInfo {
 /// Lines, counted from 1. Kept apart from what a file declares, so that an edit inside a body leaves other files alone.
 #[derive(Clone, Copy, Debug)]
 struct Span {
+    /// Where what stands before it begins: `template <class T>`.
+    head: u32,
     line: u32,
     end: u32,
 }
@@ -184,6 +213,10 @@ trait Index: Default + Send + Sync {
     fn implementors(&self, id: Id) -> Vec<Id>;
     /// Names under which something of another name can be written.
     fn aliases(&self, name: &str) -> Vec<Arc<str>>;
+    /// Where something that is only declared is written out.
+    fn stands_for(&self, _id: Id) -> Option<Id> {
+        None
+    }
 }
 
 struct Held<L: Index> {
@@ -226,7 +259,7 @@ fn threads(jobs: usize) -> usize {
         .max(1)
 }
 
-/// Rust and Go nest expressions deeper than a default thread stack allows.
+/// These languages nest expressions deeper than a default thread stack allows.
 const STACK: usize = 16 * 1024 * 1024;
 
 /// Runs `work` over all jobs on a few threads, keeping their order.
@@ -415,9 +448,12 @@ pub type Step = (Def, Usage, Def);
 pub struct Systems {
     rust: Held<rust::Rust>,
     go: Held<go::Go>,
+    java: Held<classes::Java>,
+    sharp: Held<classes::Sharp>,
+    native: Held<native::Native>,
 }
 
-/// Runs the same expression for either language.
+/// Runs the same expression for any of the languages.
 macro_rules! held {
     ($self:ident, $tongue:expr, $held:ident => $body:expr) => {
         match $tongue {
@@ -427,6 +463,18 @@ macro_rules! held {
             }
             Tongue::Go => {
                 let $held = &$self.go;
+                $body
+            }
+            Tongue::Java => {
+                let $held = &$self.java;
+                $body
+            }
+            Tongue::Sharp => {
+                let $held = &$self.sharp;
+                $body
+            }
+            Tongue::Native => {
+                let $held = &$self.native;
                 $body
             }
         }
@@ -446,18 +494,29 @@ impl Systems {
         Systems {
             rust: self.rust.renew(source, Tongue::Rust, &manifests),
             go: self.go.renew(source, Tongue::Go, &manifests),
+            java: self.java.renew(source, Tongue::Java, &manifests),
+            sharp: self.sharp.renew(source, Tongue::Sharp, &manifests),
+            native: self.native.renew(source, Tongue::Native, &manifests),
         }
     }
 
     #[must_use]
     pub fn unread(&self) -> usize {
-        self.rust.unread + self.go.unread
+        self.rust.unread
+            + self.go.unread
+            + self.java.unread
+            + self.sharp.unread
+            + self.native.unread
     }
 
     /// More source than is taken in.
     #[must_use]
     pub fn capped(&self) -> bool {
-        self.rust.capped || self.go.capped
+        self.rust.capped
+            || self.go.capped
+            || self.java.capped
+            || self.sharp.capped
+            || self.native.capped
     }
 
     fn info(&self, def: Def) -> Option<&DefInfo> {
@@ -504,11 +563,12 @@ impl Systems {
     #[must_use]
     pub fn named(&self, name: &str, owner: Option<&str>, path: Option<&str>) -> Vec<Def> {
         let mut found = Vec::new();
-        for tongue in [Tongue::Rust, Tongue::Go] {
+        for tongue in TONGUES {
             held!(self, tongue, held => {
                 for id in held.by_name.get(name).into_iter().flatten() {
                     let own = |i: &DefInfo| owner.is_none_or(|o| i.owner.as_deref() == Some(o));
-                    let fits = held.info(*id).is_some_and(own)
+                    let fits = held.index.stands_for(*id).is_none()
+                        && held.info(*id).is_some_and(own)
                         && path.is_none_or(|p| held.paths[id.0 as usize] == p);
                     if fits {
                         found.push(Def { tongue, file: id.0, index: id.1 });
@@ -523,7 +583,7 @@ impl Systems {
     #[must_use]
     pub fn functions(&self) -> Vec<Def> {
         let mut out = Vec::new();
-        for tongue in [Tongue::Rust, Tongue::Go] {
+        for tongue in TONGUES {
             held!(self, tongue, held => {
                 for (file, infos) in held.infos.iter().enumerate() {
                     for (index, info) in infos.iter().enumerate() {
@@ -544,7 +604,7 @@ impl Systems {
         held!(self, tongue, held => {
             let file = *held.numbers.get(path)?;
             let spans = held.spans.get(file as usize)?.iter().enumerate();
-            let inside = spans.filter(|(_, s)| s.line <= line && line <= s.end);
+            let inside = spans.filter(|(_, s)| s.head <= line && line <= s.end);
             let (index, _) = inside.min_by_key(|(at, s)| (s.end - s.line, usize::MAX - at))?;
             Some(Def { tongue, file, index: index as u32 })
         })
@@ -573,7 +633,7 @@ impl Systems {
 
     #[must_use]
     pub fn is_type(&self, def: Def) -> bool {
-        !matches!(self.kind(def), "function" | "method")
+        !matches!(self.kind(def), "function" | "method" | "property")
     }
 
     fn defs(tongue: Tongue, ids: Vec<Id>) -> Vec<Def> {
@@ -617,6 +677,9 @@ impl Systems {
         match tongue {
             Tongue::Rust => self.rust.bind(files, source),
             Tongue::Go => self.go.bind(files, source),
+            Tongue::Java => self.java.bind(files, source),
+            Tongue::Sharp => self.sharp.bind(files, source),
+            Tongue::Native => self.native.bind(files, source),
         }
     }
 
@@ -704,6 +767,24 @@ impl Systems {
             let sites = sites.into_iter().flat_map(|s| s.iter()).filter(within);
             sites
                 .map(|site| Self::usage(held, def.tongue, def.file, site, None))
+                .collect()
+        })
+    }
+
+    /// Every call written in a file, those outside any definition too.
+    pub fn calls_in(&mut self, path: &str, source: &dyn Source) -> Vec<Usage> {
+        let Some(tongue) = Tongue::of(path) else {
+            return Vec::new();
+        };
+        let Some(file) = held!(self, tongue, held => held.numbers.get(path).copied()) else {
+            return Vec::new();
+        };
+        self.bind(tongue, &BTreeSet::from([file]), source);
+        held!(self, tongue, held => {
+            let sites = held.sites.get(&file).into_iter().flat_map(|s| s.iter());
+            sites
+                .filter(|site| site.kind == Use::Call)
+                .map(|site| Self::usage(held, tongue, file, site, None))
                 .collect()
         })
     }
@@ -828,6 +909,7 @@ fn line(node: Node) -> u32 {
 
 fn span(node: Node) -> Span {
     Span {
+        head: line(node),
         line: line(node),
         end: node.end_position().row as u32 + 1,
     }
@@ -860,5 +942,75 @@ fn parse(
     })
 }
 
+/// The source without the later branches of each `#if` that the parser stumbles over: one that splits a declaration
+/// leaves nothing that can be read otherwise. Every byte keeps its place. `None` where no `#if` is to blame.
+fn first_branches(source: &str, tree: &tree_sitter::Tree) -> Option<String> {
+    let mut bad = BTreeSet::new();
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        if node.is_error() || node.is_missing() {
+            // What a wrong part spans can be the rest of the file; where it starts and ends says enough.
+            let (from, to) = (node.start_position().row, node.end_position().row);
+            bad.extend([from, to]);
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                bad.insert(child.start_position().row);
+                bad.insert(child.end_position().row);
+                stack.push(child);
+            }
+        } else if node.has_error() {
+            let mut cursor = node.walk();
+            stack.extend(node.children(&mut cursor));
+        }
+    }
+    // Each `#if` with the lines of its branches and its end.
+    let mut open: Vec<Vec<usize>> = Vec::new();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (row, line) in source.split('\n').enumerate() {
+        let Some(word) = line.trim_start().strip_prefix('#').map(str::trim_start) else {
+            continue;
+        };
+        if word.starts_with("if") {
+            open.push(vec![row]);
+        } else if word.starts_with("el") {
+            if let Some(last) = open.last_mut() {
+                last.push(row);
+            }
+        } else if word.starts_with("endif") {
+            if let Some(mut last) = open.pop() {
+                last.push(row);
+                groups.push(last);
+            }
+        }
+    }
+    let mut blank = BTreeSet::new();
+    for group in groups {
+        let (first, end) = (group[0], group[group.len() - 1]);
+        if bad.range(first..=end + 1).next().is_none() {
+            continue;
+        }
+        blank.extend(group.iter().copied());
+        if group.len() > 2 {
+            blank.extend(group[1]..end);
+        }
+    }
+    if blank.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(source.len());
+    for (row, line) in source.split_inclusive('\n').enumerate() {
+        match blank.contains(&row) {
+            true => out.extend(line.bytes().map(|b| match b {
+                b'\n' => '\n',
+                b'\r' => '\r',
+                _ => ' ',
+            })),
+            false => out.push_str(line),
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests;

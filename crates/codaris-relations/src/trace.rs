@@ -1,5 +1,5 @@
 //! Callers, callees, implementations, impact and call paths of one definition, for TypeScript, JavaScript and Python;
-//! `systems` answers for Rust and Go.
+//! `systems` answers for Rust, Go, Java, C#, C and C++.
 //!
 //! Every relationship is worked out from source that was just checked against its hash, so there is no graph that could
 //! be out of date. With `compiled`, an imported SCIP or LSP snapshot is asked first, for files whose hash it still has.
@@ -226,7 +226,7 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
     }
     if answer.definitions.is_empty() {
         answer.notes.insert(0, format!(
-            "no function, method, class or type named `{}` in TypeScript, JavaScript, Python, Rust or Go; for variables and other languages: codaris_context",
+            "no function, method, class or type named `{}` in TypeScript, JavaScript, Python, Rust, Go, Java, C#, C or C++; for variables and other languages: codaris_context",
             question.symbol
         ));
     }
@@ -654,7 +654,7 @@ impl Answer {
         let count = |t: Tier| self.rows.iter().filter(|r| r.tier == Some(t)).count();
         let _ = writeln!(
             out,
-            "{} compiler, {} inferred, {} possible (run-time dispatch), {} unresolved; source checked against its hash{}",
+            "{} compiler, {} inferred, {} possible (run-time dispatch or an unsettled overload), {} unresolved; source checked against its hash{}",
             count(Tier::Compiler),
             count(Tier::Inferred),
             count(Tier::Possible),

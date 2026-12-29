@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Component, Path};
 
 // 4: functions assigned to a property in JavaScript; unchanged sources must backfill too.
-pub(crate) const EXTRACTOR_REVISION: i64 = 4;
+pub(crate) const EXTRACTOR_REVISION: i64 = 5;
 const MAX_RESULTS: usize = 32;
 
 #[derive(Debug, Clone, Serialize)]

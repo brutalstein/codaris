@@ -21,7 +21,10 @@ pub use platform::{
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-pub const MAX_SOURCE_BYTES: u64 = 512 * 1024;
+/// No file above this size is read. One written as a single header or module can be long.
+pub const MAX_SOURCE_BYTES: u64 = 2 * 1024 * 1024;
+/// The same for files that are not source code: data, locks, logs.
+pub const MAX_TEXT_BYTES: u64 = 512 * 1024;
 pub const MAX_FILES_PER_SYNC: usize = 100_000;
 
 /// Resolve a working directory to the nearest Git workspace or to itself.

@@ -286,7 +286,7 @@ fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Inve
         let mut found = find(program, symbol);
         if found.is_empty() {
             out.notes.push(format!(
-                "no TypeScript, JavaScript or Python function, method, class or type named `{symbol}`; for Rust and Go: codaris_trace path"
+                "no TypeScript, JavaScript or Python function, method, class or type named `{symbol}`; for Rust, Go, Java, C#, C and C++: codaris_trace path"
             ));
             return out;
         }

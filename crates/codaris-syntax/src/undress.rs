@@ -1,0 +1,968 @@
+//! Macros that decorate a declaration (`API int open(void)`, `void lock() ACQUIRE(mu) {`) leave a parser without them
+//! at a loss. They are written over with blanks: every other byte keeps its place, and no line moves.
+
+use std::borrow::Cow;
+use std::collections::HashSet;
+
+/// C or C++ without what only the preprocessor understands: of the same length, every line in its place.
+#[must_use]
+pub fn plain_c(source: &str) -> Cow<'_, str> {
+    let quiet = quiet(source);
+    let unfolded = unfold(quiet.as_deref().unwrap_or(source)).or(quiet);
+    match undress(unfolded.as_deref().unwrap_or(source)) {
+        Some(text) => text.into(),
+        None => unfolded.map_or(source.into(), Into::into),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Word,
+    /// All capitals: what macros are called by.
+    Loud,
+    Sign,
+}
+
+#[derive(Clone, Copy)]
+struct Token {
+    kind: Kind,
+    from: usize,
+    to: usize,
+    /// First of its line.
+    first: bool,
+    /// A directive stands between it and the token before.
+    apart: bool,
+}
+
+fn is_loud(word: &[u8]) -> bool {
+    word.len() > 2
+        && word.iter().any(u8::is_ascii_uppercase)
+        && word
+            .iter()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
+}
+
+fn tokens(text: &[u8]) -> Vec<Token> {
+    let mut out: Vec<Token> = Vec::new();
+    let (mut at, mut first, mut apart) = (0, true, true);
+    while at < text.len() {
+        let byte = text[at];
+        if byte == b'\n' {
+            first = true;
+            at += 1;
+        } else if byte.is_ascii_whitespace() {
+            at += 1;
+        } else if byte == b'#' && first {
+            // A directive, with the lines that a backslash adds.
+            while at < text.len()
+                && !(text[at] == b'\n'
+                    && text[..at].iter().rev().find(|b| **b != b'\r') != Some(&b'\\'))
+            {
+                at += 1;
+            }
+            apart = true;
+        } else if text[at..].starts_with(b"//") {
+            while at < text.len() && text[at] != b'\n' {
+                at += 1;
+            }
+        } else if text[at..].starts_with(b"/*") {
+            at += 2;
+            while at < text.len() && !text[at..].starts_with(b"*/") {
+                at += 1;
+            }
+            at = (at + 2).min(text.len());
+        } else if byte.is_ascii_alphabetic() || byte == b'_' || byte >= 0x80 {
+            let from = at;
+            while at < text.len()
+                && (text[at].is_ascii_alphanumeric() || text[at] == b'_' || text[at] >= 0x80)
+            {
+                at += 1;
+            }
+            // `R"(…)"`
+            if text.get(at) == Some(&b'"') && text[from..at].ends_with(b"R") {
+                let open = text[at..].iter().position(|b| *b == b'(');
+                if let Some(open) = open.filter(|o| *o < 20) {
+                    let mut end = vec![b')'];
+                    end.extend_from_slice(&text[at + 1..at + open]);
+                    end.push(b'"');
+                    while at < text.len() && !text[at..].starts_with(&end) {
+                        at += 1;
+                    }
+                    at = (at + end.len()).min(text.len());
+                }
+            }
+            let kind = match is_loud(&text[from..at]) {
+                true => Kind::Loud,
+                false => Kind::Word,
+            };
+            out.push(Token {
+                kind,
+                from,
+                to: at,
+                first,
+                apart,
+            });
+            (first, apart) = (false, false);
+        } else {
+            let from = at;
+            at += 1;
+            if byte == b'"' || byte == b'\'' {
+                while at < text.len() && text[at] != byte && text[at] != b'\n' {
+                    at += if text[at] == b'\\' { 2 } else { 1 };
+                }
+                at = (at + 1).min(text.len());
+            } else if byte.is_ascii_digit() {
+                while at < text.len()
+                    && (text[at].is_ascii_alphanumeric() || matches!(text[at], b'.' | b'\''))
+                {
+                    at += 1;
+                }
+            }
+            out.push(Token {
+                kind: Kind::Sign,
+                from,
+                to: at,
+                first,
+                apart,
+            });
+            (first, apart) = (false, false);
+        }
+    }
+    out
+}
+
+/// Behind the `>` that closes a list of template parameters. Inside parentheses it only compares.
+fn end_of_template(all: &[Token], text: &[u8], from: usize) -> usize {
+    let (mut angles, mut parens) = (0i32, 0i32);
+    for (at, token) in all.iter().enumerate().skip(from).take(400) {
+        if token.kind != Kind::Sign {
+            continue;
+        }
+        match text[token.from] {
+            b'(' => parens += 1,
+            b')' => parens -= 1,
+            b'<' if parens == 0 => angles += 1,
+            b'>' if parens == 0 => {
+                angles -= 1;
+                if angles == 0 {
+                    return at + 1;
+                }
+            }
+            b';' | b'{' => return from,
+            _ => {}
+        }
+    }
+    from
+}
+
+/// Template parameters without a name, such as `typename = std::enable_if_t<…>`: conditions, that say nothing about
+/// calls and that the grammar often reads wrong. Each with the comma before it.
+fn conditions(all: &[Token], text: &[u8], from: usize, to: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    if to <= from + 1 {
+        return out;
+    }
+    let sign = |at: usize| match all[at].kind {
+        Kind::Sign => text[all[at].from],
+        _ => 0,
+    };
+    let (mut angles, mut parens) = (0i32, 0i32);
+    // The comma or `<` before the parameter, and its first `=`.
+    let (mut start, mut equals) = (from, None);
+    for at in from..to {
+        match sign(at) {
+            b'(' => parens += 1,
+            b')' => parens -= 1,
+            b'<' if parens == 0 => angles += 1,
+            b'>' if parens == 0 => angles -= 1,
+            b'=' if parens == 0 && angles == 1 && equals.is_none() => equals = Some(at),
+            _ => {}
+        }
+        let ends = parens == 0 && (angles == 0 || angles == 1 && sign(at) == b',');
+        if !ends || at == from {
+            continue;
+        }
+        if let Some(equals) = equals.filter(|e| *e > start + 1) {
+            let before = &text[all[equals - 1].from..all[equals - 1].to];
+            let bare = matches!(before, b"typename" | b"class" | b">" | b"*" | b"type");
+            if bare && start > from {
+                out.push((all[start].from, all[at - 1].to));
+            }
+        }
+        (start, equals) = (at, None);
+    }
+    out
+}
+
+/// Whether one argument is a type (`const char`) or an operator (`<=`), which no function takes.
+fn no_value(argument: &[Token], text: &[u8]) -> bool {
+    let word = |token: &Token| &text[token.from..token.to];
+    let Some(first) = argument.first() else {
+        return false;
+    };
+    // `PRAGMA(diagnostic push)`
+    let plain = |at: usize| {
+        argument.get(at).is_some_and(|t| t.kind == Kind::Word)
+            && !matches!(
+                word(&argument[at]),
+                b"new"
+                    | b"sizeof"
+                    | b"typename"
+                    | b"throw"
+                    | b"delete"
+                    | b"not"
+                    | b"struct"
+                    | b"class"
+                    | b"co_await"
+                    | b"alignof"
+            )
+    };
+    if plain(0)
+        && plain(1)
+        && argument
+            .iter()
+            .all(|t| t.kind != Kind::Sign || text[t.from] == b'"')
+    {
+        return true;
+    }
+    let signs = |token: &Token| {
+        matches!(
+            word(token),
+            b"<" | b">" | b"=" | b"!" | b"+" | b"-" | b"*" | b"/" | b"%" | b"&" | b"|"
+        )
+    };
+    if argument.iter().all(signs) {
+        return true;
+    }
+    let typed = matches!(
+        word(first),
+        b"const"
+            | b"void"
+            | b"char"
+            | b"int"
+            | b"bool"
+            | b"float"
+            | b"double"
+            | b"unsigned"
+            | b"long"
+            | b"short"
+    ) || argument.len() == 1 && word(first).ends_with(b"_t");
+    typed
+        && argument.iter().all(|token| {
+            token.kind != Kind::Sign || matches!(word(token), b"*" | b"&" | b":" | b"<" | b">")
+        })
+}
+
+const BEFORE: &[&[u8]] = &[
+    b"static",
+    b"inline",
+    b"extern",
+    b"const",
+    b"constexpr",
+    b"virtual",
+    b"explicit",
+    b"friend",
+    b"typedef",
+    b"template",
+    b"public",
+    b"private",
+    b"protected",
+    b"else",
+    b"do",
+];
+
+/// The same text with decorations blanked, or nothing where there are none.
+fn undress(source: &str) -> Option<String> {
+    let text = source.as_bytes();
+    let all = tokens(text);
+    let sign = |at: usize| match all.get(at) {
+        Some(token) if token.kind == Kind::Sign => text[token.from],
+        _ => 0,
+    };
+    let is_word = |at: usize| all.get(at).is_some_and(|t| t.kind != Kind::Sign);
+    // Behind a balanced pair that opens at `at`.
+    let skip = |mut at: usize, open: u8, close: u8, most: usize| {
+        let (end, mut depth) = (at + most, 0);
+        while at < all.len() && at < end {
+            match sign(at) {
+                b if b == open => depth += 1,
+                b if b == close => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(at + 1);
+                    }
+                }
+                b';' | b'{' if open == b'<' => return None,
+                _ => {}
+            }
+            at += 1;
+        }
+        None
+    };
+    let word_at = |at: usize| all.get(at).map_or(&b""[..], |t| &text[t.from..t.to]);
+    // Names that a constructor can have.
+    let classes: HashSet<&[u8]> = (1..all.len())
+        .filter(|at| matches!(word_at(at - 1), b"class" | b"struct"))
+        .chain((3..all.len()).filter(|at| {
+            all[at - 1].kind == Kind::Loud && matches!(word_at(at - 2), b"class" | b"struct")
+        }))
+        .map(word_at)
+        .collect();
+    let mut gone: Vec<(usize, usize)> = Vec::new();
+    let mut numbers: Vec<(usize, usize)> = Vec::new();
+    let mut named: Vec<usize> = Vec::new();
+    let mut last_gone = false;
+    let mut at = 0;
+    // Where the parameters of the last `template <` end.
+    let mut template = 0;
+    while at < all.len() {
+        let token = all[at];
+        if &text[token.from..token.to] == b"template" && sign(at + 1) == b'<' {
+            template = end_of_template(&all, text, at + 1);
+            // `template <class T> ::std::string f()`: the grammar asks what `T> ::std` is.
+            if template > 0 && sign(template) == b':' && sign(template + 1) == b':' {
+                gone.push((all[template].from, all[template + 1].to));
+            }
+            gone.extend(conditions(&all, text, at + 1, template));
+        }
+        if token.kind != Kind::Loud {
+            let word = &text[token.from..token.to];
+            // `unsigned(size)` turns a value into a number; the grammar knows only `int(size)`.
+            if matches!(word, b"unsigned" | b"signed" | b"long" | b"short")
+                && sign(at + 1) == b'('
+                && !matches!(sign(at + 2), b'*' | b'&')
+            {
+                numbers.push((token.from, token.to));
+            }
+            // `f(T a, typename enable_if<…>::type* = nullptr)`: the grammar wants a name there.
+            if word == b"*"
+                && sign(at + 1) == b'='
+                && at > 0
+                && all[at - 1].kind != Kind::Sign
+                && all[at + 1].from > token.to
+            {
+                named.push(all[at + 1].from - 1);
+            }
+            // `extern template class Shelf<int>;` asks the compiler to write it out: nothing is declared or called.
+            let written_out = word == b"template"
+                && sign(at + 1) != b'<'
+                && !matches!(sign(at.wrapping_sub(1)), b'.' | b':' | b'>');
+            if written_out && (token.first || word_at(at.wrapping_sub(1)) == b"extern") {
+                let end = (at..all.len().min(at + 200)).find(|e| matches!(sign(*e), b'{' | b';'));
+                if let Some(end) = end.filter(|e| sign(*e) == b';') {
+                    let from = if word_at(at.wrapping_sub(1)) == b"extern" {
+                        at - 1
+                    } else {
+                        at
+                    };
+                    gone.push((all[from].from, all[end].to));
+                    at = end + 1;
+                    last_gone = false;
+                    continue;
+                }
+            }
+            // `using Base<T>::append;`
+            if word == b"using" {
+                let end =
+                    (at..all.len().min(at + 60)).find(|e| matches!(sign(*e), b'=' | b';' | b'{'));
+                let end = end.filter(|e| sign(*e) == b';').unwrap_or(at);
+                if let Some(open) = (at..end).find(|e| sign(*e) == b'<') {
+                    if let Some(close) = skip(open, b'<', b'>', 60).filter(|c| *c < end) {
+                        gone.push((all[open].from, all[close - 1].to));
+                    }
+                }
+            }
+            // `decltype(size)(1)`
+            if word == b"decltype" && sign(at + 1) == b'(' {
+                let behind = skip(at + 1, b'(', b')', 60);
+                if let Some(behind) = behind.filter(|b| sign(*b) == b'(' && sign(b + 1) != b'*') {
+                    gone.push((token.from, all[behind - 1].to));
+                    at = behind;
+                    last_gone = false;
+                    continue;
+                }
+            }
+            // `return typename Shelf::key(3);`: the grammar knows it only where a type is asked for.
+            if word == b"typename" && at > 0 && template <= at {
+                let mut one = at + 1;
+                while is_word(one) && sign(one + 1) == b':' && sign(one + 2) == b':' {
+                    one += 3;
+                }
+                let value = one > at + 1 && is_word(one) && matches!(sign(one + 1), b'(' | b'{');
+                let asked = matches!(sign(at - 1), b'(' | b',' | b'=' | b'{')
+                    || word_at(at - 1) == b"return";
+                if value && asked {
+                    gone.push((token.from, token.to));
+                }
+            }
+            // `enum : long { ONE }`
+            if word == b"enum" {
+                let mut one = at + 1;
+                while is_word(one) {
+                    one += 1;
+                }
+                if sign(one) == b':' && sign(one + 1) != b':' {
+                    let end =
+                        (one..all.len().min(one + 12)).find(|e| matches!(sign(*e), b'{' | b';'));
+                    let end = end.filter(|e| sign(*e) == b'{');
+                    if let Some(end) = end {
+                        gone.push((all[one].from, all[end - 1].to));
+                    }
+                }
+            }
+            last_gone = false;
+            at += 1;
+            continue;
+        }
+        let before = at.checked_sub(1).map(|b| all[b]);
+        let front = token.apart
+            || last_gone
+            || before.is_none_or(|b| match b.kind {
+                Kind::Sign => matches!(text[b.from], b';' | b'}' | b'{' | b'>' | b':'),
+                _ => BEFORE.contains(&&text[b.from..b.to]),
+            });
+        let bare = at + 1;
+        let next = match sign(bare) {
+            b'(' => skip(bare, b'(', b')', 400),
+            _ => Some(bare),
+        };
+        let Some(next) = next else {
+            last_gone = false;
+            at += 1;
+            continue;
+        };
+        let word_before = before.map_or(&b""[..], |b| match b.kind {
+            Kind::Word => &text[b.from..b.to],
+            _ => b"",
+        });
+        // `if LIKELY (ready)`
+        if matches!(word_before, b"if" | b"while") && sign(bare) == b'(' {
+            gone.push((token.from, token.to));
+            at = bare;
+            continue;
+        }
+        // `template <typename T, ENABLE_IF(is_small<T>::value)>`, with the comma that sets it off.
+        if at < template && next > bare {
+            let comma = before.filter(|_| at > 0 && sign(at - 1) == b',');
+            match (comma, sign(next)) {
+                (Some(comma), b'>' | b',') => gone.push((comma.from, all[next - 1].to)),
+                (None, b',') => gone.push((token.from, all[next].to)),
+                _ => {}
+            }
+            at = next;
+            continue;
+        }
+        // `f(int size UNUSED)`
+        let typed = at > 1
+            && !word_before.is_empty()
+            && !matches!(
+                word_before,
+                b"return" | b"case" | b"sizeof" | b"new" | b"const"
+            )
+            && (all[at - 2].kind != Kind::Sign || matches!(sign(at - 2), b'*' | b'&' | b'>'));
+        if typed && next == bare && matches!(sign(next), b')' | b',') {
+            gone.push((token.from, token.to));
+            at = next;
+            continue;
+        }
+        // `API size_t open(`: a type and a name still follow.
+        let declares = || {
+            let mut one = next;
+            // `API ~Shelf()`
+            if sign(one) == b'~' {
+                return true;
+            }
+            if !is_word(one) {
+                return false;
+            }
+            loop {
+                one += 1;
+                if sign(one) == b':' && sign(one + 1) == b':' && is_word(one + 2) {
+                    one += 2;
+                    continue;
+                }
+                break;
+            }
+            if sign(one) == b'<' {
+                match skip(one, b'<', b'>', 200) {
+                    Some(behind) => one = behind,
+                    None => return false,
+                }
+            }
+            // `API Shelf(int size) : size_(size) {`
+            if sign(one) == b'(' {
+                let Some(mut behind) = skip(one, b'(', b')', 400) else {
+                    return false;
+                };
+                while word_at(behind) == b"noexcept" {
+                    behind += 1;
+                    if sign(behind) == b'(' {
+                        behind = skip(behind, b'(', b')', 40).unwrap_or(behind);
+                    }
+                }
+                let named = classes.contains(word_at(one - 1));
+                return match sign(behind) {
+                    b':' => sign(behind + 1) != b':',
+                    b'=' => matches!(word_at(behind + 1), b"default" | b"delete"),
+                    b'{' | b';' => named,
+                    _ => false,
+                };
+            }
+            while matches!(sign(one), b'*' | b'&') {
+                one += 1;
+            }
+            is_word(one) || sign(one) == b'~'
+        };
+        let alone = || {
+            let ends = all.get(next).is_none_or(|n| n.first || n.apart);
+            let open = matches!(
+                sign(next),
+                b')' | b',' | b'|' | b'&' | b'+' | b'(' | b'=' | b'?' | b':' | b'.'
+            );
+            let after = before.is_none_or(|b| {
+                token.apart || b.kind == Kind::Sign && matches!(text[b.from], b';' | b'}' | b'{')
+            });
+            next == bare && token.first && ends && !open && after
+        };
+        // `void lock() ACQUIRE(mu) {`
+        let behind = || {
+            let mut one = at;
+            while one > 0 && all[one - 1].kind == Kind::Word {
+                let word = &text[all[one - 1].from..all[one - 1].to];
+                if !matches!(word, b"const" | b"noexcept" | b"override" | b"final") {
+                    return false;
+                }
+                one -= 1;
+            }
+            let closed = one > 0 && sign(one - 1) == b')' || last_gone;
+            closed && (sign(next) == b'{' || next == bare && matches!(sign(next), b';'))
+        };
+        // `class API Shelf {`
+        let names = before.is_some_and(|b| {
+            matches!(
+                &text[b.from..b.to],
+                b"class" | b"struct" | b"union" | b"enum"
+            )
+        }) && all.get(next).is_some_and(|n| n.kind != Kind::Sign);
+        // `DEFINE_LIST(const Shelf, <)`: what is given is no value, so there is no call in it.
+        let makes = || {
+            let ends = sign(next) == b';' || all.get(next).is_none_or(|n| n.first || n.apart);
+            let mut depth = 0;
+            let mut start = bare + 1;
+            let mut odd = false;
+            for one in bare..next {
+                match sign(one) {
+                    b'(' | b'{' | b'[' => depth += 1,
+                    b')' | b'}' | b']' => depth -= 1,
+                    _ => {}
+                }
+                if one > bare && (depth == 0 || depth == 1 && sign(one) == b',') {
+                    odd |= no_value(&all[start..one], text);
+                    start = one + 1;
+                }
+            }
+            next > bare && token.first && ends && odd
+        };
+        // `WARNINGS_POP()` as the last line of a class or a file.
+        let last = || {
+            let ends = all.get(next).is_none_or(|n| n.first && sign(next) == b'}');
+            next == bare + 2 && token.first && ends
+        };
+        // `ASM(("" : "+r"(mask)));`: what only an assembler reads.
+        let foreign = || {
+            let within = || bare + 1..next;
+            let text_at = |one: usize| sign(one) == b'"';
+            next > bare
+                && within().all(|one| sign(one) != b'?')
+                && within().any(|one| {
+                    sign(one) == b':'
+                        && text_at(one + 1)
+                        && (sign(one - 1) == b'(' || text_at(one - 1) || sign(one - 1) == b')')
+                })
+        };
+        // `PRIVATE_UNLESS_TESTED:` stands for `private:`.
+        let part = token.first
+            && sign(next) == b':'
+            && next == bare
+            && all.get(next + 1).is_none_or(|n| n.first)
+            && before.is_some_and(|b| matches!(text[b.from], b';' | b'}'));
+        if part {
+            gone.push((token.from, all[next].to));
+            last_gone = false;
+            at = next + 1;
+            continue;
+        }
+        let is_gone = names
+            || foreign()
+            || last()
+            || front && makes()
+            || front && (declares() || alone())
+            || behind();
+        if is_gone {
+            gone.push((token.from, all[next - 1].to));
+        }
+        last_gone = is_gone;
+        at = if is_gone { next } else { at + 1 };
+    }
+    if gone.is_empty() && numbers.is_empty() && named.is_empty() {
+        return None;
+    }
+    let mut out = text.to_vec();
+    for at in named {
+        // Not in the middle of a longer character, nor in place of a line's end.
+        if out[at] == b' ' {
+            out[at] = b'_';
+        }
+    }
+    for (from, to) in numbers {
+        out[from..to].fill(b' ');
+        out[from..from + 3].copy_from_slice(b"int");
+    }
+    for (from, to) in gone {
+        for byte in &mut out[from..to] {
+            if !matches!(byte, b'\n' | b'\r') {
+                *byte = b' ';
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Comments in a macro of several lines end it for the grammar: blanks take their place.
+fn quiet(source: &str) -> Option<String> {
+    let mut out: Option<Vec<u8>> = None;
+    let text = source.as_bytes();
+    let mut at = 0;
+    while at < text.len() {
+        // The lines of one directive.
+        let mut end = at;
+        loop {
+            end += text[end..]
+                .iter()
+                .position(|b| *b == b'\n')
+                .map_or(text.len() - end, |n| n + 1);
+            let goes_on = text[at..end].trim_ascii_end().ends_with(b"\\");
+            if !goes_on || end >= text.len() {
+                break;
+            }
+        }
+        let whole = &text[at..end];
+        let define = whole
+            .trim_ascii_start()
+            .strip_prefix(b"#")
+            .is_some_and(|r| r.trim_ascii_start().starts_with(b"define"));
+        if define && whole.iter().filter(|b| **b == b'\n').count() > 1 {
+            let mut one = at;
+            while one + 1 < end {
+                if text[one] == b'"' {
+                    one += 1;
+                    while one < end && text[one] != b'"' && text[one] != b'\n' {
+                        one += if text[one] == b'\\' { 2 } else { 1 };
+                    }
+                } else if text[one] == b'/' && text[one + 1] == b'*' {
+                    let close = text[one + 2..end].windows(2).position(|w| w == b"*/");
+                    let close = close.map_or(end, |n| one + n + 4);
+                    for byte in &mut out.get_or_insert_with(|| text.to_vec())[one..close] {
+                        if !matches!(byte, b'\n' | b'\r' | b'\\') {
+                            *byte = b' ';
+                        }
+                    }
+                    one = close - 1;
+                }
+                one += 1;
+            }
+        }
+        at = end;
+    }
+    out.and_then(|out| String::from_utf8(out).ok())
+}
+
+/// One line: where it is, and which conditional directive it opens with.
+struct Line {
+    from: usize,
+    to: usize,
+    word: &'static str,
+}
+
+fn lines(source: &str) -> Vec<Line> {
+    let mut out: Vec<Line> = Vec::new();
+    let (mut from, mut goes_on) = (0, "");
+    for text in source.split_inclusive('\n') {
+        let to = from + text.len();
+        let word = match goes_on.is_empty() {
+            false => goes_on,
+            true => {
+                let rest = text
+                    .trim_start()
+                    .strip_prefix('#')
+                    .map_or("", str::trim_start);
+                if rest.starts_with("if") {
+                    "if"
+                } else if rest.starts_with("el") {
+                    "else"
+                } else if rest.starts_with("endif") {
+                    "end"
+                } else {
+                    ""
+                }
+            }
+        };
+        // The lines a backslash adds to a directive go with it.
+        let more = text.trim_end().ends_with('\\') && !word.is_empty();
+        out.push(Line { from, to, word });
+        goes_on = if more { "more" } else { "" };
+        from = to;
+    }
+    out
+}
+
+/// Can this stand on its own, whatever is written around it?
+fn is_whole(text: &[u8]) -> bool {
+    let mut depth = 0i32;
+    let mut last = b';';
+    let all = tokens(text);
+    if let Some(first) = all.first() {
+        let word = &text[first.from..first.to];
+        if word == b"else"
+            || matches!(
+                word[0],
+                b')' | b'}' | b',' | b'|' | b'&' | b'+' | b'?' | b'=' | b'.'
+            )
+        {
+            return false;
+        }
+    }
+    for token in all {
+        last = text[token.to - 1];
+        if token.kind != Kind::Sign || token.to - token.from != 1 {
+            continue;
+        }
+        match last {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            _ => {}
+        }
+        if depth < 0 {
+            return false;
+        }
+    }
+    depth == 0 && matches!(last, b';' | b'}' | b',' | b':')
+}
+
+/// The text without its conditional directives. Every branch stays where each can stand on its own; of branches
+/// that split a statement or a pair of braces only the first does.
+fn unfold(source: &str) -> Option<String> {
+    let lines = lines(source);
+    if !lines.iter().any(|l| l.word == "if") {
+        return None;
+    }
+    let mut out = source.as_bytes().to_vec();
+    let blank = |out: &mut Vec<u8>, from: usize, to: usize| {
+        for byte in &mut out[from..to] {
+            if !matches!(byte, b'\n' | b'\r') {
+                *byte = b' ';
+            }
+        }
+    };
+    // Lines where the branches of each open `#if` start.
+    let mut open: Vec<(bool, Vec<usize>)> = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        match line.word {
+            "" => continue,
+            "if" => {
+                let text = source[line.from..line.to].trim();
+                let never = text.trim_start_matches('#').trim() == "if 0";
+                open.push((never, vec![at]));
+            }
+            "else" => {
+                if let Some((_, branches)) = open.last_mut() {
+                    branches.push(at);
+                }
+            }
+            "end" => {
+                let Some((never, branches)) = open.pop() else {
+                    blank(&mut out, line.from, line.to);
+                    continue;
+                };
+                // Inner ones are unfolded already.
+                let ends = branches.iter().skip(1).copied().chain([at]);
+                let parts: Vec<(usize, usize)> = branches
+                    .iter()
+                    .zip(ends)
+                    .map(|(from, to)| (lines[*from].to, lines[to].from))
+                    .collect();
+                let whole = !never && parts.iter().all(|(from, to)| is_whole(&out[*from..*to]));
+                if !whole {
+                    let full = |part: &&(usize, usize)| {
+                        out[part.0..part.1].iter().any(|b| !b.is_ascii_whitespace())
+                    };
+                    let skip = usize::from(never);
+                    let kept = parts.iter().skip(skip).find(full).copied();
+                    for part in &parts {
+                        if Some(*part) != kept {
+                            blank(&mut out, part.0, part.1);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        blank(&mut out, line.from, line.to);
+    }
+    String::from_utf8(out).ok()
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
+mod tests {
+    use super::{undress, unfold};
+
+    #[test]
+    fn branches_stay_where_each_is_whole() {
+        let whole = "#if A\nint f() { return 1; }\n#else\nint f() { return 2; }\n#endif\n";
+        let out = unfold(whole).expect("changed");
+        assert_eq!(
+            (out.len(), out.matches("int f()").count()),
+            (whole.len(), 2)
+        );
+        let split =
+            "#if A && \\\n    B\nint f(int a) {\n#else\nint f() {\n#endif\n  return 1;\n}\n";
+        let out = unfold(split).expect("changed");
+        let words: Vec<&str> = out.split_whitespace().collect();
+        assert_eq!(words.join(" "), "int f(int a) { return 1; }");
+        assert_eq!(out.lines().count(), split.lines().count());
+        let never = "#if 0\nint gone;\n#else\nint kept;\n#endif\n";
+        assert_eq!(unfold(never).expect("changed").trim(), "int kept;");
+    }
+
+    fn words(source: &str) -> String {
+        let out = undress(source).unwrap_or_else(|| source.to_owned());
+        assert_eq!(out.len(), source.len());
+        out.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn decorations_go_and_types_stay() {
+        assert_eq!(
+            words("LIB_API size_t bound(size_t n);"),
+            "size_t bound(size_t n);"
+        );
+        assert_eq!(
+            words("template <class T>\nLIB_NODISCARD LIB_INLINE auto format(T t) {"),
+            "template <class T> auto format(T t) {"
+        );
+        assert_eq!(
+            words("static ALWAYS U32 read32(void* p) {"),
+            "static U32 read32(void* p) {"
+        );
+        assert_eq!(
+            words("DWORD start(HANDLE h);\nFILE *f;"),
+            "DWORD start(HANDLE h); FILE *f;"
+        );
+        assert_eq!(
+            words("bool f(int a)\n  LOCKS(mu.get()) {\n}"),
+            "bool f(int a) { }"
+        );
+        assert_eq!(
+            words("template <typename T, ENABLE_IF(a<T>::value > 0)>\nvoid f(T t);"),
+            "template <typename T > void f(T t);"
+        );
+        assert_eq!(
+            words("template <class T, typename = typename enable_if<(sizeof(T) > 1) && !is<T>::value>::type>\nint f(T t);"),
+            "template <class T > int f(T t);"
+        );
+        assert_eq!(
+            words("template <class T, class A = less<T>> int f(T t);"),
+            "template <class T, class A = less<T>> int f(T t);"
+        );
+        assert_eq!(
+            words("API Shelf(int n UNUSED) : n_(n) {}"),
+            "Shelf(int n ) : n_(n) {}"
+        );
+        assert_eq!(words("x = unsigned(a) << 1;"), "x = int (a) << 1;");
+        assert_eq!(words("enum Bits : long { ONE };"), "enum Bits { ONE };");
+        assert_eq!(
+            words("CHECK_ONE(\"a\", 1);\nint x;"),
+            "CHECK_ONE(\"a\", 1); int x;"
+        );
+        assert_eq!(
+            words("CHECK_ONE((void)f(), 1);"),
+            "CHECK_ONE((void)f(), 1);"
+        );
+        assert_eq!(
+            words("template <class T>\n::std::string f(T);"),
+            "template <class T> std::string f(T);"
+        );
+        assert_eq!(
+            words("struct A {\nint x;\nWARNINGS_POP()\n};\nWARNINGS_POP()"),
+            "struct A { int x; };"
+        );
+        assert_eq!(words("DEFINE_ALL(const char, <=)\nint x;"), "int x;");
+        assert_eq!(
+            words("f(int a, enable<T>::type* = nullptr);"),
+            "f(int a, enable<T>::type*_= nullptr);"
+        );
+        assert_eq!(
+            words("enum Bits : long; struct A { };"),
+            "enum Bits : long; struct A { };"
+        );
+        assert_eq!(
+            words("struct A {\nFAST A(int n) noexcept\n: n_(n) {}\nFAST A(A&&) = default;\n};"),
+            "struct A { A(int n) noexcept : n_(n) {} A(A&&) = default; };"
+        );
+        assert_eq!(words("extern template class A<int>;\nint x;"), "int x;");
+        assert_eq!(
+            words("template <> int f<int>();"),
+            "template <> int f<int>();"
+        );
+        assert_eq!(words("using a::B<T>::c;"), "using a::B ::c;");
+        assert_eq!(words("using c = a::B<T>;"), "using c = a::B<T>;");
+        assert_eq!(words("x = decltype(y)(1);"), "x = (1);");
+        assert_eq!(words("PRAGMA(diagnostic push)\nint x;"), "int x;");
+        assert_eq!(
+            words("void f() { ASM((\"\" : \"+r\"(d))); g(); }"),
+            "void f() { ; g(); }"
+        );
+        assert_eq!(
+            words("class A {\nint x;\nOPEN_IN_TESTS:\nint y;\n};"),
+            "class A { int x; int y; };"
+        );
+        assert_eq!(words("return typename A::key(3);"), "return A::key(3);");
+        assert_eq!(
+            words("template <class T, class U = typename T::x> int f(typename T::y a);"),
+            "template <class T, class U = typename T::x> int f(typename T::y a);"
+        );
+        assert_eq!(words("if LIKELY (a) f();"), "if (a) f();");
+        assert_eq!(
+            words("class LIB_API Shelf : Base {"),
+            "class Shelf : Base {"
+        );
+        assert_eq!(words("BEGIN_EXPORT\n\nstruct A {};"), "struct A {};");
+    }
+
+    #[test]
+    fn calls_and_values_stay() {
+        for source in [
+            "int x = MAX_SIZE;",
+            "f(A_FLAG, B_FLAG);",
+            "if (bad) CHECK(open(1));",
+            "CHECK(open(1));\nnext();",
+            "f(1,\n  LAST_ONE\n);",
+            "int a = b\n  + SOME_SIZE;",
+            "const int MAX_SIZE = 3;",
+            "return OPEN(3);",
+            "g(a, LAST_ONE);",
+        ] {
+            assert!(undress(source).is_none(), "{source}");
+        }
+    }
+
+    #[test]
+    fn comments_in_a_macro_go() {
+        let text = "#define A(x) \\\n  f(x); /* what \"this\" does */ \\\n  g(\"/* no */\")\nint x; /* stays */\n";
+        let out = super::quiet(text).unwrap();
+        assert_eq!(out.len(), text.len());
+        assert!(!out.contains("does") && out.contains("/* no */") && out.contains("stays"));
+        assert_eq!(super::quiet("#define A 1 /* stays */\n"), None);
+    }
+}

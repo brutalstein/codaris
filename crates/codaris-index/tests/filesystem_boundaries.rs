@@ -366,3 +366,28 @@ mod windows_fs {
         eprintln!("8.3 aliases checked: {secret_alias}, {long_alias}");
     }
 }
+
+#[test]
+fn long_source_files_are_searched_and_packed_ones_are_not() {
+    let root = tempdir().expect("root");
+    let state = tempdir().expect("state");
+    let project = root.path();
+    let filler = |line: &str| line.repeat(700 * 1024 / line.len());
+    let header = format!(
+        "{}inline int keep_alive_timeout(int s) {{\n  return s;\n}}\n",
+        filler("inline int zzz(int a);\n")
+    );
+    fs::write(project.join("httplib.h"), header).expect("header");
+    let packed = format!("{};function keep_alive_timeout(){{}}", filler("var a=1;"));
+    fs::write(project.join("bundle.js"), packed).expect("bundle");
+    fs::write(
+        project.join("data.txt"),
+        format!("{}keep_alive_timeout\n", filler("line of data\n")),
+    )
+    .expect("data");
+    let db = state.path().join("index.sqlite3");
+    synchronize_into(project, &db).expect("index");
+    let report = search(project, &db, "keep_alive_timeout");
+    let paths: Vec<_> = report.hits.iter().map(|r| r.path.as_str()).collect();
+    assert_eq!(paths, ["httplib.h"]);
+}

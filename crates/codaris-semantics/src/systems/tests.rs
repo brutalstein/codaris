@@ -1,4 +1,4 @@
-//! What a call in Rust or Go is bound to, and what is left open.
+//! What a call is bound to in Rust, Go, Java, C#, C and C++, and what is left open.
 
 use super::*;
 
@@ -31,8 +31,7 @@ fn one(systems: &Systems, symbol: &str) -> Def {
 }
 
 /// `path:line` of each use, with `?` where the target is not known and `~` where it is chosen at run time.
-fn uses(systems: &mut Systems, files: &Files, symbol: &str) -> Vec<String> {
-    let def = one(systems, symbol);
+fn uses(systems: &mut Systems, files: &Files, def: Def) -> Vec<String> {
     let found = systems.uses(def, files).into_iter().map(|u| {
         let mark = match (u.bound, u.through) {
             (Bound::Unknown, _) => "?",
@@ -44,10 +43,38 @@ fn uses(systems: &mut Systems, files: &Files, symbol: &str) -> Vec<String> {
     found.collect()
 }
 
+fn named_uses(systems: &mut Systems, files: &Files, symbol: &str) -> Vec<String> {
+    let def = one(systems, symbol);
+    uses(systems, files, def)
+}
+
 fn check(all: &[(&str, &str)], symbol: &str, wanted: &[&str]) {
     let files = files(all);
     let mut systems = Systems::default().renew(&files);
-    assert_eq!(uses(&mut systems, &files, symbol), wanted, "{symbol}");
+    assert_eq!(named_uses(&mut systems, &files, symbol), wanted, "{symbol}");
+}
+
+/// Every definition of a name, by where it stands, with its uses.
+fn each(all: &[(&str, &str)], name: &str) -> Vec<(String, Vec<String>)> {
+    let files = files(all);
+    let mut systems = Systems::default().renew(&files);
+    let mut out = Vec::new();
+    for def in systems.named(name, None, None) {
+        let (path, line, _) = systems.place(def);
+        out.push((format!("{path}:{line}"), uses(&mut systems, &files, def)));
+    }
+    out.sort();
+    out
+}
+
+fn told_apart(all: &[(&str, &str)], name: &str, wanted: &[(&str, &[&str])]) {
+    let found = each(all, name);
+    let found: Vec<(&str, Vec<&str>)> = found
+        .iter()
+        .map(|(at, uses)| (at.as_str(), uses.iter().map(String::as_str).collect()))
+        .collect();
+    let wanted: Vec<(&str, Vec<&str>)> = wanted.iter().map(|(a, u)| (*a, u.to_vec())).collect();
+    assert_eq!(found, wanted, "{name}");
 }
 
 const CARGO: (&str, &str) = ("Cargo.toml", "[package]\nname = \"app\"\n");
@@ -283,13 +310,13 @@ fn an_edit_is_taken_in_and_other_files_stay_bound() {
         ("src/a.rs", "pub fn one() {}\npub fn two() { one(); }\n"),
     ]);
     let mut systems = Systems::default().renew(&files);
-    let before = uses(&mut systems, &files, "one");
+    let before = named_uses(&mut systems, &files, "one");
     assert_eq!(before, ["src/a.rs:2", "src/main.rs:2"]);
     // Only a body changes: the call in it is gone, the one in the other file is not.
     let text = "pub fn one() {}\n\npub fn two() { }\n";
     files.0.insert("src/a.rs".into(), text.into());
     let mut systems = systems.renew(&files);
-    assert_eq!(uses(&mut systems, &files, "one"), ["src/main.rs:2"]);
+    assert_eq!(named_uses(&mut systems, &files, "one"), ["src/main.rs:2"]);
     // A definition goes away, and with it what was bound to it.
     files
         .0
@@ -298,7 +325,7 @@ fn an_edit_is_taken_in_and_other_files_stay_bound() {
     assert!(systems.named("one", None, None).is_empty());
     files.0.insert("src/a.rs".into(), text.into());
     let mut systems = systems.renew(&files);
-    assert_eq!(uses(&mut systems, &files, "one"), ["src/main.rs:2"]);
+    assert_eq!(named_uses(&mut systems, &files, "one"), ["src/main.rs:2"]);
 }
 
 #[test]
@@ -559,4 +586,418 @@ async fn g() {
     };
     let counts = [3, 4, 6, 7, 11, 12].map(&mut at);
     assert_eq!(counts, [1; 6]);
+}
+
+#[test]
+fn java_overloads_are_chosen_by_what_is_given() {
+    let show = "\
+package a;
+class Show {
+    void show(int size) {}
+    void show(String text) {}
+    void show(Object any) {}
+    void show(long[] all) {}
+    void show(String first, Object... rest) {}
+    static <T> T same(T value) { return value; }
+    static String same(String value) { return value; }
+}
+";
+    let user = "\
+package b;
+import a.Show;
+class User {
+    void run(Show show, int[] numbers, long[] longs) {
+        show.show(1);
+        show.show(\"text\");
+        show.show(longs);
+        show.show(numbers);
+        show.show(\"text\", 1, 2);
+        show.show(Show.same(\"text\"));
+        show.show(Show.same(4));
+    }
+}
+";
+    let all = [("a/Show.java", show), ("b/User.java", user)];
+    let files = files(&all);
+    let mut systems = Systems::default().renew(&files);
+    let mut at = |line| {
+        let def = systems.at("a/Show.java", line).expect("a method");
+        uses(&mut systems, &files, def)
+    };
+    assert_eq!(at(3), ["b/User.java:5", "b/User.java:11"]);
+    assert_eq!(at(4), ["b/User.java:6", "b/User.java:10"]);
+    assert_eq!(at(5), ["b/User.java:8"]);
+    assert_eq!(at(6), ["b/User.java:7"]);
+    assert_eq!(at(7), ["b/User.java:9"]);
+    assert_eq!(at(9), ["b/User.java:10"]);
+}
+
+#[test]
+fn java_follows_fields_inheritance_generics_and_lambdas() {
+    let shapes = "\
+package shop;
+interface Priced { int price(); }
+abstract class Item implements Priced {
+    Item self() { return this; }
+}
+class Book extends Item {
+    public int price() { return 1; }
+    void read() {}
+}
+class Shelf<T extends Item> {
+    java.util.List<T> all;
+    T first() { return all.get(0); }
+}
+";
+    let user = "\
+package shop;
+class User {
+    Shelf<Book> shelf;
+    void run(Priced priced) {
+        shelf.first().read();
+        for (Book book : shelf.all) { book.read(); }
+        shelf.all.forEach(book -> book.read());
+        priced.price();
+        shelf.first().self().price();
+        new Book().read();
+    }
+}
+";
+    let all = [("shop/Shapes.java", shapes), ("shop/User.java", user)];
+    let here = |lines: &[u32]| -> Vec<String> {
+        lines
+            .iter()
+            .map(|l| format!("shop/User.java:{l}"))
+            .collect()
+    };
+    let read = here(&[5, 6, 7, 10]);
+    let read: Vec<&str> = read.iter().map(String::as_str).collect();
+    check(&all, "Book.read", &read);
+    // Through the interface and the abstract class only the run-time choice reaches it.
+    check(
+        &all,
+        "Book.price",
+        &["~shop/User.java:8", "~shop/User.java:9"],
+    );
+    check(
+        &all,
+        "Priced.price",
+        &["shop/User.java:8", "shop/User.java:9"],
+    );
+}
+
+#[test]
+fn java_local_classes_and_annotations_keep_to_their_place() {
+    let main = "\
+import java.lang.annotation.*;
+@interface Named { String value() default \"\"; }
+class Main {
+    void one() {
+        class Local { void go() {} }
+        new Local().go();
+    }
+    void two(Class<?> type) {
+        record Local(int x) { void go() {} }
+        new Local(1).go();
+        type.getAnnotation(Named.class).value();
+    }
+}
+";
+    let all = [("Main.java", main)];
+    let files = files(&all);
+    let mut systems = Systems::default().renew(&files);
+    let mut at = |line| {
+        let found = systems.in_file("Main.java").into_iter();
+        let mut found = found.filter(|d| {
+            systems.place(*d).1 == line && matches!(&*systems.qualified(*d), "Local.go")
+        });
+        let def = found.next().expect("a method");
+        uses(&mut systems, &files, def)
+    };
+    assert_eq!(at(5), ["Main.java:6"]);
+    assert_eq!(at(9), ["Main.java:10"]);
+    check(&all, "Named.value", &["Main.java:11"]);
+}
+
+#[test]
+fn a_name_from_a_library_is_not_taken_for_the_projects() {
+    let own = "package a;\npublic class List { public void add(int x) {} }\n";
+    let user = "\
+package b;
+import java.util.List;
+class User {
+    void run(List<Integer> list) { list.add(1); }
+}
+";
+    check(
+        &[("a/List.java", own), ("b/User.java", user)],
+        "List.add",
+        &[],
+    );
+}
+
+#[test]
+fn sharp_finds_extensions_named_arguments_and_local_functions() {
+    let lib = "\
+namespace Shop;
+public class Token { public static Token Of(string s) => new Token(); }
+public class Token<T> { public T Value; public void Go() {} }
+public static class More {
+    public static int Twice(this int x) => x * 2;
+    public static Token Named(this Token t, string name = \"\", bool deep = false) => t;
+    public static Token Named(this Token t, int size, string name = \"\") => t;
+}
+";
+    let user = "\
+using Shop;
+class User {
+    Token<Token> held;
+    void Run() {
+        4.Twice();
+        Token.Of(\"a\").Named(deep: true);
+        Token.Of(\"a\").Named(name: \"b\", size: 2);
+        held.Go();
+        held.Value.Named();
+        int Local(int x) => x;
+        Local(3);
+    }
+}
+";
+    let all = [("Lib.cs", lib), ("User.cs", user)];
+    check(&all, "More.Twice", &["User.cs:5"]);
+    check(&all, "Token.Go", &["User.cs:8"]);
+    check(&all, "Token.Of", &["User.cs:6", "User.cs:7"]);
+    check(&all, "Local", &["User.cs:11"]);
+    let files = files(&all);
+    let mut systems = Systems::default().renew(&files);
+    let mut at = |line| {
+        let def = systems.at("Lib.cs", line).expect("a method");
+        uses(&mut systems, &files, def)
+    };
+    assert_eq!(at(6), ["User.cs:6", "User.cs:9"]);
+    assert_eq!(at(7), ["User.cs:7"]);
+}
+
+#[test]
+fn sharp_reads_what_an_if_directive_splits() {
+    let lib = "\
+namespace Shop
+{
+    public interface ILog
+    {
+        ILog With(string name)
+#if DEFAULTS
+        { return this; }
+#else
+        ;
+#endif
+        void Write(string text)
+#if DEFAULTS
+        { }
+#else
+        ;
+#endif
+    }
+    public partial class Log : ILog { public void Write(string text) { } }
+    public partial class Log { public ILog With(string name) => this; }
+}
+";
+    let user = "\
+using Shop;
+class User { void Run(ILog log) { log.With(\"a\").Write(\"b\"); } }
+";
+    let all = [("Lib.cs", lib), ("User.cs", user)];
+    check(&all, "ILog.Write", &["User.cs:2"]);
+    check(&all, "Log.Write", &["~User.cs:2"]);
+}
+
+#[test]
+fn c_calls_go_through_headers_and_stay_in_their_file() {
+    let header = "#ifndef SHELF_H\n#define SHELF_H\ntypedef struct shelf { int size; int (*hook)(int); } shelf;\nint shelf_size(const shelf *s);\nvoid shelf_drop(shelf *s);\n#endif\n";
+    let shelf = "\
+#include \"shelf.h\"
+static int check(int n) { return n; }
+int shelf_size(const shelf *s) { return check(s->size); }
+void shelf_drop(shelf *s) { s->hook(1); }
+";
+    let user = "\
+#include <lib/shelf.h>
+static int check(int n) { return -n; }
+int main(void) {
+    shelf s = {0};
+    shelf_drop(&s);
+    return check(shelf_size(&s));
+}
+";
+    let all = [
+        ("lib/shelf.h", header),
+        ("lib/shelf.c", shelf),
+        ("app/main.c", user),
+    ];
+    check(&all, "shelf_size", &["app/main.c:6"]);
+    check(&all, "shelf_drop", &["app/main.c:5"]);
+    told_apart(
+        &all,
+        "check",
+        &[
+            ("app/main.c:2", &["app/main.c:6"]),
+            ("lib/shelf.c:2", &["lib/shelf.c:3"]),
+        ],
+    );
+}
+
+#[test]
+fn cpp_overloads_bases_and_templates_are_told_apart() {
+    let shapes = "\
+#pragma once
+#include <memory>
+#include <vector>
+namespace shop {
+struct Priced { virtual ~Priced() = default; virtual int price() const = 0; };
+class Item : public Priced {
+public:
+    explicit Item(int cost);
+    int price() const override { return cost_; }
+    void mark(int n);
+    void mark(const char* text);
+    int read() const { return 1; }
+private:
+    int cost_;
+};
+class Book final : public Item {
+public:
+    using Item::Item;
+    int read() const { return 2; }
+};
+template <typename T>
+class Shelf {
+public:
+    const T& first() const { return all_.front(); }
+    std::vector<T> all_;
+};
+int total(const Priced& one);
+}
+";
+    let shapes_cpp = "\
+#include \"shop/shapes.hpp\"
+namespace shop {
+Item::Item(int cost) : cost_(cost) {}
+void Item::mark(int n) { cost_ = n; }
+void Item::mark(const char* text) { mark(text[0] - '0'); }
+int total(const Priced& one) { return one.price(); }
+}
+";
+    let user = "\
+#include <shop/shapes.hpp>
+int run(const shop::Shelf<shop::Book>& shelf, std::unique_ptr<shop::Item> item) {
+    using namespace shop;
+    item->mark(3);
+    item->mark(\"3\");
+    int sum = shelf.first().read() + item->read();
+    for (const auto& book : shelf.all_) sum += book.read();
+    auto ask = [&](const Priced& p) { return total(p); };
+    return sum + ask(*item) + shelf.first().price();
+}
+";
+    let all = [
+        ("include/shop/shapes.hpp", shapes),
+        ("src/shapes.cpp", shapes_cpp),
+        ("app/user.cpp", user),
+    ];
+    check(&all, "Book.read", &["app/user.cpp:6", "app/user.cpp:7"]);
+    check(&all, "Item.read", &["app/user.cpp:6"]);
+    check(&all, "total", &["app/user.cpp:8"]);
+    check(&all, "Item.price", &["app/user.cpp:9", "~src/shapes.cpp:6"]);
+    told_apart(
+        &all,
+        "mark",
+        &[
+            ("src/shapes.cpp:4", &["app/user.cpp:4", "src/shapes.cpp:5"]),
+            ("src/shapes.cpp:5", &["app/user.cpp:5"]),
+        ],
+    );
+}
+
+#[test]
+fn cpp_using_lines_in_a_function_count_there_only() {
+    let header = "\
+namespace a::text { struct View { int size() const { return 1; } }; int trim(View v); View operator\"\"_v(const char* s, unsigned long n); }
+namespace b { int trim(int n); }
+";
+    let body = "\
+#include \"names.hpp\"
+int a::text::trim(View v) { return v.size(); }
+int b::trim(int n) { return n; }
+int one() {
+    using a::text::trim;
+    using namespace a::text;
+    return trim(View()) + \"x\"_v.size();
+}
+int two() {
+    namespace t = a::text;
+    { using b::trim; trim(1); }
+    return t::trim(t::View());
+}
+TEST_CASE(\"macros open bodies too\") {
+    using b::trim;
+    CHECK(trim(2) == 2);
+}
+";
+    let all = [("names.hpp", header), ("names.cpp", body)];
+    check(&all, "View.size", &["names.cpp:2", "names.cpp:7"]);
+    told_apart(
+        &all,
+        "trim",
+        &[
+            ("names.cpp:2", &["names.cpp:7", "names.cpp:12"]),
+            ("names.cpp:3", &["names.cpp:11", "names.cpp:16"]),
+        ],
+    );
+}
+
+#[test]
+fn cpp_macros_around_declarations_hide_nothing() {
+    let header = "\
+#define BEGIN_NS namespace kit { inline namespace v1 {
+#define END_NS }}
+#ifdef _WIN32
+#  define API __declspec(dllexport)
+#else
+#  define API
+#endif
+#define CHECK_ALL(x) \\
+    do { /* a \"note\" */ \\
+        use(x); \\
+    } while (0)
+BEGIN_NS
+class API Box {
+public:
+    FAST Box(int n) noexcept
+        : n_(n) {}
+    NODISCARD int depth() const NOEXCEPT { return n_; }
+  PRIVATE_UNLESS_TESTED:
+    int n_;
+    WARNINGS_POP()
+};
+#if defined(_WIN32)
+API int open(const wchar_t* path);
+#else
+API int open(const char* path);
+#endif
+END_NS
+";
+    let user = "#include \"kit.h\"\nint main() {\n    kit::Box box(2);\n    return box.depth() + kit::open(\"a\");\n}\nint kit::open(const char* path) { return 0; }\n";
+    let all = [("kit.h", header), ("main.cpp", user)];
+    check(&all, "Box.depth", &["main.cpp:4"]);
+    check(&all, "open", &["main.cpp:4"]);
+}
+
+#[test]
+fn cpp_a_template_line_belongs_to_its_function() {
+    let code = "struct A {\n  template <typename T>\n  int one(T t) { return 1; }\n  int two() { return one(2); }\n};\n";
+    let files = files(&[("a.hpp", code)]);
+    let mut systems = Systems::default().renew(&files);
+    let def = systems.at("a.hpp", 2).expect("a method");
+    assert_eq!(systems.qualified(def), "A.one");
+    assert_eq!(uses(&mut systems, &files, def), ["a.hpp:4"]);
 }

@@ -1,4 +1,4 @@
-//! `trace` for Rust and Go: the same questions, answered by `codaris_semantics::systems`.
+//! `trace` for Rust, Go, Java, C#, C and C++: the same questions, answered by `codaris_semantics::systems`.
 //!
 //! A call bound to a trait or interface method is `possible` for the methods that implement it. A call whose receiver
 //! could not be worked out is `unresolved`; it is counted, and never taken for a caller because of its name.
@@ -19,6 +19,8 @@ use std::path::Path;
 struct Asked<'a> {
     systems: &'a mut Systems,
     source: &'a dyn Source,
+    /// What the question is about.
+    wanted: Vec<Def>,
     texts: HashMap<String, Option<String>>,
 }
 
@@ -87,6 +89,10 @@ impl Asked<'_> {
         let tier = match (usage.bound, usage.through) {
             (Bound::Unknown, _) => Tier::Unresolved,
             (_, Some(_)) => Tier::Possible,
+            // One of several overloads that the arguments do not settle, others than the asked ones among them.
+            _ if usage.to.len() > 1 && usage.to.iter().any(|to| !self.wanted.contains(to)) => {
+                Tier::Possible
+            }
             _ => Tier::Inferred,
         };
         Row {
@@ -113,6 +119,7 @@ pub(crate) fn trace(project: &Path, index: &Path, question: &Question) -> Result
             systems,
             source,
             texts: HashMap::new(),
+            wanted: Vec::new(),
         };
         run(&mut asked, &question)
     })
@@ -123,6 +130,7 @@ fn run(asked: &mut Asked, question: &Question) -> Answer {
     let depth = question.depth.clamp(1, MAX_STEPS);
     let mut answer = Answer::new(question.relationship);
     let wanted = asked.find(&question.symbol);
+    asked.wanted.clone_from(&wanted);
     let shown = wanted.iter().take(MAX_ROWS);
     answer.definitions = shown.map(|def| asked.definition(*def)).collect();
     if wanted.is_empty() {
@@ -134,7 +142,7 @@ fn run(asked: &mut Asked, question: &Question) -> Answer {
     }
     if question.compiled {
         answer.notes.push(
-            "compiler snapshots are not asked about Rust and Go here; codaris_graph_symbol reads them"
+            "compiler snapshots are not asked about this language here; codaris_graph_symbol reads them"
                 .to_owned(),
         );
     }
@@ -143,7 +151,7 @@ fn run(asked: &mut Asked, question: &Question) -> Answer {
         Relationship::References => {
             if wanted.iter().any(|def| asked.systems.is_type(*def)) {
                 answer.notes.push(
-                    "mentions of a Rust or Go type are not bound; codaris_context lists them"
+                    "mentions of a type in this language are not bound; codaris_context lists them"
                         .to_owned(),
                 );
             }
@@ -162,9 +170,10 @@ fn run(asked: &mut Asked, question: &Question) -> Answer {
     answer.note_unread(asked.systems.unread());
     if asked.systems.capped() {
         answer.truncated = true;
-        answer
-            .notes
-            .push("the project has more Rust or Go than is read; some files are left out".into());
+        answer.notes.push(
+            "the project has more source of this language than is read; some files are left out"
+                .into(),
+        );
     }
     answer
 }
@@ -192,7 +201,19 @@ fn uses(asked: &mut Asked, wanted: &[Def], limit: usize, answer: &mut Answer) {
             }
             let to = match usage.bound {
                 Bound::Unknown => Vec::new(),
-                _ => vec![*def],
+                _ if usage.through.is_some() => vec![*def],
+                _ => {
+                    // One call that may mean several of the asked overloads is told once.
+                    let mut all: Vec<Def> = wanted.to_vec();
+                    all.retain(|w| usage.to.contains(w));
+                    if all.first().is_some_and(|first| first != def) && all.contains(def) {
+                        continue;
+                    }
+                    if all.is_empty() {
+                        all.push(*def);
+                    }
+                    all
+                }
             };
             let row = asked.row(&usage, to, 1);
             answer.rows.push(row);
@@ -315,7 +336,7 @@ fn path(asked: &mut Asked, wanted: &[Def], question: &Question, depth: usize, an
     }
 }
 
-/// Files that use what a Rust or Go file defines.
+/// Files that use what a file in one of these languages defines.
 pub(crate) fn impact_of_file(
     project: &Path,
     index: &Path,
@@ -329,8 +350,10 @@ pub(crate) fn impact_of_file(
             systems,
             source,
             texts: HashMap::new(),
+            wanted: Vec::new(),
         };
         let all = asked.systems.in_file(&changed);
+        asked.wanted.clone_from(&all);
         let mut truncated = false;
         let rows = reach(&mut asked, &all, true, depth, MAX_ROWS, &mut truncated);
         let mut report = ImpactReport {
@@ -365,6 +388,7 @@ pub(crate) fn impact_of_file(
                 definition_line: to.line as usize,
                 provenance: "static-analysis".to_owned(),
                 interpretation: match (row.tier, row.depth) {
+                    (Some(Tier::Possible), _) if row.bound_to.is_none() => "possible-overload",
                     (Some(Tier::Possible), _) => "possible-run-time-dispatch",
                     (_, 1) => "inferred-reference",
                     _ => "potential-transitive-impact",
@@ -375,7 +399,7 @@ pub(crate) fn impact_of_file(
     })
 }
 
-/// Explicit Rust/Go endpoints, using the same bounded walker as trace.
+/// Explicit endpoints, using the same bounded walker as trace.
 pub(crate) fn investigate(
     project: &Path,
     index: &Path,
@@ -389,6 +413,7 @@ pub(crate) fn investigate(
             systems,
             source,
             texts: HashMap::new(),
+            wanted: Vec::new(),
         };
         let mut out = empty(&inquiry);
         let from = asked.find(inquiry.from.as_deref().unwrap_or_default());
@@ -410,22 +435,21 @@ pub(crate) fn investigate(
             .take(MAX_DEFINITIONS)
             .map(|d| entity(asked.definition(*d)))
             .collect();
-        out.notes.push("Rust/Go: bounded static call paths; dynamic calls, value passing and inheritance may hide a path".to_owned());
+        out.notes.push("bounded static call paths; dynamic calls, value passing and inheritance may hide a path".to_owned());
         let [start] = from.as_slice() else {
             out.notes
-                .push("specify exactly one Rust or Go starting definition".to_owned());
+                .push("specify exactly one starting definition".to_owned());
             return out;
         };
         if to.is_empty() || to.len() > MAX_DEFINITIONS {
-            out.notes
-                .push("specify a Rust or Go target definition".to_owned());
+            out.notes.push("specify a target definition".to_owned());
             return out;
         }
         let calls = inquiry.follow.is_empty() || inquiry.follow.contains(&Via::Call);
         let dispatch = inquiry.follow.is_empty() || inquiry.follow.contains(&Via::Dispatch);
         if !calls && !dispatch {
             out.notes
-                .push("Rust/Go only follows calls and possible dispatch here".to_owned());
+                .push("only calls and possible dispatch are followed in this language".to_owned());
             return out;
         }
         let modes: &[bool] = if dispatch { &[false, true] } else { &[false] };
@@ -492,7 +516,7 @@ pub(crate) fn investigate(
                     })
                     .collect();
                 out.paths.push(EvidencePath {
-                    why: "a bounded Rust/Go static call path".to_owned(),
+                    why: "a bounded static call path".to_owned(),
                     tier,
                     hops,
                 });

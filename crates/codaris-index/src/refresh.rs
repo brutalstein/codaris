@@ -5,7 +5,7 @@
 //! refreshes known files as filesystem events arrive.
 
 use super::{connect, symbols, Result, SyncStats};
-use codaris_core::{is_disallowed_project_path, storage_dir, MAX_FILES_PER_SYNC, MAX_SOURCE_BYTES};
+use codaris_core::{is_disallowed_project_path, storage_dir, MAX_FILES_PER_SYNC};
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -85,6 +85,7 @@ pub fn refresh_known_paths_into(
         report.sync.examined += 1;
 
         let absolute = project.join(relative);
+        let limit = codaris_syntax::size_limit(relative);
         let mut read_buf = Vec::new();
         let verified = if is_disallowed_project_path(relative) {
             None
@@ -105,7 +106,7 @@ pub fn refresh_known_paths_into(
                     report.sync.cloud_only += 1;
                     None
                 }
-                Some(meta) if meta.file_type().is_file() && meta.len() <= MAX_SOURCE_BYTES => {
+                Some(meta) if meta.file_type().is_file() && meta.len() <= limit => {
                     let inside = match absolute.canonicalize() {
                         Ok(resolved) => resolved
                             .strip_prefix(&project)
@@ -129,7 +130,8 @@ pub fn refresh_known_paths_into(
                             super::source_reads::read_one_into_with_meta(&absolute, &mut read_buf);
                         match read_res {
                             Ok((stamp, identity)) => {
-                                if (read_buf.len() as u64) <= MAX_SOURCE_BYTES
+                                if (read_buf.len() as u64) <= limit
+                                    && !codaris_syntax::is_packed(&read_buf)
                                     && !read_buf.contains(&0)
                                     && std::str::from_utf8(&read_buf).is_ok()
                                 {
@@ -209,6 +211,7 @@ pub fn refresh_known_paths_into(
         }
     }
 
+    super::drop_forgotten_words(&tx, report.sync.removed, report.sync.indexed)?;
     tx.commit()?;
     if report.sync.indexed + report.sync.removed + report.sync.symbols_parsed > 0 {
         super::bump_write_epoch();

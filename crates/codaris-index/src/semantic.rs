@@ -88,7 +88,7 @@ impl Source for Indexed {
     }
 }
 
-/// The Rust and Go files of the same index, with the build files that name their packages.
+/// The Rust, Go, Java, C#, C and C++ files of the same index, with the build files that name their packages.
 struct SystemsFiles {
     files: BTreeMap<String, String>,
     index: Rc<Indexed>,
@@ -113,19 +113,31 @@ impl Source for SystemsFiles {
 
     fn containing(&self, word: &str) -> Vec<String> {
         let find = || -> Result<Vec<String>> {
-            let mut stmt = self.index.conn.prepare_cached(
-                "SELECT docs.path FROM docs
-                 WHERE docs MATCH ?1 AND (docs.path LIKE '%.rs' OR docs.path LIKE '%.go')
-                   AND instr(docs.body, ?2) > 0
-                 ORDER BY docs.path",
+            // Paths first: the text of a file is read only where the file counts.
+            let mut paths = self
+                .index
+                .conn
+                .prepare_cached("SELECT docs.rowid, docs.path FROM docs WHERE docs MATCH ?1")?;
+            let mut holds = self.index.conn.prepare_cached(
+                "SELECT instr(docs.body, ?2) > 0 FROM docs WHERE docs.rowid = ?1",
             )?;
             let phrase = format!("body : \"{}\"", word.replace('"', "\"\""));
-            let rows = stmt.query_map(params![phrase, word], |row| row.get::<_, String>(0))?;
-            Ok(rows.collect::<std::result::Result<_, _>>()?)
+            let rows = paths.query_map([phrase], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+            })?;
+            let mut found = Vec::new();
+            for row in rows {
+                let (id, path) = row?;
+                if self.files.contains_key(&path)
+                    && holds.query_row(params![id, word], |row| row.get(0))?
+                {
+                    found.push(path);
+                }
+            }
+            found.sort_unstable();
+            Ok(found)
         };
-        let mut found = find().unwrap_or_else(|_| self.paths());
-        found.retain(|p| self.files.contains_key(p));
-        found
+        find().unwrap_or_else(|_| self.paths())
     }
 }
 
@@ -139,7 +151,7 @@ struct Engine {
     db_id: Option<DbIdentity>,
     source: Rc<Indexed>,
     program: Program,
-    /// Rust and Go. Read with the first question about them; `None` in `current` until they fit the index again.
+    /// Rust, Go, Java, C#, C and C++. Read with the first question about them; `None` in `current` until they fit the index again.
     systems: Systems,
     current: Option<Rc<SystemsFiles>>,
     assisted: bool,
@@ -281,7 +293,7 @@ pub fn ask<T: Send + 'static>(
     })
 }
 
-/// Runs a question about Rust and Go against the current index.
+/// Runs a question about Rust, Go, Java, C#, C and C++ against the current index.
 pub fn ask_systems<T: Send + 'static>(
     project: &Path,
     database: &Path,
@@ -611,7 +623,7 @@ fn system_bindings(
             Bound::Elsewhere => 4,
         };
         let mut aliases = BTreeSet::new();
-        for def in wanted {
+        for def in wanted.iter().copied() {
             let (path, first, last) = systems.place(def);
             let target = format!("{path}:{first}");
             out.system_targets
@@ -620,6 +632,12 @@ fn system_bindings(
                 let known = match (usage.bound, usage.through, usage.to.contains(&def)) {
                     (systems::Bound::Unknown, _, _) => Bound::Unknown,
                     (_, Some(_), _) => Bound::Maybe(target.clone()),
+                    // An overload that was not asked about may be the one meant.
+                    (systems::Bound::Known, _, true)
+                        if usage.to.iter().any(|to| !wanted.contains(to)) =>
+                    {
+                        Bound::Maybe(target.clone())
+                    }
                     (systems::Bound::Known, _, true) => {
                         let kind = if usage.kind == systems::Use::Call {
                             "call"

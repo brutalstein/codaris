@@ -1,5 +1,6 @@
-//! Calls of the Rust and Go files under a folder: how many are bound, and with `name` who uses a definition.
-//! `cargo run --release --example systems -- <folder> [name | path:line | --unknown]`
+//! Calls of the files under a folder: how many are bound, and with `name` who uses a definition.
+//! `--sites` prints every call with what it is bound to, tab-separated, to compare with a compiler.
+//! `cargo run --release --example systems -- <folder> [name | path:line | --unknown | --sites]`
 
 use codaris_semantics::systems::{is_manifest, supported, Bound, Systems, Use};
 use codaris_semantics::Source;
@@ -55,7 +56,8 @@ fn main() {
     let read = start.elapsed();
     let asked = args.next();
     let unknown_lines = asked.as_deref() == Some("--unknown");
-    if let Some(name) = asked.filter(|_| !unknown_lines) {
+    let sites = asked.as_deref() == Some("--sites");
+    if let Some(name) = asked.filter(|_| !unknown_lines && !sites) {
         let place = name
             .rsplit_once(':')
             .and_then(|(p, l)| Some((p, l.parse().ok()?)));
@@ -76,6 +78,34 @@ fn main() {
         return;
     }
     let all: Vec<_> = systems.functions();
+    if sites {
+        let paths: Vec<_> = tree.0.keys().cloned().collect();
+        for path in &paths {
+            for def in systems.in_file(path) {
+                let (_, line, end) = systems.place(def);
+                println!("#{path}\t{line}\t{end}\t{}", systems.qualified(def));
+            }
+            for usage in systems.calls_in(path, &tree) {
+                let from = usage
+                    .from
+                    .map_or((path.clone(), 0, 0), |f| systems.place(f));
+                let to = usage.to.iter().map(|to| {
+                    let (path, line, end) = systems.place(*to);
+                    format!("{path}:{line}:{end}")
+                });
+                println!(
+                    "{path}\t{}\t{}\t{:?}\t{}\t{}:{}",
+                    usage.line,
+                    usage.name,
+                    usage.bound,
+                    to.collect::<Vec<_>>().join(","),
+                    from.0,
+                    from.1
+                );
+            }
+        }
+        return;
+    }
     let bind = Instant::now();
     let (mut known, mut external, mut unknown) = (0, 0, 0);
     let mut names: BTreeMap<String, usize> = BTreeMap::new();

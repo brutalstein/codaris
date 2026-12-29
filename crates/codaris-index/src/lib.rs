@@ -306,7 +306,9 @@ pub fn search(project: &Path, query: &str, limit: usize) -> Result<SearchReport>
 /// 3: `docs.rowid` = `files.id`, so updates never scan the FTS table by path.
 /// 4: FTS5 `secure-delete`, so removed text leaves the index segments.
 /// 5: `files` stat-cache columns (`mtime_sec`, `mtime_nsec`, `ctime_sec`, `ctime_nsec`).
-const LEXICAL_SCHEMA: i64 = 5;
+/// 6: without FTS5 `secure-delete`, which damages the full-text index when many documents are replaced
+///    (`database disk image is malformed`; plain SQLite does it too). `drop_forgotten_words` stands in for it.
+const LEXICAL_SCHEMA: i64 = 6;
 
 /// A corrupt cache must not be automatically deleted or regenerated:
 /// other Codaris processes may be using its WAL and automatic deletion can
@@ -415,7 +417,9 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
                      terms,
                      tokenize='unicode61'
                  );
-                 INSERT INTO docs(docs, rank) VALUES('secure-delete', 1);
+                 DROP TABLE IF EXISTS forgotten;
+                 CREATE TABLE forgotten(id INTEGER PRIMARY KEY CHECK(id = 1), documents INTEGER NOT NULL);
+                 INSERT INTO forgotten VALUES(1, 0);
                  PRAGMA user_version = {LEXICAL_SCHEMA};"
             ))?;
         }
@@ -979,7 +983,7 @@ impl ParallelVisitor for SyncWalkVisitor<'_> {
             }
         };
         let len = metadata.len();
-        if len > MAX_SOURCE_BYTES {
+        if len > codaris_syntax::size_limit(Path::new(&rel_string)) {
             self.local.skipped += 1;
             return WalkState::Continue;
         }
@@ -1455,6 +1459,11 @@ fn synchronize_once(
             replaced_or_removed = true;
         }
     }
+    let replaced = match replaced_or_removed {
+        true => stats.indexed,
+        false => 0,
+    };
+    drop_forgotten_words(&tx, stats.removed, replaced)?;
     tx.commit()?;
     Ok((stats, wrote, replaced_or_removed))
 }
@@ -1473,7 +1482,7 @@ fn verify_windows_handle_path(
                 || hm.delete_pending
                 || hm.is_reparse_point()
                 || hm.is_cloud_only()
-                || hm.size_bytes > MAX_SOURCE_BYTES
+                || hm.size_bytes > codaris_syntax::size_limit(abs_path)
             {
                 return HandleVerifyResult::SkipRemove;
             }
@@ -1666,7 +1675,7 @@ fn prepare_one(
         }
     };
     let bytes_hashed = read_buf.len() as u64;
-    if bytes_hashed > MAX_SOURCE_BYTES {
+    if bytes_hashed > codaris_syntax::size_limit(rel_path) || codaris_syntax::is_packed(read_buf) {
         return Ok(PreparedOutcome::Skipped {
             keep_existing: false,
         });
@@ -1882,6 +1891,30 @@ pub(crate) fn store_document(
         FileStamp::default(),
         FileIdentity::default(),
     )
+}
+
+/// Merges the segments of the full-text index, which is what takes the words of deleted documents out of it.
+/// At once where files were removed or excluded; edited files wait until some have gathered, because a merge reads
+/// the whole index. The text itself is zeroed with every commit (`secure_delete`).
+pub(crate) fn drop_forgotten_words(
+    tx: &rusqlite::Transaction<'_>,
+    removed: usize,
+    replaced: usize,
+) -> Result<()> {
+    if removed + replaced == 0 {
+        return Ok(());
+    }
+    let waiting: i64 = tx
+        .prepare_cached(
+            "UPDATE forgotten SET documents = documents + ?1 WHERE id = 1 RETURNING documents",
+        )?
+        .query_row(params![(removed + replaced) as i64], |row| row.get(0))?;
+    let files: i64 = tx.query_row("SELECT count(*) FROM files", [], |row| row.get(0))?;
+    if removed > 0 || waiting >= (files / 20).max(32) {
+        tx.execute("INSERT INTO docs(docs) VALUES('optimize')", [])?;
+        tx.execute("UPDATE forgotten SET documents = 0 WHERE id = 1", [])?;
+    }
+    Ok(())
 }
 
 /// Remove one file's metadata and lexical row.
@@ -2795,6 +2828,67 @@ mod tests {
                 "marker left in index{suffix}"
             );
         }
+    }
+
+    /// Words as frequent as in real text, the same ones for the same seed.
+    fn wordy(seed: u64, count: usize) -> String {
+        let mut state = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            state >> 33
+        };
+        let mut out = String::new();
+        for _ in 0..count {
+            let word = 20_000f64.powf((next() % 1000) as f64 / 1000.0) as u64;
+            out.push_str(&format!("w{word} "));
+        }
+        out
+    }
+
+    #[test]
+    fn many_replaced_files_leave_the_index_whole() {
+        let project = tempdir().expect("project");
+        let state = tempdir().expect("state");
+        let db = state.path().join("index.sqlite3");
+        let write = |file: u64, round: u64| {
+            let words = if file.is_multiple_of(10) {
+                12_000
+            } else {
+                1_800
+            };
+            let path = project.path().join(format!("f{file}.txt"));
+            fs::write(path, wordy(round * 1000 + file, words)).expect("write");
+        };
+        (0..30).for_each(|file| write(file, 0));
+        synchronize_into(project.path(), &db).expect("first");
+        for round in 1..=8 {
+            let changed = |file: &u64| (file + round).is_multiple_of(4);
+            (0..30).filter(changed).for_each(|file| write(file, round));
+            let gone = project.path().join(format!("f{}.txt", (round * 7) % 30));
+            let _ = fs::remove_file(gone);
+            synchronize_into(project.path(), &db).expect("again");
+            let health = verify_index_into(&db).expect("whole");
+            assert_eq!(health.files, health.documents);
+        }
+    }
+
+    #[test]
+    fn words_of_edited_files_leave_the_index_after_some_edits() {
+        let project = tempdir().expect("project");
+        let state = tempdir().expect("state");
+        let db = state.path().join("index.sqlite3");
+        let path = project.path().join("notes.txt");
+        fs::write(&path, "zq_edited_marker_5512").expect("write");
+        synchronize_into(project.path(), &db).expect("first");
+        for round in 0..40 {
+            fs::write(&path, format!("round {round}")).expect("write");
+            synchronize_into(project.path(), &db).expect("edit");
+        }
+        let bytes = fs::read(&db).expect("database");
+        let marker = b"zq_edited_marker_5512";
+        assert!(!bytes.windows(marker.len()).any(|w| w == marker));
     }
 
     /// A file whose read access was revoked is not a transient lock: its

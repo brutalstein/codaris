@@ -602,8 +602,8 @@ fn doctor(
     if shared {
         warnings.push("This folder is not a project (home, a filesystem root or a program folder). Run codaris inside the project; for an MCP client see codaris mcp-config.");
     }
-    let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python/Rust/Go static binder, optional imported SCIP/LSP references";
-    let limitations = "no live LSP service; typed call graphs cover TS/JS/Python/Rust/Go only; see docs/EVIDENCE.md for measured results";
+    let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python/Rust/Go/Java/C#/C/C++ static binder, optional imported SCIP/LSP references";
+    let limitations = "no live LSP service; typed call graphs cover TS/JS/Python/Rust/Go/Java/C#/C/C++ only; see docs/EVIDENCE.md for measured results";
 
     if as_json {
         let payload = serde_json::json!({
@@ -812,8 +812,8 @@ fn print_help() {
     );
     println!("  codaris context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
     println!("  codaris locate <report>|- [--limit N] [--json]  Functions a problem report most likely wants changed");
-    println!("  codaris investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python; Rust/Go with both ends)");
-    println!("  codaris trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python/Rust/Go)");
+    println!("  codaris investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python; the others with both ends)");
+    println!("  codaris trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python/Rust/Go/Java/C#/C/C++)");
     println!("  codaris symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  codaris find-symbol <exact-name>  Search persistent project definitions");
     println!("  codaris graph-import-scip <file> Import bounded SCIP protobuf references");

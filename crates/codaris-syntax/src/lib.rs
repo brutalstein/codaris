@@ -8,6 +8,7 @@
 
 use codaris_core::{
     is_cloud_only, is_disallowed_project_path, is_sensitive_filename, MAX_SOURCE_BYTES,
+    MAX_TEXT_BYTES,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -17,9 +18,11 @@ use std::path::{Component, Path};
 use tree_sitter::{Language, Node, Parser};
 
 mod rust_receivers;
+mod undress;
 pub use rust_receivers::{receiver_hints as rust_receiver_hints, ReceiverHint};
+pub use undress::plain_c;
 
-const MAX_SYMBOLS: usize = 2048;
+const MAX_SYMBOLS: usize = 8192;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Symbol {
@@ -155,8 +158,13 @@ fn analyze_with_parser(
     label: &'static str,
     source: &str,
 ) -> Result<Analysis, String> {
+    // Names and lines are read from the source itself: only what the grammar sees has blanks in it.
+    let seen = match label {
+        "C" | "C++" => plain_c(source),
+        _ => source.into(),
+    };
     let tree = parser
-        .parse(source, None)
+        .parse(&*seen, None)
         .ok_or_else(|| "Tree-sitter parser did not finish".to_owned())?;
     let mut symbols = Vec::new();
     let mut pending = vec![tree.root_node()];
@@ -386,7 +394,10 @@ fn definition<'tree>(language: &str, node: Node<'tree>) -> Option<(&'static str,
         {
             "type"
         }
-        ("C", "type_definition") => {
+        // A macro that takes arguments is called like a function, and looked for like one.
+        ("C" | "C++", "preproc_function_def") => "macro",
+        // `.h` is read as C++ too, and most of them hold C.
+        ("C" | "C++", "type_definition") => {
             return node
                 .child_by_field_name("declarator")
                 .and_then(cpp_declarator_name)
@@ -430,6 +441,26 @@ fn definition<'tree>(language: &str, node: Node<'tree>) -> Option<(&'static str,
 #[must_use]
 pub fn supports_path(path: &Path) -> bool {
     language_for(path).is_some()
+}
+
+/// How large a file may be to be indexed: source code more than other text.
+#[must_use]
+pub fn size_limit(path: &Path) -> u64 {
+    match supports_path(path) {
+        true => MAX_SOURCE_BYTES,
+        false => MAX_TEXT_BYTES,
+    }
+}
+
+/// Large code that no one wrote by hand: packed onto a few lines, or bundled for a browser.
+#[must_use]
+pub fn is_packed(source: &[u8]) -> bool {
+    let size = source.len() as u64;
+    if size <= MAX_TEXT_BYTES {
+        return false;
+    }
+    let lines = source.iter().filter(|b| **b == b'\n').count() as u64 + 1;
+    size / lines > 200
 }
 
 fn language_for(path: &Path) -> Option<(&'static str, Language)> {
@@ -823,6 +854,41 @@ mod tests {
         let found = names(&analysis);
         assert!(found.contains(&("load", "method")), "{found:?}");
         assert!(!found.iter().any(|(name, _)| *name == "count"));
+    }
+
+    #[test]
+    fn c_macros_neither_hide_nor_escape_the_outline() {
+        let header = "#define KIT_API\n#define TWICE(x) \\\n  ((x) * 2)\nnamespace kit {\nclass KIT_API Box {\npublic:\n  FAST Box(int n);\n  NODISCARD int depth() const;\n  WARNINGS_POP()\n};\ntypedef struct { int a; } pair;\n}\n";
+        let result = analyze(Path::new("kit.h"), header)
+            .expect("parse")
+            .expect("c++");
+        let found: Vec<(&str, &str, usize)> = result
+            .symbols
+            .iter()
+            .map(|s| (s.name.as_str(), s.kind, s.start_line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("TWICE", "macro", 2),
+                ("kit", "module", 4),
+                ("Box", "class", 5),
+                ("Box", "method", 7),
+                ("depth", "method", 8),
+                ("pair", "type", 11),
+            ]
+        );
+    }
+
+    #[test]
+    fn long_source_is_read_and_long_data_is_not() {
+        assert_eq!(size_limit(Path::new("httplib.h")), MAX_SOURCE_BYTES);
+        assert_eq!(size_limit(Path::new("Cargo.lock")), MAX_TEXT_BYTES);
+        let line = "int one(int two);\n";
+        let long = line.repeat(MAX_TEXT_BYTES as usize / line.len() + 2);
+        assert!(!is_packed(long.as_bytes()));
+        assert!(is_packed(long.replace('\n', " ").as_bytes()));
+        assert!(!is_packed("x".repeat(9_000).as_bytes()));
     }
 
     #[test]

@@ -295,8 +295,21 @@ fn file_impact_works_without_an_imported_snapshot() {
     let report = impact(root, Path::new("app/limits.py"), 1, 8).expect("impact");
     assert_eq!(report.hits[0].path, "app/user.py");
     // A language without native analysis still says that nothing was imported.
-    write(root, "lib.java", "class F {}\n");
-    assert!(impact(root, Path::new("lib.java"), 1, 8).is_err());
+    write(root, "lib.rb", "class F\nend\n");
+    assert!(impact(root, Path::new("lib.rb"), 1, 8).is_err());
+    write(
+        root,
+        "Shop.java",
+        "class Shop { static int total() { return 1; } }\n",
+    );
+    write(
+        root,
+        "Till.java",
+        "class Till { int due() { return Shop.total(); } }\n",
+    );
+    let report = impact(root, Path::new("Shop.java"), 1, 8).expect("impact");
+    let paths: Vec<_> = report.hits.iter().map(|h| h.path.as_str()).collect();
+    assert_eq!(paths, ["Till.java"]);
 }
 
 #[test]
@@ -554,4 +567,32 @@ fn systems_investigate_checks_every_step_and_honors_call_only_filter() {
     let report = investigate(root, &inquiry).expect("call-only");
     assert!(report.paths.is_empty(), "{report:?}");
     assert!(!report.searched_every_known_step);
+}
+
+#[test]
+fn an_overload_that_the_arguments_do_not_settle_is_only_possible() {
+    let project = tempdir().expect("root");
+    let root = project.path();
+    write(
+        root,
+        "Pen.java",
+        "class Pen {\n  void draw(int x) {}\n  void draw(String s) {}\n  void line() {}\n}\n",
+    );
+    write(
+        root,
+        "Use.java",
+        "class Use {\n  void run(Pen pen, other.Thing t) {\n    pen.draw(t.what());\n    pen.draw(1);\n    pen.line();\n  }\n}\n",
+    );
+    let tiers = |symbol: &str| -> Vec<(u32, String)> {
+        let answer = ask(root, Relationship::Callers, symbol);
+        let rows = answer.rows.iter();
+        rows.map(|r| (r.line, format!("{:?}", r.tier.expect("tier"))))
+            .collect()
+    };
+    let is = |line, tier: &str| (line, tier.to_owned());
+    assert_eq!(tiers("Pen.java:3"), [is(3, "Possible")]);
+    assert_eq!(tiers("Pen.java:2"), [is(4, "Inferred"), is(3, "Possible")]);
+    // Asked about both, either answer is one of them.
+    assert_eq!(tiers("Pen.draw"), [is(3, "Inferred"), is(4, "Inferred")]);
+    assert_eq!(tiers("Pen.line"), [is(5, "Inferred")]);
 }

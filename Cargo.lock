@@ -85,7 +85,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "codaris"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "codaris-core",
  "codaris-index",
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "blake3",
  "proptest",
@@ -109,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-index"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "blake3",
  "codaris-core",
@@ -125,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-mcp"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "codaris-core",
  "codaris-index",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-relations"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "blake3",
  "codaris-core",
@@ -154,13 +154,18 @@ dependencies = [
 
 [[package]]
 name = "codaris-semantics"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
+ "codaris-syntax",
  "serde",
  "serde_json",
  "tempfile",
  "tree-sitter",
+ "tree-sitter-c",
+ "tree-sitter-c-sharp",
+ "tree-sitter-cpp",
  "tree-sitter-go",
+ "tree-sitter-java",
  "tree-sitter-python",
  "tree-sitter-rust",
  "tree-sitter-typescript",
@@ -168,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-syntax"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "codaris-core",
  "serde",
@@ -186,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "codaris-watch"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "codaris-core",
  "codaris-index",
