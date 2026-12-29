@@ -2688,6 +2688,39 @@ mod tests {
     }
 
     #[test]
+    fn same_size_edit_with_restored_mtime_is_reindexed() {
+        let (project, _state, db) = indexed(&[("src/lib.rs", "fn first() {}\n")]);
+        let source = project.path().join("src/lib.rs");
+        let before = fs::metadata(&source).expect("metadata");
+        std::thread::sleep(Duration::from_millis(20));
+        fs::write(&source, "fn other() {}\n").expect("same-size edit");
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&source)
+            .expect("open")
+            .set_modified(before.modified().expect("mtime"))
+            .expect("restore mtime");
+        let after = fs::metadata(&source).expect("metadata");
+        assert_eq!(after.len(), before.len());
+        assert_eq!(
+            after.modified().expect("mtime"),
+            before.modified().expect("mtime")
+        );
+
+        let stale = search_in_db(project.path(), &db, "first", 5, SyncStats::default())
+            .expect("stale search");
+        assert!(stale.hits.is_empty(), "{:?}", stale.hits);
+        let stats = synchronize_into(project.path(), &db).expect("reindex");
+        assert_eq!((stats.indexed, stats.unchanged), (1, 0));
+        let fresh = search_in_db(project.path(), &db, "other", 5, SyncStats::default())
+            .expect("fresh search");
+        assert_eq!(
+            fresh.hits.first().map(|hit| hit.path.as_str()),
+            Some("src/lib.rs")
+        );
+    }
+
+    #[test]
     fn excerpts_redact_common_secret_shapes() {
         let (project, _state, db) = indexed(&[(
             "settings.py",
