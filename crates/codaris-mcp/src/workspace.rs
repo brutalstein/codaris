@@ -463,9 +463,11 @@ mod tests {
         let open = project(disk.path(), "open");
         let plain = disk.path().join("plain");
         fs::create_dir_all(&plain).expect("plain");
+        // "/" on Unix, a drive on Windows, where "/" alone is a relative path.
+        let top = disk.path().ancestors().last().expect("root");
         let workspace = nowhere();
         assert_eq!(workspace.resolve(Some(&json!(open))), Ok(open.clone()));
-        for refused in [json!(plain), json!("/"), json!(disk.path().join("gone"))] {
+        for refused in [json!(plain), json!(top), json!(disk.path().join("gone"))] {
             assert_eq!(
                 workspace.resolve(Some(&refused)),
                 Err(Refusal::NotAProject),
