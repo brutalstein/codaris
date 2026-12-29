@@ -443,7 +443,10 @@ pub(crate) fn bindings(
     owner: Option<&str>,
 ) -> Result<Option<Bindings>> {
     let mut typed = typed_bindings(project, database, name, definitions, all)?;
-    if definitions.iter().any(|(path, ..)| systems::supported(path)) {
+    if definitions
+        .iter()
+        .any(|(path, ..)| systems::supported(path))
+    {
         if let Some(other) = system_bindings(project, database, name, definitions, owner)? {
             let out = typed.get_or_insert_with(Bindings::default);
             out.lines.extend(other.lines);
@@ -547,7 +550,6 @@ fn typed_bindings(
     })
 }
 
-
 /// Bind system-language call sites using the same resolver as trace. A
 /// manifest anchors package/module resolution; loose snippets retain lexical
 /// evidence instead of claiming that an incomplete module graph is authoritative.
@@ -563,16 +565,18 @@ fn system_bindings(
     let owner = owner.map(str::to_owned);
     ask_systems(project, database, move |systems, source| {
         let paths = source.paths();
-        let rust = paths.iter().any(|p| p.rsplit('/').next() == Some("Cargo.toml"));
+        let rust = paths
+            .iter()
+            .any(|p| p.rsplit('/').next() == Some("Cargo.toml"));
         let go = paths.iter().any(|p| p.rsplit('/').next() == Some("go.mod"));
         let mut wanted = systems.named(&name, owner.as_deref(), None);
         wanted.retain(|def| {
             let (path, first, last) = systems.place(*def);
             let anchored = (rust && path.ends_with(".rs")) || (go && path.ends_with(".go"));
             anchored
-                && definitions.iter().any(|(p, a, b)| {
-                    *p == path && *a <= last as usize && first as usize <= *b
-                })
+                && definitions
+                    .iter()
+                    .any(|(p, a, b)| *p == path && *a <= last as usize && first as usize <= *b)
         });
         if wanted.is_empty() {
             return None;

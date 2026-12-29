@@ -63,7 +63,7 @@ pub(crate) fn tools_list_payload() -> Value {
             }
         },{
             "name": "codaris_investigate",
-            "description": "How TypeScript, JavaScript or Python definitions are connected over several files: the chain of calls, base classes, replaceable methods and handed-over functions from one to another, each step with its source line. Give from and to when both are known, which can also find no chain (not proof that there is none); otherwise a question in plain words, whose ends are then guessed. Relationships in the source, not a record of what ran. For direct callers or callees use codaris_trace; Rust and Go also support explicit from/to call paths and possible dispatch, conservatively marked incomplete; to find code, codaris_context.",
+            "description": "Trace source-level paths between definitions, with a source line for each step. TypeScript, JavaScript and Python can follow calls, inheritance, overrides and function values; a plain question may infer endpoints. Rust and Go follow bounded calls and possible dispatch with explicit from/to endpoints. A missing path does not prove disconnection. Use codaris_trace for direct callers/callees or codaris_context to locate code.",
             "inputSchema": {
                 "type":"object",
                 "properties":{

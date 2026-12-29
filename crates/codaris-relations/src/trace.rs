@@ -246,9 +246,11 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
     if !changed.is_empty() {
         let fresh = |r: &Row| {
             !changed.contains(&r.path)
-                && r.from.iter().chain(&r.to).chain(&r.bound_to).all(|d| {
-                    !changed.contains(&d.path)
-                })
+                && r.from
+                    .iter()
+                    .chain(&r.to)
+                    .chain(&r.bound_to)
+                    .all(|d| !changed.contains(&d.path))
         };
         if question.relationship == Relationship::Path && !answer.rows.iter().all(fresh) {
             answer.rows.clear();

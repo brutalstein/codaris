@@ -529,7 +529,6 @@ fn a_name_in_two_languages_is_answered_for_both() {
     assert_eq!(callers(root, "src/lib.rs:run"), ["src/lib.rs:2 inferred"]);
 }
 
-
 #[test]
 fn systems_investigate_checks_every_step_and_honors_call_only_filter() {
     use codaris_relations::{investigate, Inquiry};

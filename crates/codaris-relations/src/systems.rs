@@ -375,7 +375,6 @@ pub(crate) fn impact_of_file(
     })
 }
 
-
 /// Explicit Rust/Go endpoints, using the same bounded walker as trace.
 pub(crate) fn investigate(
     project: &Path,
@@ -401,21 +400,32 @@ pub(crate) fn investigate(
             name: d.name,
             kind: d.kind,
         };
-        out.from = from.iter().take(MAX_DEFINITIONS).map(|d| entity(asked.definition(*d))).collect();
-        out.to = to.iter().take(MAX_DEFINITIONS).map(|d| entity(asked.definition(*d))).collect();
+        out.from = from
+            .iter()
+            .take(MAX_DEFINITIONS)
+            .map(|d| entity(asked.definition(*d)))
+            .collect();
+        out.to = to
+            .iter()
+            .take(MAX_DEFINITIONS)
+            .map(|d| entity(asked.definition(*d)))
+            .collect();
         out.notes.push("Rust/Go: bounded static call paths; dynamic calls, value passing and inheritance may hide a path".to_owned());
         let [start] = from.as_slice() else {
-            out.notes.push("specify exactly one Rust or Go starting definition".to_owned());
+            out.notes
+                .push("specify exactly one Rust or Go starting definition".to_owned());
             return out;
         };
         if to.is_empty() || to.len() > MAX_DEFINITIONS {
-            out.notes.push("specify a Rust or Go target definition".to_owned());
+            out.notes
+                .push("specify a Rust or Go target definition".to_owned());
             return out;
         }
         let calls = inquiry.follow.is_empty() || inquiry.follow.contains(&Via::Call);
         let dispatch = inquiry.follow.is_empty() || inquiry.follow.contains(&Via::Dispatch);
         if !calls && !dispatch {
-            out.notes.push("Rust/Go only follows calls and possible dispatch here".to_owned());
+            out.notes
+                .push("Rust/Go only follows calls and possible dispatch here".to_owned());
             return out;
         }
         let modes: &[bool] = if dispatch { &[false, true] } else { &[false] };
@@ -428,14 +438,20 @@ pub(crate) fn investigate(
             modes,
         );
         if capped || asked.systems.capped() || asked.systems.unread() > 0 {
-            out.notes.push("a source or traversal limit was reached".to_owned());
+            out.notes
+                .push("a source or traversal limit was reached".to_owned());
         }
         if let Some(way) = way {
             let mut hops = Vec::new();
             for (from, usage, to) in way {
-                let kind = if usage.through.is_some() { Via::Dispatch } else { Via::Call };
+                let kind = if usage.through.is_some() {
+                    Via::Dispatch
+                } else {
+                    Via::Call
+                };
                 if !inquiry.follow.is_empty() && !inquiry.follow.contains(&kind) {
-                    out.notes.push("a path used a step excluded by the requested filter".to_owned());
+                    out.notes
+                        .push("a path used a step excluded by the requested filter".to_owned());
                     return out;
                 }
                 let row = asked.row(&usage, vec![to], 1);
@@ -447,23 +463,34 @@ pub(crate) fn investigate(
                     path: row.path,
                     line: row.line,
                     text: row.text,
-                    through: row.bound_to.map(|d| format!("{} {}:{}", d.name, d.path, d.line)),
+                    through: row
+                        .bound_to
+                        .map(|d| format!("{} {}:{}", d.name, d.path, d.line)),
                 });
             }
             if !hops.is_empty() {
                 let tier = hops.iter().map(|h| h.tier).max().unwrap_or(Tier::Inferred);
                 let mut shown = std::collections::BTreeMap::<Entity, BTreeSet<u32>>::new();
                 for hop in &hops {
-                    shown.entry(hop.from.clone()).or_default().insert(hop.from.line);
+                    shown
+                        .entry(hop.from.clone())
+                        .or_default()
+                        .insert(hop.from.line);
                     shown.entry(hop.to.clone()).or_default().insert(hop.to.line);
                     if hop.path == hop.from.path {
                         shown.entry(hop.from.clone()).or_default().insert(hop.line);
                     }
                 }
-                out.evidence = shown.into_iter().map(|(entity, wanted)| {
-                    let lines = wanted.into_iter().map(|line| (line, asked.line(&entity.path, line))).collect();
-                    Excerpt { entity, lines }
-                }).collect();
+                out.evidence = shown
+                    .into_iter()
+                    .map(|(entity, wanted)| {
+                        let lines = wanted
+                            .into_iter()
+                            .map(|line| (line, asked.line(&entity.path, line)))
+                            .collect();
+                        Excerpt { entity, lines }
+                    })
+                    .collect();
                 out.paths.push(EvidencePath {
                     why: "a bounded Rust/Go static call path".to_owned(),
                     tier,
@@ -472,7 +499,8 @@ pub(crate) fn investigate(
             }
         }
         if out.paths.is_empty() {
-            out.notes.push("no permitted path found; this is not proof that no path exists".to_owned());
+            out.notes
+                .push("no permitted path found; this is not proof that no path exists".to_owned());
         }
         out
     })

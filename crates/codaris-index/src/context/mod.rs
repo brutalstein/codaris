@@ -1768,12 +1768,20 @@ mod tests {
             ),
         ]);
         let report = ask(&root, &db, "callers of `A::flush`", 8000);
-        assert!(report.evidence.iter().any(|e| {
-            e.line == 5 && e.kind == "call" && e.tier == Some("inferred")
-        }), "{report:?}");
-        assert!(!report.evidence.iter().any(|e| {
-            e.line == 6 && e.kind == "call" && e.tier == Some("inferred")
-        }), "{report:?}");
+        assert!(
+            report
+                .evidence
+                .iter()
+                .any(|e| { e.line == 5 && e.kind == "call" && e.tier == Some("inferred") }),
+            "{report:?}"
+        );
+        assert!(
+            !report
+                .evidence
+                .iter()
+                .any(|e| { e.line == 6 && e.kind == "call" && e.tier == Some("inferred") }),
+            "{report:?}"
+        );
     }
 
     #[test]
@@ -2388,6 +2396,7 @@ mod tests {
                 "Cargo.toml",
                 "[package]\nname = \"app\"\n\n[dependencies]\nfutures = \"0.3\"\n\n[dev-dependencies.tempfile]\nversion = \"3\"\n",
             ),
+            ("src/lib.rs", "mod block;\nmod b;\nmod c;\nmod d;\n"),
             ("src/block.rs", "pub fn block_on() {}\nfn a() { block_on(); }\n"),
             ("src/b.rs", "use futures::executor::block_on;\nfn b() { block_on(); }\n"),
             (
