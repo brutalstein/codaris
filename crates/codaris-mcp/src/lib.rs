@@ -9,18 +9,25 @@
 mod schema;
 mod tools;
 mod transport;
+mod workspace;
 
-use schema::{offer_repositories, tools_list_payload, INSTRUCTIONS, MAX_TASK_BYTES};
+pub use workspace::Start;
+
+use schema::{
+    offer_repositories, tools_list_payload, INSTRUCTIONS, MAX_TASK_BYTES, PROJECT_UNKNOWN,
+};
 use serde_json::{json, Value};
 use std::cell::{RefCell, RefMut};
-use std::collections::HashMap;
-use std::io::{self, BufReader};
+use std::collections::{HashMap, VecDeque};
+use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use tools::{
     bounded_usize_arg, compact_format, execute_architecture, execute_investigate, execute_trace,
-    report_payload, saved_repository, unavailable,
+    failed, report_payload, saved_repository,
 };
-use transport::{error, serve_io, success};
+use transport::{error, guarded, parse, read_frame, send, success, Frame};
+use workspace::{offer_project, Workspace, ROOTS_REQUEST};
 
 /// Modern (per-request `_meta`) revision first, then legacy `initialize` revisions.
 const MODERN_VERSION: &str = "2026-07-28";
@@ -37,21 +44,15 @@ struct WatchedSession {
     backend: codaris_watch::SearchBackend,
 }
 
+#[derive(Default)]
 struct SessionPool {
-    primary: PathBuf,
+    /// The project of calls that name none: its watcher is never the one given up.
+    primary: Option<PathBuf>,
     tick: u64,
     entries: HashMap<PathBuf, WatchedSession>,
 }
 
 impl SessionPool {
-    fn new(primary: &Path) -> Self {
-        Self {
-            primary: primary.to_path_buf(),
-            tick: 0,
-            entries: HashMap::new(),
-        }
-    }
-
     fn get_or_create(&mut self, root: &Path) -> &mut codaris_watch::SearchBackend {
         self.tick = self.tick.wrapping_add(1);
         let now = self.tick;
@@ -59,7 +60,7 @@ impl SessionPool {
             if let Some(evict) = self
                 .entries
                 .iter()
-                .filter(|(path, _)| *path != &self.primary)
+                .filter(|(path, _)| Some(*path) != self.primary.as_ref())
                 .min_by_key(|(_, session)| session.last_used)
                 .map(|(path, _)| path.clone())
             {
@@ -362,35 +363,226 @@ where
     }
 }
 
-pub fn serve(project: &Path) -> io::Result<()> {
-    let stdin = io::stdin();
-    let stdout = io::stdout();
+pub fn serve(start: &Start) -> io::Result<()> {
+    // Read on a thread of its own, so that a question can wait a bounded time for the
+    // client's answer to `roots/list` while other messages keep arriving.
+    let (sender, incoming) = mpsc::sync_channel(64);
+    std::thread::spawn(move || {
+        let mut input = BufReader::new(io::stdin());
+        loop {
+            let read = read_frame(&mut input).transpose();
+            let Some(frame) = read else { break };
+            let broken = frame.is_err();
+            if sender.send(frame).is_err() || broken {
+                break;
+            }
+        }
+    });
+    serve_frames(start, &incoming, &mut io::stdout().lock())
+}
+
+type Incoming = Receiver<io::Result<Frame>>;
+
+/// One MCP session, from its messages to its answers.
+struct Connection<'a, W: Write> {
+    workspace: Workspace,
     // Created lazily when the first search arrives: no expensive startup scan on initialize.
     // One per project asked about: this one, and saved repositories named by `repo`.
-    let sessions = RefCell::new(SessionPool::new(project));
-    serve_io(
-        BufReader::new(stdin.lock()),
-        &mut stdout.lock(),
-        |request| {
-            let saved = match saved_repository(request) {
-                Ok(saved) => saved,
-                Err(refusal) => return Some(refusal),
+    sessions: RefCell<SessionPool>,
+    incoming: &'a Incoming,
+    /// Read while waiting for the client's roots, still to be answered in order.
+    held: VecDeque<Value>,
+    output: &'a mut W,
+}
+
+fn serve_frames(start: &Start, incoming: &Incoming, output: &mut impl Write) -> io::Result<()> {
+    let mut connection = Connection {
+        workspace: Workspace::new(start),
+        sessions: RefCell::new(SessionPool::default()),
+        incoming,
+        held: VecDeque::new(),
+        output,
+    };
+    loop {
+        let message = match connection.held.pop_front() {
+            Some(held) => held,
+            None => match incoming.recv() {
+                Err(_) => return Ok(()),
+                Ok(frame) => match connection.read(frame?)? {
+                    Some(message) => message,
+                    None => continue,
+                },
+            },
+        };
+        connection.receive(&message)?;
+    }
+}
+
+impl<W: Write> Connection<'_, W> {
+    /// A message to answer; what is none is refused here.
+    fn read(&mut self, frame: Frame) -> io::Result<Option<Value>> {
+        match parse(frame) {
+            None => Ok(None),
+            Some(Ok(message)) => Ok(Some(message)),
+            Some(Err(refusal)) => send(self.output, &refusal).map(|()| None),
+        }
+    }
+
+    fn receive(&mut self, message: &Value) -> io::Result<()> {
+        let method = message.get("method").and_then(Value::as_str);
+        let answers = message.get("result").is_some() || message.get("error").is_some();
+        if method.is_none() && answers {
+            // An answer to this server's own request; any other is a stray and gets no reply.
+            if message.get("id") == Some(&json!(ROOTS_REQUEST)) {
+                self.workspace.answered(message);
+            }
+            return Ok(());
+        }
+        match method {
+            Some("initialize") => self.workspace.initialized_by(message),
+            // Some clients announce their roots before the handshake: nothing to ask yet.
+            Some("notifications/initialized" | "notifications/roots/list_changed")
+                if self.workspace.wants_roots() =>
+            {
+                let request = self.workspace.asking();
+                return send(self.output, &request);
+            }
+            Some("tools/list" | "tools/call") => self.await_roots()?,
+            _ => {}
+        }
+        let (workspace, sessions) = (&mut self.workspace, &self.sessions);
+        let response = guarded(message, |request| respond(request, workspace, sessions));
+        match response {
+            Some(response) => send(self.output, &response),
+            None => Ok(()),
+        }
+    }
+
+    /// Holds a question back until the client has said which folders are open, for two
+    /// seconds at most. What else arrives meanwhile is answered afterwards.
+    fn await_roots(&mut self) -> io::Result<()> {
+        while let Some(left) = self.workspace.still_waiting() {
+            let frame = match self.incoming.recv_timeout(left) {
+                Ok(frame) => frame?,
+                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
             };
-            let root = saved.as_deref().unwrap_or(project);
-            let mut backend = SessionBackend {
-                sessions: &sessions,
+            let Some(message) = self.read(frame)? else {
+                continue;
             };
-            let mut response = handle_dispatch(request, root, &mut backend);
-            if request.get("method").and_then(Value::as_str) == Some("tools/list") {
-                let saved = codaris_core::saved_repositories().unwrap_or_default();
-                let names: Vec<String> = saved.iter().map(ToString::to_string).collect();
-                if let Some(tools) = &mut response {
-                    offer_repositories(tools, &names);
+            let answer =
+                message.get("id") == Some(&json!(ROOTS_REQUEST)) && message.get("method").is_none();
+            if answer {
+                self.workspace.answered(&message);
+            } else {
+                self.held.push_back(message);
+            }
+        }
+        self.workspace.stop_waiting();
+        Ok(())
+    }
+}
+
+/// The answer to one request, about the project it names or the one that is open.
+fn respond(
+    request: &Value,
+    workspace: &mut Workspace,
+    sessions: &RefCell<SessionPool>,
+) -> Option<Value> {
+    let id = request.get("id").cloned();
+    let method = request.get("method").and_then(Value::as_str);
+    let tool = request.pointer("/params/name").and_then(Value::as_str);
+    let usual = workspace.usual().ok();
+    let mut project = usual.clone().unwrap_or_default();
+    if let (Some(id), Some("tools/call")) = (&id, method) {
+        match saved_repository(request) {
+            Ok(Some(saved)) => project = saved,
+            Err(refusal) => return early(request, refusal),
+            // The contract of the engine is the same in every project.
+            Ok(None) if tool == Some("codaris_capabilities") => {}
+            Ok(None) => {
+                if workspace.needs_input(request) {
+                    let asked = json!({"resultType":"input_required",
+                        "inputRequests":{"roots":{"method":"roots/list"}}});
+                    return early(request, success(id.clone(), asked));
+                }
+                let named = request.pointer("/params/arguments/project");
+                match workspace.resolve(named) {
+                    Ok(found) => project = found,
+                    Err(refusal) => {
+                        let told = json!({"content":[{"type":"text","text":refusal.text()}],
+                            "isError":true});
+                        return early(request, success(id.clone(), told));
+                    }
                 }
             }
-            response
-        },
-    )
+        }
+    }
+    sessions.borrow_mut().primary = usual;
+    let mut backend = SessionBackend { sessions };
+    let mut response = handle_dispatch(request, &project, &mut backend);
+    if let Some(answer) = &mut response {
+        match method {
+            Some("tools/list") => {
+                let saved = codaris_core::saved_repositories().unwrap_or_default();
+                let names: Vec<String> = saved.iter().map(ToString::to_string).collect();
+                offer_repositories(answer, &names);
+                offer_project(workspace, answer);
+            }
+            Some("tools/call") if tool == Some("codaris_capabilities") => {
+                describe_project(answer, workspace);
+            }
+            // Said up front, so that the first question already names the project.
+            Some("initialize" | "server/discover") if workspace.usual().is_err() => {
+                if let Some(Value::String(text)) = answer.pointer_mut("/result/instructions") {
+                    *text = format!("{PROJECT_UNKNOWN} {text}");
+                }
+            }
+            _ => {}
+        }
+    }
+    response
+}
+
+/// The fields that the 2026-07-28 revision requires of every result. Its clients reject a
+/// result without them; clients of older revisions do not expect them.
+fn stamp(request: &Value, response: &mut Value) {
+    let modern = request
+        .pointer("/params/_meta")
+        .is_some_and(|meta| meta.get(META_VERSION).is_some());
+    let Some(result) = response.get_mut("result").and_then(Value::as_object_mut) else {
+        return;
+    };
+    if !modern {
+        return;
+    }
+    let server_info = json!({"name":"codaris", "version":env!("CARGO_PKG_VERSION")});
+    result.insert("_meta".into(), json!({META_SERVER_INFO: server_info}));
+    result
+        .entry("resultType")
+        .or_insert_with(|| json!("complete"));
+    if request.get("method").and_then(Value::as_str) == Some("tools/list") {
+        // Which tools take `repo` or `project` depends on this machine and may change.
+        result.insert("ttlMs".into(), json!(60_000));
+        result.insert("cacheScope".into(), json!("private"));
+    }
+}
+
+/// An answer that is given before any project is asked.
+fn early(request: &Value, mut response: Value) -> Option<Value> {
+    stamp(request, &mut response);
+    Some(response)
+}
+
+/// Adds which project answers, and why, to the engine contract.
+fn describe_project(answer: &mut Value, workspace: &Workspace) {
+    let Some(text) = answer.pointer_mut("/result/content/0/text") else {
+        return;
+    };
+    let contract = text.as_str().map(serde_json::from_str::<Value>);
+    if let Some(Ok(mut contract)) = contract {
+        contract["project"] = workspace.describe();
+        *text = Value::String(contract.to_string());
+    }
 }
 
 /// Pure protocol dispatch, except for the intentionally bounded tool invocation.
@@ -500,6 +692,8 @@ fn handle_dispatch(
             id,
             json!({
                 "resultType": "complete",
+                "ttlMs": 3_600_000,
+                "cacheScope": "private",
                 "supportedVersions": supported,
                 "capabilities": {"tools": {}},
                 "_meta": {META_SERVER_INFO: server_info},
@@ -547,7 +741,7 @@ fn handle_dispatch(
                             "text":serde_json::to_string(&report).unwrap_or_default()}],
                             "isError":false}),
                     ),
-                    Err(_err) => unavailable(id, "project inventory"),
+                    Err(cause) => failed(id, "project inventory", &cause),
                 },
                 Some("codaris_capabilities") => success(
                     id,
@@ -565,7 +759,7 @@ fn handle_dispatch(
                         "syntax_languages": ["rust", "python", "typescript", "javascript", "cpp", "c", "go", "java", "csharp"],
                         "retrieval": ["task-context", "lexical-fts5", "exact-symbol", "syntax-definitions", "project-inventory", "architecture", "static-trace", "multi-hop-investigation"],
                         "relationships": {
-                            "builtin_static_languages": ["typescript", "javascript", "python"],
+                            "builtin_static_languages": ["typescript", "javascript", "python", "rust", "go"],
                             "source_position_lookup": true,
                             "query_position_encoding": "utf8",
                             "requires_explicit_scip_or_lsp_import": true,
@@ -573,7 +767,7 @@ fn handle_dispatch(
                             "reference_is_proven_call": false,
                             "complete_typed_call_graph": false
                         },
-                        "failure_policy": "report incomplete/unavailable; use Claude Read/Grep/Glob",
+                        "failure_policy": "report incomplete/unavailable; use the built-in Read/Grep/Glob",
                         "models_or_network_calls_per_query": 0
                     })).unwrap_or_default()}],"isError":false}),
                 ),
@@ -615,7 +809,7 @@ fn handle_dispatch(
                                     json!({"content":[{"type":"text","text":payload}],"isError":false}),
                                 )
                             }
-                            Err(_err) => unavailable(id, "context"),
+                            Err(cause) => failed(id, "context", &cause),
                         }
                     }
                 }
@@ -637,7 +831,7 @@ fn handle_dispatch(
                                 id,
                                 json!({"content":[{"type":"text","text":report_payload(json!(report), format == Some(true))}],"isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "symbol lookup"),
+                            Err(cause) => failed(id, "symbol lookup", &cause),
                         }
                     }
                 }
@@ -668,7 +862,7 @@ fn handle_dispatch(
                                 "text":serde_json::to_string(&report).unwrap_or_default()}],
                                 "isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "reference impact"),
+                            Err(cause) => failed(id, "reference impact", &cause),
                         }
                     }
                 }
@@ -730,12 +924,15 @@ fn handle_dispatch(
                                     "text":serde_json::to_string(&report).unwrap_or_default()}],
                                     "isError":false}),
                             ),
-                            Err(_err) => success(
-                                id,
-                                json!({"content":[{"type":"text",
+                            Err(cause) => {
+                                eprintln!("codaris: semantic lookup failed: {cause}");
+                                success(
+                                    id,
+                                    json!({"content":[{"type":"text",
                                     "text":"Semantic lookup unavailable. Verify the admitted relative path and UTF-8 position, then import fresh SCIP/LSP evidence."}],
                                     "isError":true}),
-                            ),
+                                )
+                            }
                         }
                     }
                 }
@@ -756,7 +953,7 @@ fn handle_dispatch(
                                 id,
                                 json!({"content":[{"type":"text","text":"No definitions: the file is not in the index (missing, ignored, too large or just changed) or its language is not supported. Read it directly."}],"isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "file inspection"),
+                            Err(cause) => failed(id, "file inspection", &cause),
                         }
                     }
                 }
@@ -776,7 +973,7 @@ fn handle_dispatch(
                                 json!({"content":[{"type":"text",
                                 "text":serde_json::to_string(&report).unwrap_or_default()}],"isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "rank"),
+                            Err(cause) => failed(id, "rank", &cause),
                         }
                     }
                 }
@@ -796,7 +993,7 @@ fn handle_dispatch(
                                 json!({"content":[{"type":"text",
                                 "text":serde_json::to_string(&report).unwrap_or_default()}],"isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "benchmark"),
+                            Err(cause) => failed(id, "benchmark", &cause),
                         }
                     }
                 }
@@ -827,7 +1024,7 @@ fn handle_dispatch(
                                 "text":serde_json::to_string(&report).unwrap_or_default()}],
                                 "isError":false}),
                             ),
-                            Err(_err) => unavailable(id, "blast radius"),
+                            Err(cause) => failed(id, "blast radius", &cause),
                         }
                     }
                 }
@@ -838,7 +1035,7 @@ fn handle_dispatch(
                             "text":serde_json::to_string(&report).unwrap_or_default()}],
                             "isError":false}),
                     ),
-                    Err(_err) => unavailable(id, "refresh semantic"),
+                    Err(cause) => failed(id, "refresh semantic", &cause),
                 },
                 Some("codaris_search") => {
                     let args = request.pointer("/params/arguments");
@@ -861,7 +1058,7 @@ fn handle_dispatch(
                                     json!({"content":[{"type":"text", "text":payload}], "isError":false}),
                                 )
                             }
-                            Err(_err) => unavailable(id, "lexical search"),
+                            Err(cause) => failed(id, "lexical search", &cause),
                         }
                     }
                 }
@@ -870,11 +1067,7 @@ fn handle_dispatch(
         }
         _ => error(id, -32601, "method not found"),
     };
-    if modern.is_some() {
-        if let Some(result) = response.get_mut("result").and_then(Value::as_object_mut) {
-            result.insert("_meta".into(), json!({META_SERVER_INFO: server_info}));
-        }
-    }
+    stamp(request, &mut response);
     Some(response)
 }
 
@@ -883,7 +1076,7 @@ fn handle_dispatch(
 mod tests {
     use super::*;
     use crate::schema::REPOSITORY_TOOLS;
-    use crate::transport::{read_frame, Frame, MAX_REQUEST_BYTES};
+    use crate::transport::{read_frame, serve_io, Frame, MAX_REQUEST_BYTES};
 
     fn run_session(input: &[u8]) -> Vec<Value> {
         let mut output = Vec::new();
@@ -898,6 +1091,224 @@ mod tests {
             .filter(|line| !line.is_empty())
             .map(|line| serde_json::from_slice(line).expect("JSON-RPC response"))
             .collect()
+    }
+
+    /// Everything a server started in `folder` answers to these messages.
+    fn talk(folder: &Path, messages: &[Value]) -> Vec<Value> {
+        let (sender, incoming) = mpsc::sync_channel(64);
+        for message in messages {
+            let frame = Frame::Message(message.to_string().into_bytes());
+            sender.send(Ok(frame)).expect("sent");
+        }
+        drop(sender);
+        let mut output = Vec::new();
+        let start = Start::Folder(folder.to_path_buf());
+        serve_frames(&start, &incoming, &mut output).expect("session");
+        output
+            .split(|byte| *byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| serde_json::from_slice(line).expect("JSON-RPC"))
+            .collect()
+    }
+
+    fn answer_to(answers: &[Value], id: i64) -> &Value {
+        let mut found = answers.iter().filter(|answer| answer["id"] == id);
+        let answer = found.next().expect("an answer");
+        assert!(found.next().is_none(), "answered twice");
+        answer
+    }
+
+    fn call(id: i64, tool: &str, arguments: Value) -> Value {
+        json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":tool,"arguments":arguments}})
+    }
+
+    fn shop() -> (tempfile::TempDir, String) {
+        let disk = tempfile::tempdir().expect("disk");
+        std::fs::create_dir(disk.path().join(".git")).expect("git");
+        std::fs::write(disk.path().join("Cargo.toml"), "[package]\nname=\"shop\"\n")
+            .expect("manifest");
+        std::fs::write(disk.path().join("main.rs"), "fn weigh_parcel() {}\n").expect("source");
+        let path = codaris_core::display_path(&disk.path().canonicalize().expect("path"));
+        let slash = if path.starts_with('/') { "" } else { "/" };
+        let uri = format!("file://{slash}{}", path.replace('\\', "/"));
+        (disk, uri)
+    }
+
+    /// The messages an editor that starts its servers in `/` sends, in the order seen from
+    /// Antigravity: a probe, a notice about roots, and only then the handshake.
+    fn handshake(capabilities: Value) -> Vec<Value> {
+        vec![
+            json!({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}),
+            json!({"jsonrpc":"2.0","method":"notifications/roots/list_changed","params":{}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{
+                "protocolVersion":"2025-11-25","capabilities":capabilities}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        ]
+    }
+
+    #[test]
+    fn an_open_folder_is_found_when_the_server_starts_elsewhere() {
+        let (_disk, uri) = shop();
+        let mut messages = handshake(json!({"roots":{"listChanged":true}}));
+        // Asked before the roots have arrived: held back, not refused.
+        messages.push(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
+        messages.push(call(
+            4,
+            "codaris_find_symbol",
+            json!({"name":"weigh_parcel"}),
+        ));
+        messages.push(json!({"jsonrpc":"2.0","id":ROOTS_REQUEST,"result":{"roots":[{"uri":uri}]}}));
+        let answers = talk(Path::new("/"), &messages);
+        let asked = |a: &&Value| a["method"] == "roots/list";
+        assert_eq!(answers.iter().filter(asked).count(), 1, "{answers:?}");
+        let found = answer_to(&answers, 4).to_string();
+        assert!(found.contains("main.rs"), "{found}");
+        // Nothing has to be named, so the tools are the usual ones.
+        let tools = answer_to(&answers, 3).to_string();
+        assert!(!tools.contains("open in the editor"), "{tools}");
+    }
+
+    #[test]
+    fn without_roots_the_model_is_told_to_name_the_project() {
+        let (disk, _) = shop();
+        let mut messages = handshake(json!({}));
+        messages.push(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
+        messages.push(call(4, "codaris_overview", json!({})));
+        let named = json!({"name":"weigh_parcel","project":disk.path()});
+        messages.push(call(5, "codaris_find_symbol", named));
+        messages.push(call(6, "codaris_capabilities", json!({})));
+        let answers = talk(Path::new("/"), &messages);
+        for start in [1, 2] {
+            let text = answer_to(&answers, start)["result"]["instructions"].to_string();
+            assert!(text.starts_with("\"No project folder"), "{text}");
+        }
+        let tools = answer_to(&answers, 3)["result"]["tools"]
+            .as_array()
+            .expect("tools");
+        for tool in tools {
+            let required = tool["inputSchema"]["required"]
+                .to_string()
+                .contains("\"project\"");
+            assert_eq!(required, tool["name"] != "codaris_capabilities", "{tool}");
+        }
+        let refused = &answer_to(&answers, 4)["result"];
+        assert_eq!(refused["isError"], true);
+        assert!(
+            refused.to_string().contains("NOT an empty project"),
+            "{refused}"
+        );
+        let found = answer_to(&answers, 5).to_string();
+        assert!(found.contains("main.rs"), "{found}");
+        let contract = answer_to(&answers, 6).to_string();
+        assert!(contract.contains("found_by"), "{contract}");
+    }
+
+    #[test]
+    fn a_server_started_in_a_project_offers_the_usual_tools() {
+        let (disk, _) = shop();
+        let mut messages = handshake(json!({}));
+        messages.push(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
+        messages.push(call(
+            4,
+            "codaris_find_symbol",
+            json!({"name":"weigh_parcel"}),
+        ));
+        let answers = talk(disk.path(), &messages);
+        assert_eq!(answer_to(&answers, 3)["result"], tools_list_payload());
+        assert_eq!(
+            answer_to(&answers, 2)["result"]["instructions"],
+            INSTRUCTIONS
+        );
+        assert!(answer_to(&answers, 4).to_string().contains("main.rs"));
+    }
+
+    fn modern(id: i64, method: &str, mut params: Value) -> Value {
+        params["_meta"] = json!({META_VERSION: MODERN_VERSION,
+            "io.modelcontextprotocol/clientCapabilities":{"roots":{}}});
+        json!({"jsonrpc":"2.0","id":id,"method":method,"params":params})
+    }
+
+    #[test]
+    fn a_modern_client_is_asked_for_its_roots_within_the_call() {
+        let (_disk, uri) = shop();
+        let question = json!({"name":"codaris_find_symbol","arguments":{"name":"weigh_parcel"}});
+        let mut retried = question.clone();
+        retried["inputResponses"] = json!({"roots":{"roots":[{"uri":uri}]}});
+        let mut hopeless = question.clone();
+        hopeless["inputResponses"] = json!({"roots":{"roots":[]}});
+        let answers = talk(
+            Path::new("/"),
+            &[
+                modern(1, "tools/call", question.clone()),
+                modern(2, "tools/call", hopeless),
+                modern(3, "tools/call", retried),
+                modern(4, "tools/call", question),
+            ],
+        );
+        let asked = &answer_to(&answers, 1)["result"];
+        assert_eq!(asked["resultType"], "input_required");
+        assert_eq!(asked["inputRequests"]["roots"]["method"], "roots/list");
+        // Told of no folder, it says so rather than asking for ever.
+        assert_eq!(answer_to(&answers, 2)["result"]["isError"], true);
+        for id in [3, 4] {
+            let found = answer_to(&answers, id).to_string();
+            assert!(found.contains("main.rs"), "{found}");
+        }
+    }
+
+    /// Required by the schema of the 2026-07-28 revision. The official clients drop a result
+    /// without them, so that no tool of the server was ever seen.
+    #[test]
+    fn modern_results_carry_the_required_fields_and_older_ones_do_not() {
+        let answers = talk(
+            Path::new("/"),
+            &[
+                modern(1, "server/discover", json!({})),
+                modern(2, "tools/list", json!({})),
+                modern(
+                    3,
+                    "tools/call",
+                    json!({"name":"codaris_capabilities","arguments":{}}),
+                ),
+                modern(
+                    4,
+                    "tools/call",
+                    json!({"name":"codaris_context","arguments":{"task":"x","repo":"no/such"}}),
+                ),
+                json!({"jsonrpc":"2.0","id":5,"method":"tools/list"}),
+                call(6, "codaris_capabilities", json!({})),
+            ],
+        );
+        for id in 1..=4 {
+            let result = &answer_to(&answers, id)["result"];
+            assert_eq!(result["resultType"], "complete", "{result}");
+            assert_eq!(result["ttlMs"].is_u64(), id <= 2, "{result}");
+            assert_eq!(result["cacheScope"] == "private", id <= 2, "{result}");
+        }
+        for id in 5..=6 {
+            let result = answer_to(&answers, id)["result"]
+                .as_object()
+                .expect("result");
+            assert!(!result.contains_key("resultType") && !result.contains_key("ttlMs"));
+        }
+    }
+
+    #[test]
+    fn a_client_that_never_names_its_roots_is_answered_all_the_same() {
+        let (disk, _) = shop();
+        let mut messages = handshake(json!({"roots":{}}));
+        messages.push(call(
+            3,
+            "codaris_find_symbol",
+            json!({"name":"weigh_parcel"}),
+        ));
+        messages.push(json!({"jsonrpc":"2.0","id":4,"method":"ping"}));
+        // A stray answer is not a request and gets none.
+        messages.push(json!({"jsonrpc":"2.0","id":"other","result":{}}));
+        let answers = talk(disk.path(), &messages);
+        assert!(answer_to(&answers, 3).to_string().contains("main.rs"));
+        assert!(answer_to(&answers, 4)["result"].is_object());
+        assert_eq!(answers.len(), 5, "{answers:?}");
     }
 
     /// Engine errors carry local paths and SQLite diagnostics; tool results

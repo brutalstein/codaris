@@ -391,3 +391,70 @@ fn doctor_status_json_and_shell_completions_work() {
     let bad = run_codaris(&["completions", "cmd"], tmp.path());
     assert!(!bad.status.success());
 }
+
+/// Starts `codaris mcp` the way an editor does that knows nothing of the open project, and
+/// returns what it answers to one question.
+fn ask_from_home(args: &[&str], question: serde_json::Value) -> (serde_json::Value, String) {
+    let home = TempDir::new().expect("home");
+    std::fs::write(home.path().join("private.txt"), "weigh_parcel secret\n").expect("private");
+    let state = home.path().join("state");
+    let mut child = Command::new(codaris_bin())
+        .arg("mcp")
+        .args(args)
+        .current_dir(home.path())
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .env("CODARIS_STATE_DIR", &state)
+        .env_remove("CODARIS_PROJECT")
+        .env_remove("CLAUDE_PROJECT_DIR")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("server");
+    let call = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":question});
+    writeln!(child.stdin.take().expect("stdin"), "{call}").expect("asked");
+    let out = child.wait_with_output().expect("answered");
+    let indexed = state.join("indexes").exists();
+    let answer = serde_json::from_slice(&out.stdout).expect("one answer");
+    (answer, format!("indexed={indexed}"))
+}
+
+#[test]
+fn mcp_in_a_home_folder_reads_nothing_there_and_finds_a_named_project() {
+    let project = TempDir::new().expect("project");
+    std::fs::create_dir(project.path().join(".git")).expect("git");
+    std::fs::write(project.path().join("main.rs"), "fn weigh_parcel() {}\n").expect("source");
+    let folder = project.path().to_string_lossy().into_owned();
+    let find = |arguments| serde_json::json!({"name":"codaris_search","arguments":arguments});
+
+    let (lost, indexed) = ask_from_home(&[], find(serde_json::json!({"query":"weigh_parcel"})));
+    assert_eq!(lost["result"]["isError"], true, "{lost}");
+    assert!(lost.to_string().contains("NOT an empty project"), "{lost}");
+    assert_eq!(
+        indexed, "indexed=false",
+        "the home folder must not be indexed"
+    );
+
+    let named = serde_json::json!({"query":"weigh_parcel","project":folder});
+    let (found, _) = ask_from_home(&[], find(named));
+    assert!(found.to_string().contains("main.rs"), "{found}");
+
+    let query = serde_json::json!({"query":"weigh_parcel"});
+    let (fixed, _) = ask_from_home(&["--project", &folder], find(query));
+    assert!(fixed.to_string().contains("main.rs"), "{fixed}");
+}
+
+#[test]
+fn mcp_config_prints_settings_that_name_this_binary() {
+    let tmp = TempDir::new().expect("temp dir");
+    let out = run_codaris(&["mcp-config", "antigravity"], tmp.path());
+    assert!(out.status.success());
+    let printed: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    let command = printed["mcpServers"]["codaris"]["command"].as_str();
+    assert!(std::path::Path::new(command.expect("command")).is_absolute());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("mcp_config.json"));
+    assert!(!run_codaris(&["mcp-config", "nonsense"], tmp.path())
+        .status
+        .success());
+}

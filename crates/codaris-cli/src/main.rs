@@ -6,6 +6,7 @@
 mod completions;
 mod hook;
 mod look;
+mod mcp;
 
 use std::env;
 use std::ffi::OsString;
@@ -47,6 +48,15 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         "hook" => {
             let args: Vec<_> = args.map(|a| a.to_string_lossy().into_owned()).collect();
             hook::run(&args)?;
+            return Ok(());
+        }
+        // Clients start this one in folders that are no project, so it finds its own.
+        "mcp" => {
+            mcp::run(args)?;
+            return Ok(());
+        }
+        "mcp-config" => {
+            mcp::print_config(args)?;
             return Ok(());
         }
         _ => {}
@@ -454,7 +464,6 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 println!("No index for this project: {}", dir.display());
             }
         }
-        "mcp" => codaris_mcp::serve(&project)?,
         _ => {
             return Err(format!(
                 "unknown command: {} (use codaris help)",
@@ -589,6 +598,10 @@ fn doctor(
     if api_key_set {
         warnings.push("ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
     }
+    let shared = codaris_core::is_shared_location(project);
+    if shared {
+        warnings.push("This folder is not a project (home, a filesystem root or a program folder). Run codaris inside the project; for an MCP client see codaris mcp-config.");
+    }
     let engine = "SQLite/FTS5, Tree-sitter (9 languages), TS/JS/Python/Rust/Go static binder, optional imported SCIP/LSP references";
     let limitations = "no live LSP service; typed call graphs cover TS/JS/Python/Rust/Go only; see docs/EVIDENCE.md for measured results";
 
@@ -639,6 +652,9 @@ fn doctor(
     );
     if api_key_set {
         eprintln!("WARNING: ANTHROPIC_API_KEY is set and may override subscription authentication. Value intentionally hidden.");
+    }
+    if shared {
+        eprintln!("WARNING: this folder is not a project (home, a filesystem root or a program folder). Run codaris inside the project; for an MCP client see codaris mcp-config.");
     }
     println!("Index engine: {engine}");
     println!("Limitations: {limitations}");
@@ -774,7 +790,7 @@ fn investigate(
 
 fn print_help() {
     println!(
-        "Codaris v{} - native, local-first code retrieval for Claude Code",
+        "Codaris v{} - native, local-first code retrieval for coding agents",
         env!("CARGO_PKG_VERSION")
     );
     println!("  codaris claude [CLAUDE_ARGS...]  Start official Claude Code in this terminal");
@@ -796,7 +812,7 @@ fn print_help() {
     );
     println!("  codaris context <task> [--budget N] [--json]  Definitions, call sites or tests for a task");
     println!("  codaris locate <report>|- [--limit N] [--json]  Functions a problem report most likely wants changed");
-    println!("  codaris investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python)");
+    println!("  codaris investigate --from <symbol> --to <symbol> | <question>  How definitions are connected over several steps (TS/JS/Python; Rust/Go with both ends)");
     println!("  codaris trace <relationship> <symbol>  Callers, callees, references, implementations, impact or path (TS/JS/Python/Rust/Go)");
     println!("  codaris symbols <relative-file>  Parse definitions with Tree-sitter");
     println!("  codaris find-symbol <exact-name>  Search persistent project definitions");
@@ -814,7 +830,8 @@ fn print_help() {
     println!("  codaris completions <shell>      Generate shell completions (bash, zsh, fish, powershell)");
     println!("  codaris index-check              Verify index integrity");
     println!("  codaris forget                   Delete this project's cached indexes");
-    println!("  codaris mcp                      Start MCP stdio server (for Claude plugin)");
+    println!("  codaris mcp [--project <folder>] Start MCP stdio server; without a folder: the client's open folder");
+    println!("  codaris mcp-config [client]      Print the MCP settings for antigravity, cursor, claude, codex or any other client");
     println!("  codaris version | -V             Print build version");
 }
 

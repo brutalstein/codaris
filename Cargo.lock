@@ -133,6 +133,7 @@ dependencies = [
  "codaris-syntax",
  "codaris-watch",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

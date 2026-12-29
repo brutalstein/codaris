@@ -9,12 +9,18 @@ use std::path::PathBuf;
 /// absolute paths, usernames, credential strings, or raw SQLite diagnostics.
 /// A model can use built-in file tools if Codaris is unavailable. Detailed OS
 /// errors must never be interpolated into MCP responses.
+/// The cause goes to stderr, where the user can read it in the client's server log.
+pub(crate) fn failed(id: Value, kind: &'static str, cause: &dyn std::fmt::Display) -> Value {
+    eprintln!("codaris: {kind} failed: {cause}");
+    unavailable(id, kind)
+}
+
 pub(crate) fn unavailable(id: Value, kind: &'static str) -> Value {
     success(
         id,
         json!({
             "content": [{"type":"text",
-              "text":format!("Codaris {kind} unavailable. Use Claude Read/Grep/Glob; verify source directly. No project file was changed by this lookup.")}],
+              "text":format!("Codaris {kind} unavailable. Use the built-in Read/Grep/Glob; verify source directly. No project file was changed by this lookup.")}],
             "isError":true
         }),
     )
@@ -166,7 +172,7 @@ pub(crate) fn execute_trace(
             json!({"content":[{"type":"text","text":
                 "No imported SCIP/LSP snapshot to read. Ask again without compiled."}],"isError":true}),
         ),
-        Err(_) => unavailable(id, "trace"),
+        Err(cause) => failed(id, "trace", &cause),
     }
 }
 
@@ -220,7 +226,7 @@ pub(crate) fn execute_architecture(
                 json!({"content":[{"type":"text","text":payload}],"isError":false}),
             )
         }
-        Err(_) => unavailable(id, "architecture"),
+        Err(cause) => failed(id, "architecture", &cause),
     }
 }
 
@@ -288,6 +294,6 @@ pub(crate) fn execute_investigate(
                 json!({"content":[{"type":"text","text":payload}],"isError":false}),
             )
         }
-        Err(_) => unavailable(id, "investigation"),
+        Err(cause) => failed(id, "investigation", &cause),
     }
 }

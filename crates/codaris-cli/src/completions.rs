@@ -22,6 +22,7 @@ const SUBCOMMANDS: &[&str] = &[
     "locate",
     "look",
     "mcp",
+    "mcp-config",
     "overview",
     "rank",
     "refresh",
@@ -81,6 +82,12 @@ fn bash() -> String {
             ;;
         doctor|status|stats)
             COMPREPLY=( $(compgen -W "--json" -- "${{cur}}") )
+            ;;
+        mcp)
+            COMPREPLY=( $(compgen -W "--project" -- "${{cur}}") )
+            ;;
+        mcp-config)
+            COMPREPLY=( $(compgen -W "antigravity claude codex cursor other --project" -- "${{cur}}") )
             ;;
         context)
             COMPREPLY=( $(compgen -W "--budget --json" -- "${{cur}}") )

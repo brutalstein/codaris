@@ -6,11 +6,13 @@
 #![warn(clippy::all)]
 
 mod library;
+mod location;
 mod platform;
 #[cfg(windows)]
 pub mod win_meta;
 
 pub use library::{library_dir, saved_repositories, Repository};
+pub use location::{has_project_marker, is_shared_location};
 pub use platform::{
     display_path, ensure_private_dir, ensure_private_file, is_executable_file, state_dir,
     user_home_dir,
@@ -23,7 +25,8 @@ pub const MAX_SOURCE_BYTES: u64 = 512 * 1024;
 pub const MAX_FILES_PER_SYNC: usize = 100_000;
 
 /// Resolve a working directory to the nearest Git workspace or to itself.
-/// A `.git` *file* is accepted to support linked worktrees.
+/// A `.git` *file* is accepted to support linked worktrees. A home folder kept in
+/// Git (dotfiles) is not the workspace of the folders below it.
 pub fn project_root(working_directory: &Path) -> io::Result<PathBuf> {
     let directory = working_directory.canonicalize()?;
     if !directory.is_dir() {
@@ -32,7 +35,11 @@ pub fn project_root(working_directory: &Path) -> io::Result<PathBuf> {
             "project path is not a directory",
         ));
     }
+    let home = location::canonical_home();
     for ancestor in directory.ancestors() {
+        if ancestor != directory && home.as_ref().is_some_and(|home| home.starts_with(ancestor)) {
+            break;
+        }
         if ancestor.join(".git").exists() {
             return Ok(ancestor.to_path_buf());
         }
