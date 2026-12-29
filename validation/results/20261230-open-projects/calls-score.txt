@@ -1,0 +1,15 @@
+google_gson recall 98.6% precision 99.2% f1 98.9%
+mockito_mockito recall 98.9% precision 99.6% f1 99.3%
+FasterXML_jackson-core recall 99.7% precision 100.0% f1 99.8%
+FasterXML_jackson-databind recall 98.5% precision 99.9% f1 99.2%
+DapperLib_Dapper recall 96.4% precision 99.7% f1 98.0%
+serilog_serilog recall 94.3% precision 99.4% f1 96.8%
+App-vNext_Polly recall 97.9% precision 98.8% f1 98.4%
+JamesNK_Newtonsoft.Json recall 98.7% precision 95.0% f1 96.8%
+jqlang_jq recall 99.6% precision 99.3% f1 99.4%
+fmtlib_fmt recall 91.6% precision 95.0% f1 93.2%
+catchorg_Catch2 recall 90.0% precision 97.2% f1 93.4%
+facebook_zstd recall 98.5% precision 99.7% f1 99.1%
+redis_redis recall 98.1% precision 99.7% f1 98.9%
+nlohmann_json recall 88.0% precision 96.7% f1 92.2%
+yhirose_cpp-httplib recall 97.8% precision 99.7% f1 98.7%

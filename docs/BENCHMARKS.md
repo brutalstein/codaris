@@ -226,6 +226,13 @@ Against the best other tool, with paired 95% intervals: callers `+0.006` [-0.022
 values and code under inactive `cfg` were not judged. `codaris_context` still matches Rust and Go callers by name (F1 `0.536` here).
 Harness: `validation/harness/bench_linux_systems_callgraph.py`; results: `validation/results/20261229-linux-independent/`.
 
+### Java, C#, C and C++, and 351 real issues (`0.5.0`, Linux)
+
+Call by call against javac, Roslyn and clang on 15 open projects, `codaris_trace` reaches F1 98.9–99.8 (Java), 96.8–98.4 (C#), 98.9–99.4 (C) and 92.2–98.7 (C++); before, it
+answered none. As a first look, on projects whose errors nobody had read: jackson-core 97.6, redis 98.9, jq 99.4, cpp-httplib 98.7, but nlohmann/json 41.3 and Catch2 78.1.
+On 351 issues of 24 projects `codaris locate` names a file of the fix first in 67.2% (63.2% before; BM25 36.8%).
+Everything, losses too: [20261230-open-projects](../validation/results/20261230-open-projects/NOTE.md).
+
 ---
 
 ### Historical follow-up: Rust macro inference and Linux commit retrieval
@@ -237,6 +244,6 @@ A separate v0.4.0 Linux commit-retrieval campaign reports 799 historical commits
 ## Remaining Honest Weak Spots (Next Benchmark Cycle Targets)
 
 1. **Single-query `codaris_trace(callers)` p99 spikes on ultra-high-fan-in methods** (`xstate` `types.ts:2631` `3,848 ms`; `fastapi` `routing.py:3178` `1,136 ms`) vs. pre-materialized graph stores (`Repowise` `0.4 ms`, `codebase-memory-mcp` `31 ms`).
-2. **Typed call-graph coverage beyond TS/JS/Python** and, since the change above, Rust/Go (`Java`/`C++`/`C#` rely on heuristic `codaris_context` or imported SCIP snapshots).
+2. **Typed call-graph coverage beyond TS/JS/Python** and, since the change above, Rust/Go and Java, C#, C and C++ (0.5.0): other languages rely on heuristic `codaris_context` or imported SCIP snapshots.
 3. **Cold CLI `codaris search` p50 (`139 ms`) & `fastapi` disk size (`49 MB`)** vs. stateless `ripgrep` (`45 ms`, `0 MB`) and `ctags` (`9.3 MB`).
 4. **4,000-token `codaris_context` File/Hunk Recall tradeoff** (`0.686 / 0.332` vs. `Semble` `0.848 / 0.373`) — future work can append compact file-path/symbol headers for secondary candidates without sacrificing the `500–2,000`-token hunk-precision breakthrough.

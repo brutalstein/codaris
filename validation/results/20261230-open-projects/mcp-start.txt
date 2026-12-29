@@ -1,0 +1,26 @@
+=== 8e570c4
+home, no roots                  auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+home, no roots                  legacy  15 tools; found=False; intent: concept `LineRanges` kinds: definition 
+/, no roots                     auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+/, no roots                     legacy  15 tools; found=False; Codaris context unavailable. Use Claude Read/Gr
+home, client tells open folder  auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+home, client tells open folder  legacy  15 tools; found=False; intent: concept `LineRanges` kinds: definition 
+home, model names project       auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+home, model names project       legacy  15 tools; found=False; intent: concept `LineRanges` kinds: definition 
+home, --project                 auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+home, --project                 legacy  15 tools; found=False; intent: concept `LineRanges` kinds: definition 
+started in the project          auto    FAILED ValidationError 3 validation errors for ListToolsResult cacheSc
+started in the project          legacy  15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+=== this change
+home, no roots                  auto    15 tools; found=False; Codaris does not know which project is open: th
+home, no roots                  legacy  15 tools; found=False; Codaris does not know which project is open: th
+/, no roots                     auto    15 tools; found=False; Codaris does not know which project is open: th
+/, no roots                     legacy  15 tools; found=False; Codaris does not know which project is open: th
+home, client tells open folder  auto    15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+home, client tells open folder  legacy  15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+home, model names project       auto    15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+home, model names project       legacy  15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+home, --project                 auto    15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+home, --project                 legacy  15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+started in the project          auto    15 tools; found=True; intent: definition `LineRanges` kinds: definitio
+started in the project          legacy  15 tools; found=True; intent: definition `LineRanges` kinds: definitio

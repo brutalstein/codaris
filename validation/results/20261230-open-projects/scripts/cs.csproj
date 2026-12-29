@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><UseAppHost>false</UseAppHost><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+  <EnableDefaultCompileItems>false</EnableDefaultCompileItems><RoslynDir>$(NetCoreTargetingPackRoot)/../sdk/$(NETCoreSdkVersion)/Roslyn/bincore</RoslynDir></PropertyGroup>
+  <ItemGroup><Compile Include="CsOracle.cs" />
+  <Reference Include="$(RoslynDir)/Microsoft.CodeAnalysis.dll" /><Reference Include="$(RoslynDir)/Microsoft.CodeAnalysis.CSharp.dll" /></ItemGroup>
+</Project>

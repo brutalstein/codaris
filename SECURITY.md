@@ -1,6 +1,6 @@
 # Security Policy
 
-Codaris (version 0.3.0) is local-first developer tooling. **Do not assume that the 0.3.x release has undergone an independent third-party security audit.**
+Codaris (version 0.5.0) is local-first developer tooling. **Do not assume that the 0.5.x release has undergone an independent third-party security audit.**
 
 ## Reporting Vulnerabilities
 
@@ -8,7 +8,7 @@ Please do **not** disclose proof-of-concept secrets or sensitive repository cont
 
 ## Supported Platforms & Versions
 
-Only the latest release receives security fixes (currently `0.3.x`). Release archives for **Windows (x64)**, **macOS (arm64 & x64)**, and **Linux (x64 & arm64)** are built by CI from a version tag after all test, lint, and supply-chain gates pass. Always verify downloads before execution:
+Only the latest release receives security fixes (currently `0.5.x`). Release archives for **Windows (x64)**, **macOS (arm64 & x64)**, and **Linux (x64 & arm64)** are built by CI from a version tag after all test, lint, and supply-chain gates pass. Always verify downloads before execution:
 
 ```sh
 sha256sum -c SHA256SUMS.txt --ignore-missing
@@ -38,7 +38,7 @@ gh attestation verify codaris-linux-x64.tar.gz --repo brutalstein/codaris
 
 - Standalone CLI queries reconcile the workspace before answering; the long-lived MCP server uses native OS filesystem notifications (`ReadDirectoryChangesW` on Windows, `FSEvents` on macOS, excluded-dir-aware `inotify` on Linux).
 - Filesystem permission errors may produce partial indexes (unreadable folders are skipped and counted, and previously cached text from revoked paths is removed).
-- SQLite index databases contain source text and should be protected as sensitive local data. Freed pages are zeroed (`PRAGMA secure_delete = ON`, FTS5 `secure-delete`), though WAL frames written prior to deletion can persist until the final connection closes.
+- SQLite index databases contain source text and should be protected as sensitive local data. Freed pages are zeroed (`PRAGMA secure_delete = ON`), and the full-text segments are merged when files are removed or excluded, or when enough edits have gathered, though WAL frames written prior to deletion can persist until the final connection closes.
 - An index written by a newer Codaris schema version is refused rather than mutated.
 - Release binaries are not Authenticode-signed or Apple-notarized unless signing secrets are configured in CI; verify SHA-256 checksums, CycloneDX SBOMs, and GitHub build-provenance attestations.
 - Validation never spawns a live Claude/Codex session unless `--enable-live-model-tests` and an explicit approval token are provided and subscription checks pass (see `validation/README.md`).

@@ -1,0 +1,12 @@
+jqlang_jq                    80 asked, 0 failed  recall  96.8 precision  90.6 F1  93.6 (with possible: 98.7 recall)   | text search recall 100.0 precision  81.5 F1  89.8  p50 0.28s p95 0.42s
+google_gson                  80 asked, 0 failed  recall  99.3 precision  98.3 F1  98.8 (with possible: 99.3 recall)   | text search recall  97.9 precision  19.0 F1  31.9  p50 0.36s p95 0.54s
+serilog_serilog              80 asked, 0 failed  recall  94.9 precision  91.2 F1  93.0 (with possible: 95.2 recall)   | text search recall  98.6 precision   6.2 F1  11.7  p50 0.89s p95 1.30s
+fmtlib_fmt                   80 asked, 0 failed  recall  76.9 precision  82.3 F1  79.5 (with possible: 82.8 recall)   | text search recall  98.8 precision   7.3 F1  13.6  p50 1.00s p95 1.49s
+FasterXML_jackson-core       80 asked, 0 failed  recall 100.0 precision 100.0 F1 100.0 (with possible: 100.0 recall)   | text search recall 100.0 precision  19.3 F1  32.3  p50 0.79s p95 1.09s
+mockito_mockito              80 asked, 0 failed  recall  98.9 precision  97.7 F1  98.3 (with possible: 98.9 recall)   | text search recall  98.0 precision   7.2 F1  13.4  p50 0.64s p95 0.78s
+App-vNext_Polly              80 asked, 0 failed  recall  54.7 precision  74.8 F1  63.2 (with possible: 97.6 recall)   | text search recall 100.0 precision   4.7 F1   9.0  p50 1.08s p95 1.55s
+catchorg_Catch2              80 asked, 0 failed  recall  89.4 precision  90.2 F1  89.8 (with possible: 90.4 recall)   | text search recall 100.0 precision  24.6 F1  39.5  p50 1.15s p95 1.56s
+DapperLib_Dapper             80 asked, 0 failed  recall  67.2 precision  96.1 F1  79.1 (with possible: 97.3 recall)   | text search recall  98.0 precision  19.5 F1  32.5  p50 0.48s p95 0.72s
+redis_redis                  80 asked, 0 failed  recall 100.0 precision  86.2 F1  92.6 (with possible: 100.0 recall)   | text search recall 100.0 precision  77.6 F1  87.4  p50 2.35s p95 3.03s
+facebook_zstd                80 asked, 0 failed  recall  93.8 precision  91.2 F1  92.5 (with possible: 94.8 recall)   | text search recall 100.0 precision  75.2 F1  85.8  p50 0.56s p95 0.77s
+yhirose_cpp-httplib          80 asked, 0 failed  recall  94.4 precision  74.9 F1  83.5 (with possible: 97.8 recall)   | text search recall 100.0 precision  12.6 F1  22.3  p50 1.38s p95 2.40s

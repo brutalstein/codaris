@@ -8,6 +8,38 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-30
+
+An index that no longer breaks, projects found when the client starts Codaris elsewhere, and call tracing for Java, C#, C and C++.
+Numbers and how they were made: [open-projects note](validation/results/20261230-open-projects/NOTE.md).
+
+### Fixed
+
+- **Damaged index after edits (affects 0.4.0).** Switching branches or editing many files could end in "database disk image is malformed" and empty answers. The
+  cause is the `secure-delete` option of SQLite's FTS5; it is off now. In a run over 15 commits of `fmt` the old index was whole at 2, the new one at all.
+  An old index is rebuilt once, by itself, on first use. Single words of edited text can stay in the full-text index a little longer;
+  [SECURITY.md](SECURITY.md) says how long.
+- **"It does not see my project" (Antigravity and other clients).** Clients that start MCP servers in the home folder or `/` made Codaris look there. The project now
+  comes from `--project <folder>`, the tool call, the folders the client reports, or the folder it was started in, in that order; where none says it, the
+  answer does. New: `codaris mcp-config antigravity` prints the settings.
+- **Newest MCP protocol mode.** `tools/list` lacked fields that strict clients require, so the official Python client refused the server.
+- **Long source files were left out without a word.** The limit was 512 KiB; it is 2 MiB for source code now (data and packed bundles keep the old one). `httplib.h` alone
+  was the answer to 14 of 15 issues that could not be answered.
+- C and C++ outlines miss far less behind macros, `#if` branches and `typedef`; macros with arguments are symbols.
+
+### Added
+
+- **`codaris trace`, `codaris_trace` and file impact for Java, C#, C and C++**, bound from source without a build. F1 against javac, Roslyn and clang, call by call: Java
+  98.9–99.8, C# 96.8–98.4, C 98.9–99.4, C++ 92.2–98.7 on 15 projects. On projects nobody tuned on, C++ began anywhere between 41 and 99.
+- One of several overloads that the arguments do not settle is `possible`, not `inferred`.
+
+### Measured
+
+- 351 real issues of 24 open projects, files to change: `locate` names one first in 67.2% (63.2% before; plain BM25 36.8%) and among ten in 92.6% (86.0%).
+  C++ gains most, Java, C#, Rust, TypeScript and JavaScript stay where they were.
+
+### Also in this release
+
 - **Milestone 1 — Verified Windows filesystem freshness fast path (`codaris-core`, `codaris-index`, `codaris-watch`):**
   - Added a narrow audited `kernel32.dll` wrapper (`crates/codaris-core/src/win_meta.rs`) that gates local fixed NTFS/ReFS volumes and queries live handle-based `ChangeTime`, `LastWriteTime`, `FileSize`, `VolumeSerialNumber`, `FileId`, `FileAttributes`, and `NumberOfLinks == 1` (`FileBasicInfo` + `GetFileInformationByHandle` on NTFS; `FileStandardInfo` + `FileIdInfo` on ReFS), keeping `#![forbid(unsafe_code)]` on all other crates and falling back to full BLAKE3 hashing on SMB/UNC, FAT32/exFAT, removable/remote drives, hard links, and racy/unreliable metadata.
   - Added additive schema-compatible `file_identity` storage (keeping `LEXICAL_SCHEMA = 5`), pipelined unchanged verification in the parallel walk, `ReconcileMode::{Auto, AlwaysHash}` differential testing, comprehensive deterministic freshness regression tests (`freshness_regression.rs`, `freshness_relations.rs`, `codaris-watch`), and a portable black-box freshness validator (`validation/harness/verify_freshness.py`).
