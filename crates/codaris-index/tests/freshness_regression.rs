@@ -15,7 +15,7 @@ use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -648,7 +648,7 @@ fn windows_acl_deny_on_fast_path_file_removes_index_and_wal_text() {
         for suffix in ["", "-wal"] {
             let mut path = db.as_os_str().to_owned();
             path.push(suffix);
-            let bytes = fs::read(PathBuf::from(path)).unwrap_or_default();
+            let bytes = fs::read(Path::new(&path)).unwrap_or_default();
             assert!(
                 !bytes.windows(marker.len()).any(|w| w == marker.as_bytes()),
                 "marker {marker} survived in index{suffix}"
