@@ -29,3 +29,15 @@ From two clean checkouts on Windows, reproduce this diagnostic with one command 
     python validation/harness/bench_windows_reconcile.py --baseline-checkout <v0.4.0-checkout> --candidate-checkout <42c273a-checkout> --out reconcile-paired.json
 
 The JSON records both source commits, clean states, binary and lockfile hashes, compiler, build commands, corpus and harness hashes, seed, all 20 paired timings, and the interval. It is an authored synthetic diagnostic, not an independent language or competitor benchmark.
+
+## Milestone 1: Verified Windows freshness fast path
+
+The verified Windows reconciliation path restores handle-based freshness skipping on local fixed NTFS/ReFS volumes by checking `ChangeTime`, `LastWriteTime`, `FileSize`, `VolumeSerialNumber`, `FileId`, `FileAttributes`, `NumberOfLinks == 1`, non-reparse/non-cloud flags, and the 2-second racy window on both `LastWriteTime` and `ChangeTime` via `kernel32.dll` (`GetFileInformationByHandleEx(FileBasicInfo)` + `GetFileInformationByHandle` on NTFS; `FileStandardInfo` + `FileIdInfo` on ReFS), falling back conservatively to full BLAKE3 hashing on SMB/UNC, FAT32/exFAT, removable/remote drives, hard-linked files, and unreliable metadata.
+
+- Portable automated freshness validation:
+  - `python validation/harness/verify_freshness.py --binary target/release/codaris` (or `target/release/codaris.exe` on Windows; pass `--vulnerable-binary <v0.4.0-exe>` to confirm the original fast path fails while the candidate passes).
+- Reproducible 3-binary Windows benchmark campaign (`v0.4.0` `7ef9e9b`, conservative `baseline` `04aa12e`, verified `candidate` `83de4f8`) with raw JSON, freshness regression proof, tables, and charts:
+  - [`validation/results/20261229-milestone1-windows-freshness/REPORT.md`](../validation/results/20261229-milestone1-windows-freshness/REPORT.md)
+  - [`validation/results/20261229-milestone1-windows-freshness/results.json`](../validation/results/20261229-milestone1-windows-freshness/results.json)
+  - [`validation/results/20261229-milestone1-windows-freshness/freshness_regression.json`](../validation/results/20261229-milestone1-windows-freshness/freshness_regression.json)
+- Primary 10,000-file Windows unchanged reconciliation (`n = 30` counterbalanced pairs): conservative baseline **434.4 ms** → verified candidate **275.9 ms** (**`-158.5 ms` / `-36.49%`**, bootstrap 95% CI **`[-162.8, -154.3] ms`**, `0` files read / `0` bytes hashed on unchanged sync; `v0.4.0` vulnerable baseline **158.4 ms** fails the restored-mtime probe). Scaling reached **-48.4%** at 50k files (`1642.6 → 848.3 ms`) and **-52.1%** at 100k files (`3425.3 → 1640.9 ms`). Measurements are from one local Windows 11 NTFS host with process startup included and do not establish cross-platform Linux/macOS performance.
