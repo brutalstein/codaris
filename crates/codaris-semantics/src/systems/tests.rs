@@ -421,3 +421,106 @@ func run(f func()) { f() }
     check(&all, "NewBox", &["main.go:23", "main.go:31"]);
     check(&all, "As", &["main.go:24"]);
 }
+
+#[test]
+fn rust_the_value_of_an_own_macro_has_a_type() {
+    let main = "\
+struct A;
+struct B;
+impl A { fn go(&self) {} }
+impl B { fn go(&self) {} }
+macro_rules! first {
+    (@pick $x:ident) => { $x };
+    ($x:ident $(, $rest:ident)*) => {{ first!(@pick $x) }};
+}
+macro_rules! open { ($e:expr) => { match $e { Ok(v) => v, Err(_) => panic!() } }; }
+macro_rules! looped { ($e:expr) => { looped!($e) }; }
+fn main() {
+    let (a, b) = (A, B);
+    first!(a, b).go();
+    first!(b, a).go();
+    open!(Ok::<A, ()>(A)).go();
+    let r: Result<A, ()> = Ok(A);
+    open!(r).go();
+    looped!(a).go();
+}
+";
+    let all = [CARGO, ("src/main.rs", main)];
+    check(
+        &all,
+        "A.go",
+        &[
+            "src/main.rs:13",
+            "src/main.rs:15",
+            "src/main.rs:17",
+            "?src/main.rs:18",
+        ],
+    );
+}
+
+#[test]
+fn rust_of_several_traits_the_one_in_scope_is_meant() {
+    let lib = "\
+pub trait P { fn end(&self); }
+pub trait Q { fn end(&self); }
+pub struct S;
+impl P for S { fn end(&self) {} }
+impl Q for S { fn end(&self) {} }
+pub mod user {
+    use crate::{P as _, S};
+    pub fn f(s: &S) { s.end(); }
+}
+pub struct W(S);
+impl other::R for S { fn stop(&self) {} }
+impl other::T for S { fn stop(&self) { other::R::stop(self) } }
+impl other::R for W { fn stop(&self) { self.0.stop() } }
+fn both(f: impl Fn()) { f() }
+trait Called { fn called(&self) {} }
+impl<F: Fn()> Called for F {}
+fn text(s: &String) { s.called(); both(|| ()); }
+";
+    let files = files(&[CARGO, ("src/lib.rs", lib)]);
+    let mut systems = Systems::default().renew(&files);
+    let mut at = |line| {
+        let def = systems.at("src/lib.rs", line).expect("a definition");
+        let all = systems.uses(def, &files).into_iter();
+        all.filter(|u| u.bound == Bound::Known && u.through.is_none())
+            .map(|u| u.line)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(at(4), [8]);
+    assert_eq!(at(5), [0u32; 0]);
+    assert_eq!(at(11), [12, 13]);
+    assert_eq!(at(15), [0u32; 0]);
+}
+
+#[test]
+fn rust_library_iterators_included_files_and_functions_beside() {
+    let lib = "\
+use std::collections::{btree_map, BTreeMap};
+use std::path::PathBuf;
+pub struct Item;
+impl Item { fn hit(&self) {} }
+pub struct Table { map: BTreeMap<String, Item> }
+impl Table { fn values(&self) -> btree_map::Values<'_, String, Item> { self.map.values() } }
+fn each(t: &Table) { for i in t.values() { i.hit(); } t.values().filter(|i| { i.hit(); true }); }
+trait Clean { fn hit(&self); }
+impl Clean for std::path::Path { fn hit(&self) {} }
+fn path(p: PathBuf) { p.join(\"a\").hit(); }
+fn outer() {
+    fn low(n: u32) { if n > 0 { low(n - 1); } }
+    low(3);
+}
+";
+    let build = "include!(\"src/shared.rs\");\nfn main() { shared(); }\n";
+    let all = [
+        CARGO,
+        ("build.rs", build),
+        ("src/lib.rs", lib),
+        ("src/shared.rs", "pub fn shared() {}\n"),
+    ];
+    check(&all, "Item.hit", &["src/lib.rs:7", "src/lib.rs:7"]);
+    check(&all, "Path.hit", &["src/lib.rs:10"]);
+    check(&all, "low", &["src/lib.rs:12", "src/lib.rs:13"]);
+    check(&all, "shared", &["build.rs:2"]);
+}

@@ -1,7 +1,7 @@
 //! What the files of a project declare together: modules and crates, impls by type, and what a path or method stands for.
 
 use super::super::{arc, text, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
-use super::library::{is_holder, is_list, is_map, is_primitive};
+use super::library::{ext, is_holder, is_list, is_map, is_primitive};
 use super::walk::Walk;
 use super::{last_name, macros, tree, Decl, Func, Generics, Home, Impl, Reader, Shape, Type};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -54,7 +54,14 @@ pub(in super::super) struct Rust {
     trait_of: HashMap<ImplId, Id>,
     impls_of: HashMap<Id, Vec<ImplId>>,
     aliases: HashMap<Arc<str>, BTreeSet<Arc<str>>>,
+    /// File, position.
+    macros: HashMap<Arc<str>, Vec<(u32, u32)>>,
+    /// Modules that take in the items of another file.
+    included: HashMap<u32, Vec<u32>>,
 }
+
+/// `$crate` in the text of a macro, with the number of a module after it.
+const HOME: &str = "__crate_";
 
 #[derive(Clone, Debug)]
 pub(super) enum Found {
@@ -90,6 +97,8 @@ pub(super) struct Around {
     pub module: u32,
     pub names: Names,
     pub this: Option<Ty>,
+    /// The trait of the impl around: its methods can be called without naming it.
+    pub of: Option<Arc<str>>,
 }
 
 /// What a method call reaches.
@@ -115,6 +124,27 @@ impl Rust {
 
     fn an_impl(&self, id: ImplId) -> Option<&Impl> {
         self.files.get(id.0 as usize)?.impls.get(id.1 as usize)
+    }
+
+    /// The definition of a macro as seen from a module, and what `$crate` is in it.
+    pub(super) fn a_macro(&self, module: u32, name: &str) -> Option<(&str, String)> {
+        let all = self.macros.get(name)?;
+        let here = self.modules.get(module as usize)?;
+        let root = |file: u32| {
+            let first = self.first.get(file as usize);
+            first
+                .and_then(|m| self.modules.get(*m as usize))
+                .map(|m| m.root)
+        };
+        let only = |fits: &dyn Fn(u32) -> bool| {
+            let mut found = all.iter().filter(|m| fits(m.0));
+            found.next().filter(|_| found.next().is_none())
+        };
+        let (file, at) = only(&|f| f == here.file)
+            .or_else(|| only(&|f| root(f) == Some(here.root)))
+            .or_else(|| only(&|_| true))?;
+        let (_, text) = self.files.get(*file as usize)?.macros.get(*at as usize)?;
+        Some((text, format!("{HOME}{}", root(*file)?)))
     }
 
     pub(super) fn module(&self, file: u32, local: u32) -> u32 {
@@ -187,6 +217,12 @@ impl Rust {
         if !matches!(outside, Found::Nothing) {
             return outside;
         }
+        for other in self.included.get(&module).into_iter().flatten() {
+            let found = self.look(*other, name, space, last, seen);
+            if !matches!(found, Found::Nothing) {
+                return found;
+            }
+        }
         for import in imports.iter().filter(|i| i.name.is_none()) {
             let found = match self.follow(module, &import.path, Space::Type, seen) {
                 Found::Module(other) if other != module => {
@@ -232,6 +268,10 @@ impl Rust {
             "" => {
                 at = 2;
                 path.get(1).map_or(Found::Nothing, named)
+            }
+            home if home.starts_with(HOME) => {
+                let root = home[HOME.len()..].parse().ok();
+                root.map_or(Found::Nothing, Found::Module)
             }
             _ => match self.look(module, first, space, path.len() == 1, seen) {
                 Found::Nothing => named(first),
@@ -378,6 +418,7 @@ impl Rust {
                     module: self.home_module(id),
                     names: bind(&ty.generics, &args),
                     this: None,
+                    of: None,
                 };
                 self.resolve(real, &inner, depth + 1)
             }
@@ -388,6 +429,26 @@ impl Rust {
                 | "ExactSizeIterator"
                 | "Stream" => Ty::ext("Iterator", bound("Item").into_iter().collect()),
                 "Future" => bound("Output").unwrap_or(Ty::Unknown),
+                "Values" | "ValuesMut" | "IntoValues" => items(given().pop()),
+                "Keys" | "IntoKeys" => items(given().into_iter().next()),
+                "Iter" | "IterMut" | "IntoIter" | "Drain" => {
+                    let mut all = given();
+                    items(if all.len() > 1 {
+                        Some(Ty::Tuple(all))
+                    } else {
+                        all.pop()
+                    })
+                }
+                "Chars" => items(Some(ext("char"))),
+                "CharIndices" => items(Some(Ty::Tuple(vec![ext("usize"), ext("char")]))),
+                "Peekable" | "Skip" | "Take" | "Rev" | "Filter" | "Fuse" | "StepBy" | "Chain"
+                | "Cloned" | "Copied" | "Cycle" | "SkipWhile" | "TakeWhile" | "Inspect" => {
+                    items(given().first().map(|inner| self.item(inner)))
+                }
+                "Enumerate" => {
+                    let inner = given().first().map(|inner| self.item(inner));
+                    items(inner.map(|i| Ty::Tuple(vec![ext("usize"), i])))
+                }
                 "BoxFuture" | "LocalBoxFuture" => given().pop().unwrap_or(Ty::Unknown),
                 _ => Ty::Ext(name, given()),
             },
@@ -468,6 +529,7 @@ impl Rust {
         } else {
             around.this = Some(own);
         }
+        around.of = one.of.as_ref().and_then(last_name);
         around
     }
 
@@ -534,6 +596,7 @@ impl Rust {
         name: &str,
         args: &[Ty],
         of: Option<Id>,
+        from: Option<&Around>,
     ) -> Option<Method> {
         let known = |found: Vec<Id>| Some(Method::Known(found, ty.clone()));
         let traits: &[Ty] = match ty {
@@ -572,6 +635,9 @@ impl Rust {
         }
         let mut found = if own.is_empty() { others } else { own };
         if found.len() > 1 && !self.same_impl(&found) {
+            if let Some(one) = from.and_then(|from| self.in_scope(&found, from)) {
+                return known(vec![one]);
+            }
             // `impl From<A>` beside `impl From<B>`, `impl Foo<A>` beside `impl Foo<B>`.
             found.retain(|f| self.fits(*f, ty, args));
             if found.len() != 1 {
@@ -614,6 +680,8 @@ impl Rust {
             (Ty::Own(wanted, _), Ty::Param(_, has)) => has
                 .iter()
                 .any(|h| matches!(h, Ty::Own(id, _) if id == wanted)),
+            // Closures and functions only.
+            (Ty::Fn(..), other) => matches!(other, Ty::Fn(..) | Ty::Param(..)),
             (Ty::Ext(wanted, _), Ty::Own(..)) => self.may_implement(ty, wanted),
             _ => true,
         })
@@ -631,6 +699,35 @@ impl Rust {
             })
     }
 
+    /// Of methods of several traits, the one whose trait can be used without naming it.
+    fn in_scope(&self, found: &[Id], from: &Around) -> Option<Id> {
+        let module = self.modules.get(from.module as usize)?;
+        let imports = &self.files[module.file as usize].modules[module.local as usize].imports;
+        let near = |id: &&Id| {
+            let Some(Home::Impl(at)) = self.func(**id).map(|f| f.home) else {
+                return false;
+            };
+            let of = self.an_impl((id.0, at)).and_then(|i| i.of.as_ref());
+            of.and_then(last_name).is_some_and(|of| {
+                from.of.as_ref() == Some(&of)
+                    || module.types.contains_key(&of)
+                    || imports.iter().any(|i| i.path.last() == Some(&of))
+            })
+        };
+        let mut all = found.iter().filter(near);
+        all.next().filter(|_| all.next().is_none()).copied()
+    }
+
+    /// The method of the impl that is for this trait of a library: `Trait::name(value)`.
+    pub(super) fn of_library(&self, ty: &Ty, of: &str, name: &str) -> Option<Id> {
+        let mut found = self.impls_for(ty).iter().filter_map(|id| {
+            let one = self.an_impl(*id)?.of.as_ref().and_then(last_name)?;
+            let method = self.of_impl.get(id)?.get(name).copied();
+            method.filter(|_| &*one == of)
+        });
+        found.next().filter(|_| found.next().is_none())
+    }
+
     /// The same method under different `#[cfg]`s.
     fn same_impl(&self, found: &[Id]) -> bool {
         let shape = |id: &Id| {
@@ -639,7 +736,15 @@ impl Rust {
                 return None;
             };
             let one = self.an_impl((id.0, at))?;
-            Some((&one.this, &one.of, &func.params))
+            // A type implements a trait without arguments once.
+            let once = matches!(&one.of, Some(Written::Path(_, args)) if args.is_empty())
+                && !matches!(&one.this, Written::Path(_, args) if !args.is_empty());
+            let trait_of = one.of.as_ref().and_then(last_name);
+            Some((
+                &one.this,
+                trait_of,
+                (!once).then_some((&one.of, &func.params)),
+            ))
         };
         found.windows(2).all(|w| shape(&w[0]) == shape(&w[1]))
     }
@@ -665,6 +770,13 @@ impl Rust {
     pub(super) fn deref(&self, ty: &Ty) -> Option<Ty> {
         match ty {
             Ty::Ext(name, args) if is_holder(name) => args.first().cloned(),
+            Ty::Ext(name, _) => match &**name {
+                "String" => Some(ext("str")),
+                "PathBuf" => Some(ext("Path")),
+                "OsString" => Some(ext("OsStr")),
+                "Utf8PathBuf" => Some(ext("Utf8Path")),
+                _ => None,
+            },
             Ty::Own(..) => {
                 let target = self.assoc(ty, None, "Target", 0);
                 target.is_known().then_some(target)
@@ -685,7 +797,7 @@ impl Rust {
         None
     }
 
-    pub(super) fn method(&self, ty: &Ty, name: &str, args: &[Ty]) -> Method {
+    pub(super) fn method(&self, ty: &Ty, name: &str, args: &[Ty], from: &Around) -> Method {
         let found = self.through(ty, |ty| {
             if !ty.is_known() {
                 return Some(Method::Unknown);
@@ -695,7 +807,7 @@ impl Rust {
                 name,
                 "clone" | "as_ref" | "as_mut" | "borrow" | "borrow_mut"
             );
-            self.on_type(ty, name, args, None)
+            self.on_type(ty, name, args, None, Some(from))
                 .or_else(|| (own || self.deref(ty).is_none()).then(|| Method::Outside(ty.clone())))
         });
         found.unwrap_or(Method::Unknown)
@@ -726,6 +838,7 @@ impl Rust {
             module: self.home_module(id),
             names: Names::new(),
             this: Some(Ty::Own(id, args.to_vec())),
+            of: None,
         };
         if let Some(ty) = self.ty(id) {
             // Without arguments the bounds are what is known.
@@ -755,6 +868,10 @@ impl Rust {
         });
         found.unwrap_or(Ty::Unknown)
     }
+}
+
+fn items(item: Option<Ty>) -> Ty {
+    Ty::ext("Iterator", item.into_iter().collect())
 }
 
 fn bind(generics: &Generics, args: &[Ty]) -> Names {
@@ -834,9 +951,10 @@ impl Index for Rust {
         });
         match &opened {
             Some((body, names, tree)) => {
-                Walk::new(self, file, body, names.clone(), reader).run(tree.root_node())
+                Walk::new(self, file, (source, body), names.clone(), reader).run(tree.root_node())
             }
-            None => Walk::new(self, file, source, HashSet::new(), reader).run(plain.root_node()),
+            None => Walk::new(self, file, (source, source), HashSet::new(), reader)
+                .run(plain.root_node()),
         }
     }
 
@@ -953,6 +1071,10 @@ impl Rust {
             let types = &mut self.modules[(first + ty.module) as usize].types;
             types.entry(ty.name.clone()).or_insert(id);
         }
+        for (at, (name, _)) in decl.macros.iter().enumerate() {
+            let all = self.macros.entry(name.clone()).or_default();
+            all.push((file, at as u32));
+        }
         for (at, (module, name, _)) in decl.consts.iter().enumerate() {
             let consts = &mut self.modules[(first + module) as usize].consts;
             consts.entry(name.clone()).or_insert(at as u32);
@@ -967,6 +1089,12 @@ impl Rust {
             let dir = folder(&paths[file]);
             let stem = paths[file].rsplit('/').next().unwrap_or_default();
             let stem = stem.strip_suffix(".rs").unwrap_or(stem);
+            for (module, path) in &decl.includes {
+                if let Some(found) = numbers.get(joined(dir, path).as_str()) {
+                    let own = self.included.entry(self.first[file] + module).or_default();
+                    own.push(self.first[*found]);
+                }
+            }
             for (local, module) in decl.modules.iter().enumerate() {
                 // Modules written out inside the file are folders below it.
                 let mut inside = Vec::new();

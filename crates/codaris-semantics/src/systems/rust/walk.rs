@@ -3,10 +3,15 @@
 use super::super::{field, kids, unify, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH};
 use super::library::{ext, fill, is_holder, is_list, is_map, number, Asked};
 use super::names::{site, word, Around, Found, Method, Rust, Space};
-use super::{written, Fields, Reader, Shape};
+use super::{expand, macros, tree, written, Fields, Reader, Shape};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tree_sitter::Node;
+
+/// Macros written out for one file, those inside others counted.
+const MAX_EXPANDED: u32 = 3000;
+/// Macros in macros go no deeper.
+const MAX_NESTED: u32 = MAX_DEPTH - 60;
 
 /// A local name: its type, or the function written inside this one.
 #[derive(Clone)]
@@ -19,6 +24,10 @@ pub(super) struct Walk<'a> {
     pub rust: &'a Rust,
     file: u32,
     source: &'a str,
+    /// The text before macros were opened; every place is the same.
+    plain: &'a str,
+    /// Macros that may still be written out.
+    left: u32,
     /// Where names of macros start that are read as calls.
     macros: HashSet<usize>,
     funcs: HashMap<usize, u32>,
@@ -66,7 +75,7 @@ impl<'a> Walk<'a> {
     pub fn new(
         rust: &'a Rust,
         file: u32,
-        source: &'a str,
+        (plain, source): (&'a str, &'a str),
         macros: HashSet<usize>,
         reader: Reader,
     ) -> Self {
@@ -74,6 +83,8 @@ impl<'a> Walk<'a> {
             rust,
             file,
             source,
+            plain,
+            left: MAX_EXPANDED,
             macros,
             funcs: reader.funcs,
             modules: reader.modules,
@@ -207,8 +218,11 @@ impl<'a> Walk<'a> {
             self.from,
             self.around.clone(),
             self.returns.clone(),
-            std::mem::replace(&mut self.scopes, vec![HashMap::new()]),
+            std::mem::take(&mut self.scopes),
         );
+        // Functions beside this one stay in reach, values do not.
+        let beside = outer.3.iter().flatten().filter(|(_, l)| l.func.is_some());
+        self.scopes = vec![beside.map(|(n, l)| (*n, l.clone())).collect()];
         self.from = def.or(self.from);
         if let Some(def) = def {
             // Of the function's own type parameters only the bounds are known here.
@@ -461,7 +475,7 @@ impl<'a> Walk<'a> {
         if !this.is_known() {
             return Callee::Unknown;
         }
-        match self.rust.on_type(&this, name, args, of) {
+        match self.rust.on_type(&this, name, args, of, Some(&self.around)) {
             Some(Method::Known(ids, this)) => return Callee::Funcs(ids, Some(this)),
             Some(Method::Unknown) => return Callee::Unknown,
             _ => {}
@@ -652,9 +666,32 @@ impl<'a> Walk<'a> {
             "integer_literal" => ext(number(self.text(node))),
             "float_literal" => ext("f64"),
             "unit_expression" => Ty::Tuple(Vec::new()),
-            "identifier" | "self" | "scoped_identifier" => self.value(node),
+            "scoped_identifier" => {
+                let ty = self.value(node);
+                let name = self.text(field(node, "name").unwrap_or(node));
+                let same = matches!(
+                    name,
+                    "as_ref" | "as_mut" | "clone" | "to_owned" | "borrow" | "deref"
+                );
+                // `.map(AsRef::as_ref)`
+                match function_of(wanted) {
+                    Some(Ty::Fn(params, _)) if same && !ty.is_known() && params.len() == 1 => {
+                        let held = match name {
+                            "clone" | "to_owned" => params[0].clone(),
+                            _ => self.through(&params[0]),
+                        };
+                        Ty::Fn(params.clone(), Box::new(held))
+                    }
+                    _ => ty,
+                }
+            }
+            "identifier" | "self" => self.value(node),
             "generic_function" => {
                 let inner = field(node, "function");
+                if inner.is_some_and(|n| self.text(n) == "None") {
+                    let of = field(node, "type_arguments").and_then(|a| a.named_child(0));
+                    return Ty::ext("Option", vec![self.type_at(of)]);
+                }
                 inner.map_or(Ty::Unknown, |n| self.value(n))
             }
             "block" => self.block(node, wanted),
@@ -785,6 +822,14 @@ impl<'a> Walk<'a> {
                 Ty::ext(if list { "Vec" } else { "Iterator" }, vec![item])
             }
             "struct_expression" => self.literal(node),
+            "macro_invocation" => {
+                let name = field(node, "macro").map(|n| self.text(n));
+                let given = kids(node).into_iter().find(|n| n.kind() == "token_tree");
+                match name.zip(given) {
+                    Some((name, given)) => self.expanded(name, given, wanted),
+                    None => Ty::Unknown,
+                }
+            }
             "assignment_expression" => {
                 let left = field(node, "left");
                 let ty = left.map_or(Ty::Unknown, |n| self.go(n));
@@ -810,7 +855,6 @@ impl<'a> Walk<'a> {
             | "enum_item"
             | "union_item"
             | "type_item"
-            | "macro_invocation"
             | "token_tree"
             | "visibility_modifier"
             | "label"
@@ -882,7 +926,7 @@ impl<'a> Walk<'a> {
         // `name!(…).method()` starts where the name does.
         let named = callee.kind() != "field_expression";
         if named && self.macros.contains(&callee.start_byte()) {
-            return self.called_macro(callee, &list);
+            return self.called_macro(node, callee, &list, wanted);
         }
         let mut explicit = Vec::new();
         if callee.kind() == "generic_function" {
@@ -923,9 +967,64 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn called_macro(&mut self, callee: Node, list: &[Node]) -> Ty {
+    /// The type of a macro's value, from what the macro stands for. What it calls is written elsewhere and not noted.
+    fn expanded(&mut self, name: &str, given: Node, wanted: &Ty) -> Ty {
+        let name = name.rsplit("::").next().unwrap_or(name).trim();
+        if self.left == 0 || self.depth > MAX_NESTED {
+            return Ty::Unknown;
+        }
+        let Some((definition, home)) = self.rust.a_macro(self.around.module, name) else {
+            return Ty::Unknown;
+        };
+        self.left -= 1;
+        let given = self.plain.get(given.byte_range()).unwrap_or_default();
+        let Some(text) = expand::expand(definition, given, &home) else {
+            return Ty::Unknown;
+        };
+        let plain = format!("fn _of() {{{text}}}");
+        let Some(first) = tree(&plain) else {
+            return Ty::Unknown;
+        };
+        let opened = macros::open(&plain, first.root_node());
+        let (source, names) = opened.unwrap_or_else(|| (plain.clone(), HashSet::new()));
+        let Some(tree) = tree(&source) else {
+            return Ty::Unknown;
+        };
+        let body = tree.root_node().named_child(0);
+        let Some(body) = body.and_then(|f| field(f, "body")) else {
+            return Ty::Unknown;
+        };
+        let mut inner = Walk {
+            rust: self.rust,
+            file: self.file,
+            source: &source,
+            plain: &plain,
+            left: self.left,
+            macros: names,
+            funcs: HashMap::new(),
+            modules: HashMap::new(),
+            impls: HashMap::new(),
+            scopes: self.scopes.clone(),
+            sites: Vec::new(),
+            from: self.from,
+            around: self.around.clone(),
+            returns: self.returns.clone(),
+            depth: self.depth + 1,
+        };
+        let ty = inner.block(body, wanted);
+        self.left = inner.left;
+        ty
+    }
+
+    fn called_macro(&mut self, node: Node, callee: Node, list: &[Node], wanted: &Ty) -> Ty {
         let name = self.text(callee).rsplit("::").next().unwrap_or_default();
         let types = self.arguments(list, &[]);
+        if let Some(given) = field(node, "arguments") {
+            let ty = self.expanded(name, given, wanted);
+            if ty.is_known() {
+                return ty;
+            }
+        }
         match name {
             "format" => ext("String"),
             "matches" => ext("bool"),
@@ -985,13 +1084,27 @@ impl<'a> Walk<'a> {
                 self.apply(&ty, list)
             }
             Callee::Outside(holder, name) => {
+                // `ser::SerializeSeq::end(self)`
+                if let Some(Ty::Ext(of, _)) = holder.as_ref().filter(|_| !list.is_empty()) {
+                    let types = args.take().unwrap_or_else(|| self.arguments(list, &[]));
+                    let this = types.first().map_or(Ty::Unknown, |t| self.through(t));
+                    if let Some(id) = self.rust.of_library(&this, of, &name) {
+                        self.site(name_node, &name, vec![id], Bound::Known, Use::Call);
+                        return self.returned(id, Some(&this), explicit, &types, false);
+                    }
+                    args = Some(types);
+                }
                 self.site(name_node, &name, Vec::new(), Bound::External, Use::Call);
                 let args = args.unwrap_or_else(|| self.arguments(list, &[]));
                 self.rust.outside(holder.as_ref(), &name, &args, wanted)
             }
             Callee::Unknown => {
                 self.site(name_node, name, Vec::new(), Bound::Unknown, Use::Call);
-                Ty::Unknown
+                // Whichever `impl From<…>` it is, `Type::from` makes a `Type`.
+                match field(callee, "path").filter(|_| name == "from") {
+                    Some(of) => self.type_at(Some(of)),
+                    None => Ty::Unknown,
+                }
             }
         }
     }
@@ -1029,11 +1142,11 @@ impl<'a> Walk<'a> {
         };
         let ty = self.go(value);
         let name = self.text(name_node);
-        let mut found = self.rust.method(&ty, name, &[]);
+        let mut found = self.rust.method(&ty, name, &[], &self.around);
         let mut args = None;
         if matches!(found, Method::Unknown) {
             let types = self.arguments(list, &[]);
-            found = self.rust.method(&ty, name, &types);
+            found = self.rust.method(&ty, name, &types, &self.around);
             args = Some(types);
         }
         match found {
@@ -1048,6 +1161,12 @@ impl<'a> Walk<'a> {
                 fill(ty, wanted)
             }
             Method::Outside(on) => {
+                // A `String` stays one, though the method was looked for on `str` as well.
+                let on = if matches!(ty, Ty::Ext(..)) && self.through(&ty) == ty {
+                    ty
+                } else {
+                    on
+                };
                 self.site(name_node, name, Vec::new(), Bound::External, Use::Call);
                 self.library_method(&Asked {
                     value,

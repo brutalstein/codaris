@@ -24,6 +24,14 @@ impl Opened {
         let mark = name.end_byte() + mark;
         match source.as_bytes().get(tokens.start_byte()) {
             Some(b'(') => {
+                // `assert_snapshot!(value, @"…")`
+                for (at, _) in text(tokens, source).match_indices("@") {
+                    let at = tokens.start_byte() + at;
+                    let rest = source[at + 1..].trim_start_matches(['r', '#']);
+                    if source[..at].trim_end().ends_with(',') && rest.starts_with('"') {
+                        self.edits.push((at, at + 1));
+                    }
+                }
                 self.edits.push((mark, mark + 1));
                 self.names.insert(name.start_byte());
                 if text(name, source) == "matches" {
