@@ -7,6 +7,8 @@
 
 mod library;
 mod platform;
+#[cfg(windows)]
+pub mod win_meta;
 
 pub use library::{library_dir, saved_repositories, Repository};
 pub use platform::{
@@ -81,66 +83,100 @@ pub fn storage_dir(project: &Path) -> io::Result<PathBuf> {
 /// Static scan-pruned components. Shared by the directory scanner and native
 /// watcher to avoid rescanning the whole workspace for irrelevant build churn.
 pub fn is_excluded_scan_entry(value: &std::ffi::OsStr) -> bool {
-    let name = value.to_string_lossy().to_ascii_lowercase();
-    matches!(
-        name.as_str(),
-        ".git"
-            | ".codaris"
-            | "node_modules"
-            | "target"
-            | "vendor"
-            | "dist"
-            | "build"
-            | ".venv"
-            | "__pycache__"
-            | ".ssh"
-            | ".aws"
-            | ".azure"
-            | ".kube"
-            | ".docker"
-            | ".gnupg"
-            | ".gcloud"
-            | ".terraform"
-    )
+    if let Some(s) = value.to_str() {
+        return is_excluded_scan_str(s);
+    }
+    let name = value.to_string_lossy();
+    is_excluded_scan_str(&name)
+}
+
+fn is_excluded_scan_str(s: &str) -> bool {
+    // Fast-path length bounds: shortest excluded entry is ".git" / "dist" (4),
+    // longest is "node_modules" (12).
+    if !(4..=12).contains(&s.len()) {
+        return false;
+    }
+    s.eq_ignore_ascii_case(".git")
+        || s.eq_ignore_ascii_case(".codaris")
+        || s.eq_ignore_ascii_case("node_modules")
+        || s.eq_ignore_ascii_case("target")
+        || s.eq_ignore_ascii_case("vendor")
+        || s.eq_ignore_ascii_case("dist")
+        || s.eq_ignore_ascii_case("build")
+        || s.eq_ignore_ascii_case(".venv")
+        || s.eq_ignore_ascii_case("__pycache__")
+        || s.eq_ignore_ascii_case(".ssh")
+        || s.eq_ignore_ascii_case(".aws")
+        || s.eq_ignore_ascii_case(".azure")
+        || s.eq_ignore_ascii_case(".kube")
+        || s.eq_ignore_ascii_case(".docker")
+        || s.eq_ignore_ascii_case(".gnupg")
+        || s.eq_ignore_ascii_case(".gcloud")
+        || s.eq_ignore_ascii_case(".terraform")
+}
+
+fn starts_with_ignore_ascii_case(s: &str, prefix: &str) -> bool {
+    s.len() >= prefix.len()
+        && s.is_char_boundary(prefix.len())
+        && s[..prefix.len()].eq_ignore_ascii_case(prefix)
+}
+
+fn ends_with_ignore_ascii_case(s: &str, suffix: &str) -> bool {
+    s.len() >= suffix.len()
+        && s.is_char_boundary(s.len() - suffix.len())
+        && s[s.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+}
+
+fn contains_ignore_ascii_case(s: &str, needle: &str) -> bool {
+    s.as_bytes()
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle.as_bytes()))
 }
 
 /// Skip well-known credentials and key material even when tracked in Git.
 /// This does not guarantee secret-free snippets: secret scanning is a later milestone.
 pub fn is_sensitive_filename(path: &Path) -> bool {
-    let name = path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_ascii_lowercase();
-    name == ".env"
-        || name.starts_with(".env.")
-        || name == ".envrc"
-        || name == ".npmrc"
-        || name == ".pypirc"
-        || name == ".netrc"
-        || name == "_netrc"
-        || name == ".git-credentials"
-        || name == "id_rsa"
-        || name == "id_ed25519"
-        || name == "id_ecdsa"
-        || name == "id_dsa"
-        || name == "credentials.json"
-        || name == "secrets.json"
-        || name == "service-account.json"
-        || name == "service_account.json"
-        || (name.starts_with("firebase-adminsdk-") && name.ends_with(".json"))
-        || name.ends_with(".tfstate")
-        || name.contains(".tfstate.")
-        || name.ends_with(".tfvars")
-        || name.ends_with(".tfvars.json")
-        || name.ends_with(".jks")
-        || name.ends_with(".keystore")
-        || name.ends_with(".kdbx")
-        || name.ends_with(".pem")
-        || name.ends_with(".p12")
-        || name.ends_with(".pfx")
-        || name.ends_with(".key")
-        || name.ends_with(".ppk")
+    let Some(file_name) = path.file_name() else {
+        return false;
+    };
+    if let Some(s) = file_name.to_str() {
+        return is_sensitive_filename_str(s);
+    }
+    let owned = file_name.to_string_lossy();
+    is_sensitive_filename_str(&owned)
+}
+
+fn is_sensitive_filename_str(name: &str) -> bool {
+    name.eq_ignore_ascii_case(".env")
+        || starts_with_ignore_ascii_case(name, ".env.")
+        || name.eq_ignore_ascii_case(".envrc")
+        || name.eq_ignore_ascii_case(".npmrc")
+        || name.eq_ignore_ascii_case(".pypirc")
+        || name.eq_ignore_ascii_case(".netrc")
+        || name.eq_ignore_ascii_case("_netrc")
+        || name.eq_ignore_ascii_case(".git-credentials")
+        || name.eq_ignore_ascii_case("id_rsa")
+        || name.eq_ignore_ascii_case("id_ed25519")
+        || name.eq_ignore_ascii_case("id_ecdsa")
+        || name.eq_ignore_ascii_case("id_dsa")
+        || name.eq_ignore_ascii_case("credentials.json")
+        || name.eq_ignore_ascii_case("secrets.json")
+        || name.eq_ignore_ascii_case("service-account.json")
+        || name.eq_ignore_ascii_case("service_account.json")
+        || (starts_with_ignore_ascii_case(name, "firebase-adminsdk-")
+            && ends_with_ignore_ascii_case(name, ".json"))
+        || ends_with_ignore_ascii_case(name, ".tfstate")
+        || contains_ignore_ascii_case(name, ".tfstate.")
+        || ends_with_ignore_ascii_case(name, ".tfvars")
+        || ends_with_ignore_ascii_case(name, ".tfvars.json")
+        || ends_with_ignore_ascii_case(name, ".jks")
+        || ends_with_ignore_ascii_case(name, ".keystore")
+        || ends_with_ignore_ascii_case(name, ".kdbx")
+        || ends_with_ignore_ascii_case(name, ".pem")
+        || ends_with_ignore_ascii_case(name, ".p12")
+        || ends_with_ignore_ascii_case(name, ".pfx")
+        || ends_with_ignore_ascii_case(name, ".key")
+        || ends_with_ignore_ascii_case(name, ".ppk")
 }
 
 /// Admission policy for a *project-relative* path, shared across full scans,

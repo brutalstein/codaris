@@ -1,6 +1,7 @@
 //! SQLite/FTS5 discovery; file ranking adds optional local static embeddings.
 //! CLI searches reconcile file contents first; the MCP server refreshes through `codaris-watch`.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
@@ -78,23 +79,38 @@ pub(crate) struct DbIdentity {
     dev: u64,
     #[cfg(unix)]
     ino: u64,
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    volume_serial: u64,
+    #[cfg(windows)]
+    id_lo: u64,
+    #[cfg(windows)]
+    id_hi: u64,
+    #[cfg(not(any(unix, windows)))]
     present: bool,
 }
 
 pub(crate) fn db_identity(db: &Path) -> Option<DbIdentity> {
-    let meta = fs::metadata(db).ok()?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
+        let meta = fs::metadata(db).ok()?;
         Some(DbIdentity {
             dev: meta.dev(),
             ino: meta.ino(),
         })
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let _ = meta;
+        let (volume_serial, id_lo, id_hi) = codaris_core::win_meta::file_identity_only(db)?;
+        Some(DbIdentity {
+            volume_serial,
+            id_lo,
+            id_hi,
+        })
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = fs::metadata(db).ok()?;
         Some(DbIdentity { present: true })
     }
 }
@@ -199,6 +215,26 @@ pub struct SyncStats {
     pub cloud_only: usize,
     pub symbols_parsed: usize,
     pub symbols_reused: usize,
+    /// Number of candidate files whose bytes were read and hashed during this pass.
+    /// Excluded from MCP/CLI JSON serialization to preserve existing wire contracts.
+    #[serde(skip_serializing)]
+    pub files_read: usize,
+    /// Total source bytes hashed with BLAKE3 during this pass.
+    #[serde(skip_serializing)]
+    pub bytes_hashed: u64,
+}
+
+/// Reconciliation freshness verification mode.
+///
+/// `Auto` uses verified platform metadata (`ctime`+`dev`+`ino` on Unix; handle-queried
+/// `ChangeTime`+128-bit `FileId`+`VolumeSerialNumber` on verified local fixed NTFS/ReFS
+/// volumes on Windows) and falls back conservatively to full hashing whenever metadata
+/// is missing, racy, ambiguous, or on an unsupported/remote filesystem.
+/// `AlwaysHash` forces every admitted file to be read and BLAKE3-hashed (reference oracle).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReconcileMode {
+    Auto,
+    AlwaysHash,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -249,7 +285,11 @@ pub fn synchronize(project: &Path) -> Result<SyncStats> {
     let canonical = project.canonicalize()?;
     let directory = storage_dir(&canonical)?;
     ensure_private_dir(&directory)?;
-    synchronize_into_canonical(&canonical, &directory.join("index.sqlite3"))
+    synchronize_into_canonical(
+        &canonical,
+        &directory.join("index.sqlite3"),
+        ReconcileMode::Auto,
+    )
 }
 
 pub fn search(project: &Path, query: &str, limit: usize) -> Result<SearchReport> {
@@ -257,7 +297,7 @@ pub fn search(project: &Path, query: &str, limit: usize) -> Result<SearchReport>
     let directory = storage_dir(&canonical)?;
     ensure_private_dir(&directory)?;
     let db = directory.join("index.sqlite3");
-    let sync = synchronize_into_canonical(&canonical, &db)?;
+    let sync = synchronize_into_canonical(&canonical, &db, ReconcileMode::Auto)?;
     search_in_db_canonical(&canonical, &db, query, limit, sync)
 }
 
@@ -350,6 +390,7 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
                 "DROP TABLE IF EXISTS docs;
                  DROP TABLE IF EXISTS vectors;
                  DROP TABLE IF EXISTS summaries;
+                 DROP TABLE IF EXISTS file_identity;
                  DROP TABLE IF EXISTS files;
                  CREATE TABLE files(
                      id INTEGER PRIMARY KEY,
@@ -360,6 +401,13 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
                      mtime_nsec INTEGER NOT NULL DEFAULT 0,
                      ctime_sec INTEGER NOT NULL DEFAULT 0,
                      ctime_nsec INTEGER NOT NULL DEFAULT 0
+                 );
+                 CREATE TABLE file_identity(
+                     file_id INTEGER PRIMARY KEY,
+                     volume_serial INTEGER NOT NULL,
+                     id_lo INTEGER NOT NULL,
+                     id_hi INTEGER NOT NULL,
+                     attrs INTEGER NOT NULL
                  );
                  CREATE VIRTUAL TABLE docs USING fts5(
                      path UNINDEXED,
@@ -377,11 +425,20 @@ fn try_open_schema(db: &Path) -> Result<Connection> {
         summary::create_schema(&conn)?;
     } else {
         let aux_tables: i64 = conn.query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('symbol_state','symbols','vectors','summaries')",
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('symbol_state','symbols','vectors','summaries','file_identity')",
             [],
             |row| row.get(0),
         )?;
-        if aux_tables < 4 {
+        if aux_tables < 5 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS file_identity(
+                     file_id INTEGER PRIMARY KEY,
+                     volume_serial INTEGER NOT NULL,
+                     id_lo INTEGER NOT NULL,
+                     id_hi INTEGER NOT NULL,
+                     attrs INTEGER NOT NULL
+                 );",
+            )?;
             symbols::create_schema(&conn)?;
             dense::create_schema(&conn)?;
             summary::create_schema(&conn)?;
@@ -584,6 +641,45 @@ pub(crate) struct FileStamp {
     pub(crate) ctime_nsec: i64,
 }
 
+impl FileStamp {
+    #[cfg(windows)]
+    pub(crate) fn from_windows(meta: &codaris_core::win_meta::WindowsHandleMeta) -> Self {
+        Self {
+            mtime_sec: meta.mtime_sec,
+            mtime_nsec: meta.mtime_nsec,
+            ctime_sec: meta.ctime_sec,
+            ctime_nsec: meta.ctime_nsec,
+        }
+    }
+}
+
+/// Persistent file/volume identity stored in `file_identity` (additive to schema v5).
+/// Stores `(dev, ino, 0, mode)` on Unix and `(volume_serial, file_id_lo, file_id_hi, attrs)`
+/// on Windows NTFS/ReFS.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FileIdentity {
+    pub(crate) volume_serial: i64,
+    pub(crate) id_lo: i64,
+    pub(crate) id_hi: i64,
+    pub(crate) attrs: i64,
+}
+
+impl FileIdentity {
+    #[cfg(windows)]
+    pub(crate) fn from_windows(meta: &codaris_core::win_meta::WindowsHandleMeta) -> Self {
+        Self {
+            volume_serial: meta.volume_serial as i64,
+            id_lo: meta.file_id_lo as i64,
+            id_hi: meta.file_id_hi as i64,
+            attrs: i64::from(meta.freshness_attributes()),
+        }
+    }
+
+    pub(crate) fn is_present(self) -> bool {
+        self.id_lo != 0 || self.id_hi != 0
+    }
+}
+
 #[cfg(not(unix))]
 fn system_time_parts(time: SystemTime) -> (i64, i64) {
     match time.duration_since(UNIX_EPOCH) {
@@ -624,14 +720,47 @@ pub(crate) fn file_stamp(meta: &fs::Metadata) -> FileStamp {
     }
 }
 
+#[cfg(not(windows))]
+pub(crate) fn file_identity(meta: &fs::Metadata) -> FileIdentity {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        FileIdentity {
+            volume_serial: meta.dev() as i64,
+            id_lo: meta.ino() as i64,
+            id_hi: 0,
+            attrs: i64::from(meta.mode()),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        FileIdentity::default()
+    }
+}
+
 /// Atomic reconciliation against project files. Paths outside `project` are never indexed.
 /// If the file limit is reached, the transaction is rolled back rather than deleting unseen files.
 pub fn synchronize_into(project: &Path, database: &Path) -> Result<SyncStats> {
-    let project = project.canonicalize()?;
-    synchronize_into_canonical(&project, database)
+    synchronize_into_with_mode(project, database, ReconcileMode::Auto)
 }
 
-fn synchronize_into_canonical(project: &Path, database: &Path) -> Result<SyncStats> {
+/// Atomic reconciliation with an explicit freshness verification policy
+/// (`ReconcileMode::Auto` or `ReconcileMode::AlwaysHash`).
+pub fn synchronize_into_with_mode(
+    project: &Path,
+    database: &Path,
+    mode: ReconcileMode,
+) -> Result<SyncStats> {
+    let project = project.canonicalize()?;
+    synchronize_into_canonical(&project, database, mode)
+}
+
+fn synchronize_into_canonical(
+    project: &Path,
+    database: &Path,
+    mode: ReconcileMode,
+) -> Result<SyncStats> {
     let cached = cached_connect(database)?;
     let mut conn = cached
         .lock()
@@ -642,7 +771,7 @@ fn synchronize_into_canonical(project: &Path, database: &Path) -> Result<SyncSta
         // concurrent servers do not queue behind each other. When it must write
         // after another writer committed, SQLite returns SQLITE_BUSY at once
         // (stale snapshot); the whole pass is then retried on a fresh snapshot.
-        match synchronize_once(project, &mut conn) {
+        match synchronize_once(project, &mut conn, mode) {
             Err(err) if is_busy(err.as_ref()) && std::time::Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(25));
             }
@@ -688,18 +817,22 @@ struct ExistingFile {
     hash: String,
     size_bytes: i64,
     stamp: FileStamp,
+    identity: FileIdentity,
+    has_sym: bool,
+    sym_current: bool,
+    summary_current: bool,
 }
 
 struct WalkCandidate {
     rel_string: String,
     abs_path: PathBuf,
     len: u64,
-    stamp: FileStamp,
 }
 
 #[derive(Default)]
 struct WalkAccum {
     candidates: Vec<WalkCandidate>,
+    verified_unchanged: Vec<(i64, bool)>,
     kept_existing: Vec<String>,
     examined: usize,
     skipped: usize,
@@ -722,6 +855,10 @@ fn ignore_error_path(err: &ignore::Error) -> Option<&Path> {
 struct SyncWalkBuilder<'a> {
     project: &'a Path,
     existing: &'a HashMap<String, ExistingFile>,
+    mode: ReconcileMode,
+    racy_cutoff: i64,
+    #[cfg(windows)]
+    verified_volume: Option<codaris_core::win_meta::VerifiedVolume>,
     examined: &'a AtomicUsize,
     stop: &'a AtomicBool,
     accum: &'a Mutex<WalkAccum>,
@@ -730,6 +867,10 @@ struct SyncWalkBuilder<'a> {
 struct SyncWalkVisitor<'a> {
     project: &'a Path,
     existing: &'a HashMap<String, ExistingFile>,
+    mode: ReconcileMode,
+    racy_cutoff: i64,
+    #[cfg(windows)]
+    verified_volume: Option<codaris_core::win_meta::VerifiedVolume>,
     examined: &'a AtomicUsize,
     stop: &'a AtomicBool,
     accum: &'a Mutex<WalkAccum>,
@@ -741,6 +882,10 @@ impl<'s> ParallelVisitorBuilder<'s> for SyncWalkBuilder<'s> {
         Box::new(SyncWalkVisitor {
             project: self.project,
             existing: self.existing,
+            mode: self.mode,
+            racy_cutoff: self.racy_cutoff,
+            #[cfg(windows)]
+            verified_volume: self.verified_volume,
             examined: self.examined,
             stop: self.stop,
             accum: self.accum,
@@ -756,6 +901,9 @@ impl Drop for SyncWalkVisitor<'_> {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         shared.candidates.append(&mut self.local.candidates);
+        shared
+            .verified_unchanged
+            .append(&mut self.local.verified_unchanged);
         shared.kept_existing.append(&mut self.local.kept_existing);
         shared.examined += self.local.examined;
         shared.skipped += self.local.skipped;
@@ -840,15 +988,94 @@ impl ParallelVisitor for SyncWalkVisitor<'_> {
             self.local.cloud_only += 1;
             return WalkState::Continue;
         }
-        let stamp = file_stamp(&metadata);
+        if self.mode == ReconcileMode::Auto {
+            if let Some(old) = self.existing.get(&rel_string) {
+                let supports_syntax = codaris_syntax::supports_path(Path::new(&rel_string));
+                let derived_current = (!supports_syntax || old.sym_current) && old.summary_current;
+                if derived_current && old.size_bytes == len as i64 {
+                    let stamp = file_stamp(&metadata);
+                    #[cfg(unix)]
+                    {
+                        let identity = file_identity(&metadata);
+                        if old.stamp == stamp
+                            && old.identity.is_present()
+                            && old.identity == identity
+                            && stamp.mtime_sec > 0
+                            && stamp.ctime_sec > 0
+                            && stamp.mtime_sec < self.racy_cutoff
+                            && stamp.ctime_sec < self.racy_cutoff
+                        {
+                            self.local
+                                .verified_unchanged
+                                .push((old.id, supports_syntax));
+                            return WalkState::Continue;
+                        }
+                    }
+                    #[cfg(windows)]
+                    {
+                        if let Some(vol) = self.verified_volume {
+                            if old.stamp.mtime_sec > 0
+                                && old.stamp.ctime_sec > 0
+                                && old.stamp.mtime_sec < self.racy_cutoff
+                                && old.stamp.ctime_sec < self.racy_cutoff
+                                && old.stamp.mtime_sec == stamp.mtime_sec
+                                && old.stamp.mtime_nsec == stamp.mtime_nsec
+                                && old.identity.is_present()
+                                && old.identity.volume_serial == vol.volume_serial as i64
+                            {
+                                match verify_windows_handle_path(
+                                    entry.path(),
+                                    old,
+                                    supports_syntax,
+                                    vol,
+                                    self.racy_cutoff,
+                                ) {
+                                    HandleVerifyResult::Verified {
+                                        existing_id,
+                                        supports_syntax,
+                                    } => {
+                                        self.local
+                                            .verified_unchanged
+                                            .push((existing_id, supports_syntax));
+                                        return WalkState::Continue;
+                                    }
+                                    HandleVerifyResult::SkipRemove => {
+                                        self.local.skipped += 1;
+                                        return WalkState::Continue;
+                                    }
+                                    HandleVerifyResult::SkipKeep => {
+                                        self.local.kept_existing.push(rel_string);
+                                        self.local.skipped += 1;
+                                        return WalkState::Continue;
+                                    }
+                                    HandleVerifyResult::NeedsRead => {}
+                                }
+                            }
+                        }
+                    }
+                    #[cfg(not(any(unix, windows)))]
+                    let _ = (stamp, self.racy_cutoff);
+                }
+            }
+        }
         self.local.candidates.push(WalkCandidate {
             rel_string,
             abs_path: entry.into_path(),
             len,
-            stamp,
         });
         WalkState::Continue
     }
+}
+
+#[cfg(windows)]
+enum HandleVerifyResult {
+    Verified {
+        existing_id: i64,
+        supports_syntax: bool,
+    },
+    SkipRemove,
+    SkipKeep,
+    NeedsRead,
 }
 
 enum PreparedOutcome {
@@ -859,9 +1086,11 @@ enum PreparedOutcome {
         rel_string: String,
         digest: String,
         stamp: FileStamp,
+        identity: FileIdentity,
         analysis: Option<codaris_syntax::Analysis>,
         symbols_reused: bool,
         summary: Option<summary::Summary>,
+        bytes_hashed: u64,
     },
     Changed {
         rel_string: String,
@@ -869,9 +1098,11 @@ enum PreparedOutcome {
         contents: String,
         size_bytes: i64,
         stamp: FileStamp,
+        identity: FileIdentity,
         terms: String,
         analysis: Option<codaris_syntax::Analysis>,
         summary: Option<summary::Summary>,
+        bytes_hashed: u64,
     },
 }
 
@@ -901,60 +1132,99 @@ fn names_for_summary(
     }
 }
 
-fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats, bool, bool)> {
+fn synchronize_once(
+    project: &Path,
+    conn: &mut Connection,
+    mode: ReconcileMode,
+) -> Result<(SyncStats, bool, bool)> {
     let sync_started_sec = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|d| i64::try_from(d.as_secs()).ok())
         .unwrap_or(0);
-    // 2-second racy-git guard: files modified at or near sync start are always
-    // re-read and hashed so same-second writes and ACL revocations are never missed.
+    // 2-second racy-git guard: files whose mtime or ctime/ChangeTime is at or near
+    // sync start (or in the future) are always re-read and hashed so same-interval
+    // writes and ACL revocations are never missed.
     let racy_cutoff = sync_started_sec.saturating_sub(2);
 
+    #[cfg(windows)]
+    let verified_volume = if mode == ReconcileMode::Auto {
+        codaris_core::win_meta::probe_verified_volume(project)
+    } else {
+        None
+    };
+
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
+    let summary_rev = summary::revision();
     let existing: HashMap<String, ExistingFile> = {
         let mut statement = tx.prepare_cached(
-            "SELECT path, id, hash, size_bytes, mtime_sec, mtime_nsec, ctime_sec, ctime_nsec FROM files",
+            "SELECT f.path, f.id, f.hash, f.size_bytes,
+                    f.mtime_sec, f.mtime_nsec, f.ctime_sec, f.ctime_nsec,
+                    fi.volume_serial, fi.id_lo, fi.id_hi, fi.attrs,
+                    (st.path IS NOT NULL),
+                    (st.hash = f.hash AND st.extractor_revision = ?2),
+                    (sm.hash = f.hash)
+             FROM files AS f
+             LEFT JOIN file_identity AS fi ON fi.file_id = f.id
+             LEFT JOIN symbol_state AS st ON st.path = f.path
+             LEFT JOIN summaries AS sm ON sm.file_id = f.id AND sm.revision = ?1",
         )?;
-        let rows = statement.query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                ExistingFile {
-                    id: row.get(1)?,
-                    hash: row.get(2)?,
-                    size_bytes: row.get(3)?,
-                    stamp: FileStamp {
-                        mtime_sec: row.get(4)?,
-                        mtime_nsec: row.get(5)?,
-                        ctime_sec: row.get(6)?,
-                        ctime_nsec: row.get(7)?,
+        let rows =
+            statement.query_map(params![summary_rev, symbols::EXTRACTOR_REVISION], |row| {
+                let path: String = row.get(0)?;
+                let identity = match row.get::<_, Option<i64>>(8)? {
+                    Some(volume_serial) => FileIdentity {
+                        volume_serial,
+                        id_lo: row.get::<_, Option<i64>>(9)?.unwrap_or(0),
+                        id_hi: row.get::<_, Option<i64>>(10)?.unwrap_or(0),
+                        attrs: row.get::<_, Option<i64>>(11)?.unwrap_or(0),
                     },
-                },
-            ))
-        })?;
-        rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
-    };
-    let existing_symbols: HashMap<String, (String, i64)> = {
-        let mut statement =
-            tx.prepare_cached("SELECT path, hash, extractor_revision FROM symbol_state")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
-        rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
-    };
-    let summary_rev = summary::revision();
-    let existing_summaries: HashMap<i64, String> = {
-        let mut statement =
-            tx.prepare_cached("SELECT file_id, hash FROM summaries WHERE revision = ?1")?;
-        let rows = statement.query_map([summary_rev], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                    None => FileIdentity::default(),
+                };
+                let has_sym: bool = row.get::<_, i64>(12)? != 0;
+                let sym_current: bool = row.get::<_, Option<i64>>(13)?.unwrap_or(0) != 0;
+                let summary_current: bool = row.get::<_, Option<i64>>(14)?.unwrap_or(0) != 0;
+                Ok((
+                    path,
+                    ExistingFile {
+                        id: row.get(1)?,
+                        hash: row.get(2)?,
+                        size_bytes: row.get(3)?,
+                        stamp: FileStamp {
+                            mtime_sec: row.get(4)?,
+                            mtime_nsec: row.get(5)?,
+                            ctime_sec: row.get(6)?,
+                            ctime_nsec: row.get(7)?,
+                        },
+                        identity,
+                        has_sym,
+                        sym_current,
+                        summary_current,
+                    },
+                ))
+            })?;
         rows.collect::<std::result::Result<HashMap<_, _>, _>>()?
     };
 
-    let threads = std::thread::available_parallelism().map_or(1, |count| count.get().min(12));
+    let threads = std::thread::available_parallelism().map_or(1, |count| count.get().min(16));
+    #[cfg(windows)]
+    let walk_threads = if verified_volume.is_some() && !existing.is_empty() {
+        threads
+    } else {
+        threads.min(8)
+    };
+    #[cfg(not(windows))]
+    let walk_threads = threads.min(8);
     let examined_atomic = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     let accum = Mutex::new(WalkAccum::default());
     let mut walk_builder = SyncWalkBuilder {
         project,
         existing: &existing,
+        mode,
+        racy_cutoff,
+        #[cfg(windows)]
+        verified_volume,
         examined: &examined_atomic,
         stop: &stop,
         accum: &accum,
@@ -969,7 +1239,7 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         .git_exclude(true)
         .parents(true)
         .follow_links(false)
-        .threads(threads.min(8))
+        .threads(walk_threads)
         .filter_entry(|entry| !codaris_core::is_excluded_scan_entry(entry.file_name()))
         .build_parallel()
         .visit(&mut walk_builder);
@@ -988,82 +1258,74 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         .into());
     }
 
-    // Sort by normalized relative key for 100% deterministic DB writes.
-    walked
-        .candidates
-        .sort_by(|a, b| a.rel_string.cmp(&b.rel_string));
-    let mut seen = HashSet::with_capacity(walked.candidates.len() + walked.kept_existing.len());
     let mut duplicates = 0_usize;
-    walked.candidates.retain(|cand| {
-        if seen.insert(cand.rel_string.clone()) {
-            true
+    let mut admitted_ids = HashSet::with_capacity(existing.len());
+    let mut verified_unchanged_count = 0_usize;
+    let mut verified_symbols_reused = 0_usize;
+    for (existing_id, supports_syntax) in walked.verified_unchanged {
+        if admitted_ids.insert(existing_id) {
+            verified_unchanged_count += 1;
+            if supports_syntax {
+                verified_symbols_reused += 1;
+            }
         } else {
             duplicates += 1;
-            false
         }
-    });
+    }
 
-    // Paths that passed every admission check in this walk. Anything else that
-    // was indexed before is removed, without re-reading files a second time.
-    let mut admitted = HashSet::with_capacity(walked.candidates.len() + walked.kept_existing.len());
-    for kept in walked.kept_existing {
-        if seen.insert(kept.clone()) {
-            admitted.insert(kept);
-        } else {
-            duplicates += 1;
+    // Sort remaining read/hash candidates by normalized relative key for 100% deterministic DB writes.
+    if walked.candidates.len() > 1 {
+        walked
+            .candidates
+            .sort_unstable_by(|a, b| a.rel_string.cmp(&b.rel_string));
+        let before_dedup = walked.candidates.len();
+        walked
+            .candidates
+            .dedup_by(|a, b| a.rel_string == b.rel_string);
+        duplicates += before_dedup - walked.candidates.len();
+    }
+    if !walked.kept_existing.is_empty() {
+        walked.kept_existing.sort_unstable();
+        let kept_before = walked.kept_existing.len();
+        walked.kept_existing.dedup();
+        duplicates += kept_before - walked.kept_existing.len();
+        for kept in &walked.kept_existing {
+            if walked
+                .candidates
+                .binary_search_by(|c| c.rel_string.as_str().cmp(kept.as_str()))
+                .is_ok()
+            {
+                duplicates += 1;
+            } else if let Some(old) = existing.get(kept) {
+                if !admitted_ids.insert(old.id) {
+                    duplicates += 1;
+                }
+            }
         }
     }
 
     let mut stats = SyncStats {
         examined: walked.examined.saturating_sub(duplicates),
+        unchanged: verified_unchanged_count,
         skipped: walked.skipped,
         cloud_only: walked.cloud_only,
+        symbols_reused: verified_symbols_reused,
         ..SyncStats::default()
     };
     let mut wrote = false;
     let mut replaced_or_removed = false;
 
-    // Stat-cache fast path: skip read_one(), UTF-8 check, and BLAKE3 hashing
-    // for files whose size and timestamps match and predate the racy-git window.
-    let mut to_process: Vec<WalkCandidate> = Vec::new();
-    for cand in walked.candidates {
-        let rel_path = Path::new(&cand.rel_string);
-        let supports_syntax = codaris_syntax::supports_path(rel_path);
-        if let Some(old) = existing.get(&cand.rel_string) {
-            if cfg!(unix)
-                && cand.stamp.ctime_sec != 0
-                && old.size_bytes == cand.len as i64
-                && old.stamp == cand.stamp
-                && cand.stamp.mtime_sec != 0
-                && cand.stamp.mtime_sec < racy_cutoff
-            {
-                let sym_current = !supports_syntax
-                    || existing_symbols
-                        .get(&cand.rel_string)
-                        .is_some_and(|(h, rev)| {
-                            h == &old.hash && *rev == symbols::EXTRACTOR_REVISION
-                        });
-                let summary_current = existing_summaries
-                    .get(&old.id)
-                    .is_some_and(|h| h == &old.hash);
-                if sym_current && summary_current {
-                    admitted.insert(cand.rel_string);
-                    stats.unchanged += 1;
-                    if supports_syntax {
-                        stats.symbols_reused += 1;
-                    }
-                    continue;
-                }
-            }
-        }
-        to_process.push(cand);
-    }
+    let to_process = walked.candidates;
 
     if !to_process.is_empty() {
+        #[cfg(windows)]
+        let fs_kind =
+            verified_volume.map_or(codaris_core::win_meta::WindowsFsKind::Refs, |v| v.fs_kind);
         let worker_count = threads.min(to_process.len());
         if worker_count <= 1 {
             let mut analyzer = codaris_syntax::Analyzer::new();
             let mut known = HashMap::new();
+            let mut read_buf = Vec::new();
             let mut batch_start = 0_usize;
             while batch_start < to_process.len() {
                 let batch_end = next_batch_end(&to_process, batch_start);
@@ -1073,10 +1335,11 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
                     let outcome = prepare_one(
                         cand,
                         &existing,
-                        &existing_symbols,
-                        &existing_summaries,
+                        #[cfg(windows)]
+                        fs_kind,
                         &mut analyzer,
                         &mut known,
+                        &mut read_buf,
                     );
                     prepared.push((slot, outcome));
                 }
@@ -1085,8 +1348,7 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
                     &to_process,
                     prepared,
                     &existing,
-                    &existing_symbols,
-                    &mut admitted,
+                    &mut admitted_ids,
                     &mut stats,
                     &mut wrote,
                     &mut replaced_or_removed,
@@ -1096,10 +1358,8 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         } else {
             let to_process_ref = &to_process;
             let existing_ref = &existing;
-            let existing_symbols_ref = &existing_symbols;
-            let existing_summaries_ref = &existing_summaries;
-            // Reuse a single worker pool (keeping tree-sitter Analyzers and
-            // token-stemming caches warm) across all bounded batches of the sync.
+            // Reuse a single worker pool (keeping tree-sitter Analyzers, token-stemming
+            // caches, and file read buffers warm) across all bounded batches of the sync.
             std::thread::scope(|scope| -> Result<()> {
                 let mut senders = Vec::with_capacity(worker_count);
                 let (done_tx, done_rx) =
@@ -1111,16 +1371,18 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
                     scope.spawn(move || {
                         let mut analyzer = codaris_syntax::Analyzer::new();
                         let mut known = HashMap::new();
+                        let mut read_buf = Vec::new();
                         while let Ok(slots) = job_rx.recv() {
                             let mut out = Vec::with_capacity(slots.len());
                             for slot in slots {
                                 let outcome = prepare_one(
                                     &to_process_ref[slot],
                                     existing_ref,
-                                    existing_symbols_ref,
-                                    existing_summaries_ref,
+                                    #[cfg(windows)]
+                                    fs_kind,
                                     &mut analyzer,
                                     &mut known,
+                                    &mut read_buf,
                                 );
                                 out.push((slot, outcome));
                             }
@@ -1168,8 +1430,7 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
                             to_process_ref,
                             prepared,
                             existing_ref,
-                            existing_symbols_ref,
-                            &mut admitted,
+                            &mut admitted_ids,
                             &mut stats,
                             &mut wrote,
                             &mut replaced_or_removed,
@@ -1185,8 +1446,8 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
     }
 
     // Skipped but previously indexed files must be removed to prevent leaking obsolete results.
-    for old_path in existing.keys() {
-        if !admitted.contains(old_path) {
+    for (old_path, old_file) in &existing {
+        if !admitted_ids.contains(&old_file.id) {
             remove_document(&tx, old_path)?;
             symbols::clear(&tx, old_path)?;
             stats.removed += 1;
@@ -1196,6 +1457,56 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
     }
     tx.commit()?;
     Ok((stats, wrote, replaced_or_removed))
+}
+
+#[cfg(windows)]
+fn verify_windows_handle_path(
+    abs_path: &Path,
+    old: &ExistingFile,
+    supports_syntax: bool,
+    vol: codaris_core::win_meta::VerifiedVolume,
+    racy_cutoff: i64,
+) -> HandleVerifyResult {
+    match codaris_core::win_meta::query_handle_meta_for_fs(abs_path, vol.fs_kind) {
+        Ok(hm) => {
+            if hm.is_directory
+                || hm.delete_pending
+                || hm.is_reparse_point()
+                || hm.is_cloud_only()
+                || hm.size_bytes > MAX_SOURCE_BYTES
+            {
+                return HandleVerifyResult::SkipRemove;
+            }
+            let live_stamp = FileStamp::from_windows(&hm);
+            let live_identity = FileIdentity::from_windows(&hm);
+            if hm.number_of_links == 1
+                && hm.volume_serial == vol.volume_serial
+                && hm.volume_serial != 0
+                && live_identity.is_present()
+                && hm.size_bytes as i64 == old.size_bytes
+                && live_stamp.mtime_sec > 0
+                && live_stamp.ctime_sec > 0
+                && live_stamp.mtime_sec < racy_cutoff
+                && live_stamp.ctime_sec < racy_cutoff
+                && live_stamp == old.stamp
+                && live_identity == old.identity
+            {
+                HandleVerifyResult::Verified {
+                    existing_id: old.id,
+                    supports_syntax,
+                }
+            } else {
+                HandleVerifyResult::NeedsRead
+            }
+        }
+        Err(err) => {
+            if keeps_entry(&err) {
+                HandleVerifyResult::SkipKeep
+            } else {
+                HandleVerifyResult::SkipRemove
+            }
+        }
+    }
 }
 
 fn next_batch_end(to_process: &[WalkCandidate], start: usize) -> usize {
@@ -1218,8 +1529,7 @@ fn apply_prepared_batch(
     to_process: &[WalkCandidate],
     mut prepared: Vec<(usize, Result<PreparedOutcome>)>,
     existing: &HashMap<String, ExistingFile>,
-    existing_symbols: &HashMap<String, (String, i64)>,
-    admitted: &mut HashSet<String>,
+    admitted_ids: &mut HashSet<i64>,
     stats: &mut SyncStats,
     wrote: &mut bool,
     replaced_or_removed: &mut bool,
@@ -1230,7 +1540,9 @@ fn apply_prepared_batch(
         match outcome? {
             PreparedOutcome::Skipped { keep_existing } => {
                 if keep_existing {
-                    admitted.insert(rel_orig.clone());
+                    if let Some(old) = existing.get(rel_orig) {
+                        admitted_ids.insert(old.id);
+                    }
                 }
                 stats.skipped += 1;
             }
@@ -1238,12 +1550,16 @@ fn apply_prepared_batch(
                 rel_string,
                 digest,
                 stamp,
+                identity,
                 analysis,
                 symbols_reused,
                 summary,
+                bytes_hashed,
             } => {
-                admitted.insert(rel_string.clone());
+                stats.files_read += 1;
+                stats.bytes_hashed += bytes_hashed;
                 if let Some(old) = existing.get(&rel_string) {
+                    admitted_ids.insert(old.id);
                     if old.stamp != stamp {
                         tx.prepare_cached(
                             "UPDATE files SET mtime_sec = ?1, mtime_nsec = ?2, ctime_sec = ?3, ctime_nsec = ?4 WHERE id = ?5",
@@ -1257,13 +1573,17 @@ fn apply_prepared_batch(
                         ])?;
                         *wrote = true;
                     }
+                    if old.identity != identity {
+                        store_file_identity(tx, old.id, identity)?;
+                        *wrote = true;
+                    }
                     if let Some(summary) = summary {
                         summary::write_in_tx(tx, old.id, &digest, &summary)?;
                         *wrote = true;
                     }
                 }
                 if let Some(analysis) = analysis {
-                    let had_sym = existing_symbols.contains_key(&rel_string);
+                    let had_sym = existing.get(&rel_string).is_some_and(|e| e.has_sym);
                     symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
                     stats.symbols_parsed += 1;
                     *wrote = true;
@@ -1278,17 +1598,22 @@ fn apply_prepared_batch(
                 contents,
                 size_bytes,
                 stamp,
+                identity,
                 terms,
                 analysis,
                 summary,
+                bytes_hashed,
             } => {
-                admitted.insert(rel_string.clone());
-                let was_existing = existing.contains_key(&rel_string);
-                if was_existing {
+                stats.files_read += 1;
+                stats.bytes_hashed += bytes_hashed;
+                let old_entry = existing.get(&rel_string);
+                let was_existing = old_entry.is_some();
+                if let Some(old) = old_entry {
+                    admitted_ids.insert(old.id);
                     *replaced_or_removed = true;
                 }
                 if let Some(analysis) = analysis {
-                    let had_sym = existing_symbols.contains_key(&rel_string);
+                    let had_sym = old_entry.is_some_and(|e| e.has_sym);
                     symbols::upsert_analysis(tx, &rel_string, &digest, &analysis, had_sym)?;
                     stats.symbols_parsed += 1;
                 }
@@ -1299,6 +1624,7 @@ fn apply_prepared_batch(
                     &digest,
                     size_bytes,
                     stamp,
+                    identity,
                     &terms,
                     was_existing,
                 )?;
@@ -1313,103 +1639,161 @@ fn apply_prepared_batch(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepare_one(
     cand: &WalkCandidate,
     existing: &HashMap<String, ExistingFile>,
-    existing_symbols: &HashMap<String, (String, i64)>,
-    existing_summaries: &HashMap<i64, String>,
+    #[cfg(windows)] fs_kind: codaris_core::win_meta::WindowsFsKind,
     analyzer: &mut codaris_syntax::Analyzer,
     known: &mut HashMap<String, Vec<u32>>,
+    read_buf: &mut Vec<u8>,
 ) -> Result<PreparedOutcome> {
     let rel_string = cand.rel_string.as_str();
-    let bytes = match source_reads::read_one(&cand.abs_path) {
-        Ok(b) => b,
+    let rel_path = Path::new(rel_string);
+    let supports_syntax = codaris_syntax::supports_path(rel_path);
+
+    #[cfg(windows)]
+    let read_res = source_reads::read_one_into_with_meta(&cand.abs_path, fs_kind, read_buf);
+    #[cfg(not(windows))]
+    let read_res = source_reads::read_one_into_with_meta(&cand.abs_path, read_buf);
+
+    let (stamp, identity) = match read_res {
+        Ok(meta) => meta,
         Err(err) => {
             return Ok(PreparedOutcome::Skipped {
                 keep_existing: keeps_entry(&err) && existing.contains_key(rel_string),
             });
         }
     };
-    if bytes.contains(&0) || bytes.len() as u64 > MAX_SOURCE_BYTES {
+    let bytes_hashed = read_buf.len() as u64;
+    if bytes_hashed > MAX_SOURCE_BYTES {
         return Ok(PreparedOutcome::Skipped {
             keep_existing: false,
         });
     }
-    let Ok(contents) = String::from_utf8(bytes) else {
+    let digest_hex = blake3::hash(read_buf).to_hex();
+    let digest_str = digest_hex.as_str();
+
+    if let Some(old) = existing.get(rel_string) {
+        if old.hash.as_str() == digest_str {
+            let need_analysis = supports_syntax && !old.sym_current;
+            let need_summary = !old.summary_current;
+            let (analysis, summary) = if need_analysis || need_summary {
+                if read_buf.contains(&0) {
+                    return Ok(PreparedOutcome::Skipped {
+                        keep_existing: false,
+                    });
+                }
+                let Ok(contents) = std::str::from_utf8(read_buf) else {
+                    return Ok(PreparedOutcome::Skipped {
+                        keep_existing: false,
+                    });
+                };
+                let analysis = if need_analysis {
+                    Some(
+                        analyzer
+                            .analyze(rel_path, contents)?
+                            .ok_or("supported language unexpectedly missing its grammar")?,
+                    )
+                } else {
+                    None
+                };
+                let summary = if need_summary {
+                    let parsed_for_summary = if analysis.is_none() && supports_syntax {
+                        analyzer.analyze(rel_path, contents)?
+                    } else {
+                        None
+                    };
+                    let names = names_for_summary(
+                        rel_string,
+                        contents,
+                        analysis.as_ref().or(parsed_for_summary.as_ref()),
+                    );
+                    Some(summary::summarize_owned(contents, &names, known))
+                } else {
+                    None
+                };
+                (analysis, summary)
+            } else {
+                (None, None)
+            };
+            return Ok(PreparedOutcome::Unchanged {
+                rel_string: rel_string.to_owned(),
+                digest: digest_str.to_owned(),
+                stamp,
+                identity,
+                analysis,
+                symbols_reused: supports_syntax && old.sym_current,
+                summary,
+                bytes_hashed,
+            });
+        }
+    }
+
+    if read_buf.contains(&0) {
+        return Ok(PreparedOutcome::Skipped {
+            keep_existing: false,
+        });
+    }
+    let Ok(contents) = std::str::from_utf8(read_buf) else {
         return Ok(PreparedOutcome::Skipped {
             keep_existing: false,
         });
     };
     let size_bytes = contents.len() as i64;
-    let digest = blake3::hash(contents.as_bytes()).to_hex().to_string();
-    let rel_path = Path::new(rel_string);
-    let supports_syntax = codaris_syntax::supports_path(rel_path);
-
-    if let Some(old) = existing.get(rel_string) {
-        if old.hash.as_str() == digest.as_str() {
-            let sym_current = existing_symbols
-                .get(rel_string)
-                .is_some_and(|(h, rev)| h == &digest && *rev == symbols::EXTRACTOR_REVISION);
-            let analysis = if supports_syntax && !sym_current {
-                Some(
-                    analyzer
-                        .analyze(rel_path, &contents)?
-                        .ok_or("supported language unexpectedly missing its grammar")?,
-                )
-            } else {
-                None
-            };
-            let summary_current = existing_summaries
-                .get(&old.id)
-                .is_some_and(|h| h == &digest);
-            let summary = if !summary_current {
-                let parsed_for_summary = if analysis.is_none() && supports_syntax {
-                    analyzer.analyze(rel_path, &contents)?
-                } else {
-                    None
-                };
-                let names = names_for_summary(
-                    rel_string,
-                    &contents,
-                    analysis.as_ref().or(parsed_for_summary.as_ref()),
-                );
-                Some(summary::summarize_owned(&contents, &names, known))
-            } else {
-                None
-            };
-            return Ok(PreparedOutcome::Unchanged {
-                rel_string: rel_string.to_owned(),
-                digest,
-                stamp: cand.stamp,
-                analysis,
-                symbols_reused: supports_syntax && sym_current,
-                summary,
-            });
-        }
-    }
-
     let analysis = if supports_syntax {
         Some(
             analyzer
-                .analyze(rel_path, &contents)?
+                .analyze(rel_path, contents)?
                 .ok_or("supported language unexpectedly missing its grammar")?,
         )
     } else {
         None
     };
-    let terms = identifier_terms(rel_string, &contents);
-    let names = names_for_summary(rel_string, &contents, analysis.as_ref());
-    let summary = Some(summary::summarize_owned(&contents, &names, known));
+    let terms = identifier_terms(rel_string, contents);
+    let names = names_for_summary(rel_string, contents, analysis.as_ref());
+    let summary = Some(summary::summarize_owned(contents, &names, known));
     Ok(PreparedOutcome::Changed {
         rel_string: rel_string.to_owned(),
-        digest,
-        contents,
+        digest: digest_str.to_owned(),
+        contents: contents.to_owned(),
         size_bytes,
-        stamp: cand.stamp,
+        stamp,
+        identity,
         terms,
         analysis,
         summary,
+        bytes_hashed,
     })
+}
+
+pub(crate) fn store_file_identity(
+    tx: &rusqlite::Transaction<'_>,
+    file_id: i64,
+    identity: FileIdentity,
+) -> Result<()> {
+    if identity.is_present() {
+        tx.prepare_cached(
+            "INSERT INTO file_identity(file_id, volume_serial, id_lo, id_hi, attrs)
+             VALUES(?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(file_id) DO UPDATE SET
+                 volume_serial=excluded.volume_serial,
+                 id_lo=excluded.id_lo,
+                 id_hi=excluded.id_hi,
+                 attrs=excluded.attrs",
+        )?
+        .execute(params![
+            file_id,
+            identity.volume_serial,
+            identity.id_lo,
+            identity.id_hi,
+            identity.attrs,
+        ])?;
+    } else {
+        tx.prepare_cached("DELETE FROM file_identity WHERE file_id = ?1")?
+            .execute(params![file_id])?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1420,6 +1804,7 @@ fn store_document_prepared(
     hash: &str,
     size_bytes: i64,
     stamp: FileStamp,
+    identity: FileIdentity,
     terms: &str,
     was_existing: bool,
 ) -> Result<i64> {
@@ -1448,6 +1833,7 @@ fn store_document_prepared(
             ],
             |row| row.get(0),
         )?;
+    store_file_identity(tx, id, identity)?;
     if was_existing {
         tx.prepare_cached("DELETE FROM docs WHERE rowid = ?1")?
             .execute(params![id])?;
@@ -1462,7 +1848,7 @@ fn store_document_prepared(
 }
 
 /// Upsert one file's metadata and lexical row, including derived identifier
-/// words and stat-cache timestamps. The FTS row is addressed by `files.id`:
+/// words, stat-cache timestamps, and file identity. The FTS row is addressed by `files.id`:
 /// FTS5 cannot look up its UNINDEXED `path` column without reading every stored document.
 pub(crate) fn store_document_with_stamp(
     tx: &rusqlite::Transaction<'_>,
@@ -1471,9 +1857,12 @@ pub(crate) fn store_document_with_stamp(
     hash: &str,
     size_bytes: i64,
     stamp: FileStamp,
+    identity: FileIdentity,
 ) -> Result<i64> {
     let terms = identifier_terms(path, contents);
-    store_document_prepared(tx, path, contents, hash, size_bytes, stamp, &terms, true)
+    store_document_prepared(
+        tx, path, contents, hash, size_bytes, stamp, identity, &terms, true,
+    )
 }
 
 #[cfg(test)]
@@ -1484,7 +1873,15 @@ pub(crate) fn store_document(
     hash: &str,
     size_bytes: i64,
 ) -> Result<i64> {
-    store_document_with_stamp(tx, path, contents, hash, size_bytes, FileStamp::default())
+    store_document_with_stamp(
+        tx,
+        path,
+        contents,
+        hash,
+        size_bytes,
+        FileStamp::default(),
+        FileIdentity::default(),
+    )
 }
 
 /// Remove one file's metadata and lexical row.
@@ -1500,6 +1897,7 @@ pub(crate) fn remove_document(tx: &rusqlite::Transaction<'_>, path: &str) -> Res
         tx.execute("DELETE FROM docs WHERE rowid = ?1", params![id])?;
         tx.execute("DELETE FROM vectors WHERE file_id = ?1", params![id])?;
         tx.execute("DELETE FROM summaries WHERE file_id = ?1", params![id])?;
+        tx.execute("DELETE FROM file_identity WHERE file_id = ?1", params![id])?;
         tx.execute("DELETE FROM files WHERE id = ?1", params![id])?;
     }
     Ok(())

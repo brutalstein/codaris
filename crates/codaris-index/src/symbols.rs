@@ -190,11 +190,11 @@ pub(crate) fn upsert_analysis(
     path: &str,
     hash: &str,
     analysis: &codaris_syntax::Analysis,
-    had_existing: bool,
+    _had_existing: bool,
 ) -> Result<()> {
-    if had_existing {
-        clear(tx, path)?;
-    }
+    // Always clear prior rows by primary key: a cut-off or partially migrated index
+    // can leave an orphaned `symbol_state` row without a matching `files` row.
+    clear(tx, path)?;
     tx.prepare_cached(
         "INSERT INTO symbol_state(
             path, hash, extractor_revision, language, has_syntax_errors, truncated

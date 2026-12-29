@@ -53,7 +53,7 @@ tree-sitter-rust = "0.24"
 tree-sitter-typescript = "0.23"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
