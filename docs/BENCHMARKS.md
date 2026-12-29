@@ -205,11 +205,32 @@ Source: [`bench_indep_context_arch.py`](../validation/harness/bench_indep_contex
 - **File-level Tarjan SCC cycles (`v0.4.0`):** `codaris_architecture` now exposes `file_edges` (`74` `requests`, `719` `zod`, `603` `hono`, `162` `ripgrep`) and live-verified `file_cycles` (detecting `requests`'s runtime intra-component cycle in `242` tokens / `26 ms`, while deliberately excluding `import type`-only cycles in `zod`/`hono`).
 - **Staleness & Integrity Audit (live disk mutation without manual re-index):** **`Codaris v0.4.0` remains the ONLY indexed tool with `0/2` deleted symbols and `0/2` stale line numbers** (native watcher + BLAKE3). `Semble` (warm mem), `codebase-memory-mcp`, `Universal Ctags`, and `Graphify` all returned stale lines or deleted symbols.
 
+### Rust and Go after `v0.4.0`: `codaris_trace` binds calls (Linux, 8 repositories)
+
+`v0.4.0` answered none of these questions (F1 `0.000`). Truth: every name in call position, resolved by rust-analyzer or gopls. 160 caller, 80 callee and
+60 path questions on `clap`, `fd`, `cobra` and `gin`, whose questions and errors were not looked at while the resolver was written. The last column is the
+development set (`ripgrep`, `bat`, `mux`, `urfave/cli`): its misses were read and fixed, so it is no evidence of accuracy elsewhere.
+
+| Tool | Callers P / R / F1 | Rust F1 | Go F1 | Callees F1 | Valid paths | Development F1 |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| **`codaris trace`, this change** | 1.000 / 0.914 / 0.955 | 0.913 | 0.994 | 0.953 | 54/60 | 1.000 |
+| `codegraph` 1.6.7 | 0.962 / 0.937 / 0.949 | 0.899 | 0.998 | 0.978 | 54/60 | 0.950 |
+| `repowise` 0.66.0 | 0.999 / 0.900 / 0.947 | 0.935 | 0.957 | 0.939 | 51/60 | 0.914 |
+| `codebase-memory-mcp` 0.13.0 | 0.961 / 0.843 / 0.898 | 0.810 | 0.978 | 0.844 | 46/60 | 0.864 |
+| `graphify` 0.9.137 | 0.964 / 0.638 / 0.768 | 0.694 | 0.836 | 0.724 | 30/60 | 0.659 |
+| `ast-grep` 0.51.4, by name | 0.246 / 0.952 / 0.391 | 0.317 | 0.493 | 0.328 | 45/60 | 0.198 |
+
+Against the best other tool, with paired 95% intervals: callers `+0.006` [-0.0222, 0.0471] (a tie), callees
+`-0.025` [-0.0551, -0.0019] (**a loss** to `codegraph`), paths `+0.000` [-0.0833, 0.0667] (a tie). On Rust alone callers
+**lose** to `repowise` (`-0.023`): calls on receivers whose type is not found out stay `unresolved`. Dispatch through traits and interfaces, functions handed over as
+values and code under inactive `cfg` were not judged. `codaris_context` still matches Rust and Go callers by name (F1 `0.536` here).
+Harness: `validation/harness/bench_linux_systems_callgraph.py`; results: `validation/results/20261229-linux-independent/`.
+
 ---
 
 ## Remaining Honest Weak Spots (Next Benchmark Cycle Targets)
 
 1. **Single-query `codaris_trace(callers)` p99 spikes on ultra-high-fan-in methods** (`xstate` `types.ts:2631` `3,848 ms`; `fastapi` `routing.py:3178` `1,136 ms`) vs. pre-materialized graph stores (`Repowise` `0.4 ms`, `codebase-memory-mcp` `31 ms`).
-2. **Typed call-graph coverage beyond TS/JS/Python** (`Rust`/`Go`/`Java`/`C++`/`C#` currently rely on heuristic `codaris_context` or imported SCIP snapshots).
+2. **Typed call-graph coverage beyond TS/JS/Python** and, since the change above, Rust/Go (`Java`/`C++`/`C#` rely on heuristic `codaris_context` or imported SCIP snapshots).
 3. **Cold CLI `codaris search` p50 (`139 ms`) & `fastapi` disk size (`49 MB`)** vs. stateless `ripgrep` (`45 ms`, `0 MB`) and `ctags` (`9.3 MB`).
 4. **4,000-token `codaris_context` File/Hunk Recall tradeoff** (`0.686 / 0.332` vs. `Semble` `0.848 / 0.373`) — future work can append compact file-path/symbol headers for secondary candidates without sacrificing the `500–2,000`-token hunk-precision breakthrough.

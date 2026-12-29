@@ -106,7 +106,7 @@ definitions are left out, so a missing link proves nothing.
 | `codaris-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, linear ranker, optional local embeddings, architecture recovery, and task context engine |
 | `codaris-syntax` | Bounded 9-language Tree-sitter definition extraction and local Rust receiver hints |
 | `codaris-watch` | Native cross-platform filesystem watcher (Windows/macOS/Linux) and incremental refresh |
-| `codaris-semantics` | Demand-driven static binder for TypeScript, JavaScript and Python: scopes, imports, project settings, light types |
+| `codaris-semantics` | Demand-driven static binder for TypeScript, JavaScript, Python, Rust and Go: scopes, imports, project settings, light types |
 | `codaris-relations` | Static trace/investigate graphs, SCIP protobuf and captured-LSP reference evidence, reverse file impact |
 | `codaris-mcp` | Modular JSON-RPC stdio server (`transport`, `schema`, `tools`, `lib`) exposing 15 bounded tools |
 | `codaris-cli` | Cross-platform `codaris` executable, CLI subcommands, `codaris look`, `codaris hook`, official Claude launcher |
@@ -279,7 +279,7 @@ name resolution. Optional imported SCIP/LSP evidence remains a separate facility
 
 ## Relationships: who calls what
 
-TypeScript, JavaScript and Python only. No compiler, language server or installed package is needed, and no project code runs.
+TypeScript, JavaScript, Python, Rust and Go. No compiler, language server or installed package is needed, and no project code runs.
 
 ```powershell
 codaris trace callers Store.save
@@ -290,7 +290,8 @@ codaris trace impact save --depth 3
 codaris trace path main save
 ```
 
-A symbol is a name, `Owner.name` or `path:line`. `--limit` (40 by default, at most 5,000) bounds the rows, `--depth` (at most 8) the steps, and
+A symbol is a name, `Owner.name` or `path:line`; in Rust also `Owner::name` and `module::name`. In Rust and Go calls and functions handed
+over as values are bound, mentions of types and constants are not. `--limit` (40 by default, at most 5,000) bounds the rows, `--depth` (at most 8) the steps, and
 `--json` adds the hash of every cited file. The MCP tool is `codaris_trace`.
 
 | Label | Meaning |

@@ -1,0 +1,3143 @@
+{
+ "benchmark": "typed_callgraph",
+ "label": "v0.4.0",
+ "seed": 20261229,
+ "bootstrap": 2000,
+ "dev": {
+  "oracle": {
+   "requests": {
+    "compiler": "pyright 1.1.414",
+    "dependencies": "installed (scripts ignored)",
+    "files": 37,
+    "skipped": 0,
+    "sites": {
+     "external": 1332,
+     "unknown": 176,
+     "hard": 1029,
+     "value": 201,
+     "iface": 9
+    },
+    "eligible_definitions": 134,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "fastapi": {
+    "compiler": "pyright 1.1.414",
+    "dependencies": "installed (scripts ignored)",
+    "files": 1256,
+    "skipped": 0,
+    "sites": {
+     "hard": 8135,
+     "external": 16579,
+     "unknown": 663,
+     "value": 304,
+     "iface": 2
+    },
+    "eligible_definitions": 321,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "hono": {
+    "compiler": "typescript 7.1.2",
+    "dependencies": "installed (scripts ignored)",
+    "files": 426,
+    "skipped": 0,
+    "sites": {
+     "external": 31666,
+     "hard": 12476,
+     "iface": 2151,
+     "unknown": 1119,
+     "value": 3919
+    },
+    "eligible_definitions": 604,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "zod": {
+    "compiler": "typescript 7.1.2",
+    "dependencies": "installed (scripts ignored)",
+    "files": 522,
+    "skipped": 0,
+    "sites": {
+     "external": 27189,
+     "value": 3131,
+     "hard": 19427,
+     "iface": 7967,
+     "unknown": 308
+    },
+    "eligible_definitions": 1057,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "xstate": {
+    "compiler": "typescript 7.1.2",
+    "dependencies": "installed (scripts ignored)",
+    "files": 981,
+    "skipped": 0,
+    "sites": {
+     "external": 38650,
+     "hard": 25292,
+     "value": 3038,
+     "iface": 5683,
+     "unknown": 1453
+    },
+    "eligible_definitions": 1249,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   }
+  },
+  "errors": {
+   "codaris-v0.4.0": 0,
+   "codegraph": 0,
+   "cbm": 0,
+   "repowise": 0,
+   "graphify": 0,
+   "rg": 0
+  },
+  "not_found": {
+   "codaris-v0.4.0": 0,
+   "codegraph": 3,
+   "cbm": 6,
+   "repowise": 17,
+   "graphify": 6,
+   "rg": 0
+  },
+  "pooled": {
+   "callers": {
+    "codaris-v0.4.0": {
+     "precision": 1.0,
+     "recall": 0.9783,
+     "f1": 0.989,
+     "macro_f1": 0.9936,
+     "edges": 1060,
+     "wrong": 0,
+     "unjudged": 25,
+     "questions": 200
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 1.0,
+     "recall": 0.9783,
+     "f1": 0.989,
+     "macro_f1": 0.9936,
+     "edges": 1060,
+     "wrong": 0,
+     "unjudged": 18,
+     "questions": 200
+    },
+    "codegraph": {
+     "precision": 0.9922,
+     "recall": 0.6057,
+     "f1": 0.7522,
+     "macro_f1": 0.8709,
+     "edges": 1060,
+     "wrong": 5,
+     "unjudged": 13,
+     "questions": 200
+    },
+    "cbm": {
+     "precision": 0.9218,
+     "recall": 0.6047,
+     "f1": 0.7303,
+     "macro_f1": 0.673,
+     "edges": 1060,
+     "wrong": 69,
+     "unjudged": 11,
+     "questions": 200
+    },
+    "repowise": {
+     "precision": 0.9907,
+     "recall": 0.9198,
+     "f1": 0.954,
+     "macro_f1": 0.8853,
+     "edges": 1060,
+     "wrong": 10,
+     "unjudged": 14,
+     "questions": 200
+    },
+    "graphify": {
+     "precision": 0.9889,
+     "recall": 0.6774,
+     "f1": 0.804,
+     "macro_f1": 0.6553,
+     "edges": 1060,
+     "wrong": 8,
+     "unjudged": 2,
+     "questions": 200
+    },
+    "rg": {
+     "precision": 0.1974,
+     "recall": 0.9934,
+     "f1": 0.3293,
+     "macro_f1": 0.5645,
+     "edges": 1060,
+     "wrong": 5465,
+     "unjudged": 508,
+     "questions": 200
+    }
+   },
+   "callees": {
+    "codaris-v0.4.0": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "macro_f1": 1.0,
+     "edges": 219,
+     "wrong": 0,
+     "unjudged": 18,
+     "questions": 100
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "macro_f1": 1.0,
+     "edges": 219,
+     "wrong": 0,
+     "unjudged": 18,
+     "questions": 100
+    },
+    "codegraph": {
+     "precision": 0.9805,
+     "recall": 0.9178,
+     "f1": 0.9481,
+     "macro_f1": 0.9458,
+     "edges": 219,
+     "wrong": 4,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "cbm": {
+     "precision": 0.9333,
+     "recall": 0.895,
+     "f1": 0.9138,
+     "macro_f1": 0.8636,
+     "edges": 219,
+     "wrong": 14,
+     "unjudged": 13,
+     "questions": 100
+    },
+    "repowise": {
+     "precision": 1.0,
+     "recall": 0.8539,
+     "f1": 0.9212,
+     "macro_f1": 0.8621,
+     "edges": 219,
+     "wrong": 0,
+     "unjudged": 7,
+     "questions": 100
+    },
+    "graphify": {
+     "precision": 1.0,
+     "recall": 0.8265,
+     "f1": 0.905,
+     "macro_f1": 0.8728,
+     "edges": 219,
+     "wrong": 0,
+     "unjudged": 4,
+     "questions": 100
+    }
+   },
+   "paths_valid": {
+    "codaris-v0.4.0": [
+     125,
+     125
+    ],
+    "codaris-v0.4.0 (investigate)": [
+     125,
+     125
+    ],
+    "codegraph": [
+     115,
+     125
+    ],
+    "cbm": [
+     102,
+     125
+    ],
+    "repowise": [
+     109,
+     125
+    ],
+    "graphify": [
+     94,
+     125
+    ]
+   },
+   "latency": {
+    "codaris-v0.4.0": {
+     "p50": 0.73,
+     "p95": 11.43,
+     "p99": 52.36,
+     "max": 321.579,
+     "n": 480
+    },
+    "codegraph": {
+     "p50": 1.05,
+     "p95": 1.8,
+     "p99": 3.83,
+     "max": 6.245,
+     "n": 480
+    },
+    "cbm": {
+     "p50": 11.07,
+     "p95": 11.6,
+     "p99": 12.09,
+     "max": 13.009,
+     "n": 468
+    },
+    "repowise": {
+     "p50": 40.22,
+     "p95": 101.93,
+     "p99": 118.73,
+     "max": 143.099,
+     "n": 453
+    },
+    "graphify": {
+     "p50": 131.62,
+     "p95": 379.94,
+     "p99": 393.59,
+     "max": 472.691,
+     "n": 360
+    },
+    "rg": {
+     "p50": 7.31,
+     "p95": 9.75,
+     "p99": 11.83,
+     "max": 15.938,
+     "n": 480
+    }
+   }
+  },
+  "strata": {
+   "unique": {
+    "codaris-v0.4.0": {
+     "precision": 1.0,
+     "recall": 0.9925,
+     "f1": 0.9962,
+     "macro_f1": 0.9947,
+     "edges": 266,
+     "wrong": 0,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 1.0,
+     "recall": 0.9925,
+     "f1": 0.9962,
+     "macro_f1": 0.9947,
+     "edges": 266,
+     "wrong": 0,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "codegraph": {
+     "precision": 0.9961,
+     "recall": 0.9774,
+     "f1": 0.9867,
+     "macro_f1": 0.9752,
+     "edges": 266,
+     "wrong": 1,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "cbm": {
+     "precision": 0.9644,
+     "recall": 0.8233,
+     "f1": 0.8883,
+     "macro_f1": 0.8364,
+     "edges": 266,
+     "wrong": 8,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "repowise": {
+     "precision": 0.992,
+     "recall": 0.9511,
+     "f1": 0.9711,
+     "macro_f1": 0.9321,
+     "edges": 266,
+     "wrong": 2,
+     "unjudged": 5,
+     "questions": 100
+    },
+    "graphify": {
+     "precision": 0.991,
+     "recall": 0.8308,
+     "f1": 0.9039,
+     "macro_f1": 0.8183,
+     "edges": 266,
+     "wrong": 2,
+     "unjudged": 0,
+     "questions": 100
+    },
+    "rg": {
+     "precision": 0.4763,
+     "recall": 0.9737,
+     "f1": 0.6397,
+     "macro_f1": 0.8593,
+     "edges": 266,
+     "wrong": 287,
+     "unjudged": 6,
+     "questions": 100
+    }
+   },
+   "shared": {
+    "codaris-v0.4.0": {
+     "precision": 1.0,
+     "recall": 0.9736,
+     "f1": 0.9866,
+     "macro_f1": 0.9926,
+     "edges": 794,
+     "wrong": 0,
+     "unjudged": 20,
+     "questions": 100
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 1.0,
+     "recall": 0.9736,
+     "f1": 0.9866,
+     "macro_f1": 0.9926,
+     "edges": 794,
+     "wrong": 0,
+     "unjudged": 13,
+     "questions": 100
+    },
+    "codegraph": {
+     "precision": 0.9895,
+     "recall": 0.4811,
+     "f1": 0.6474,
+     "macro_f1": 0.7666,
+     "edges": 794,
+     "wrong": 4,
+     "unjudged": 8,
+     "questions": 100
+    },
+    "cbm": {
+     "precision": 0.9072,
+     "recall": 0.5315,
+     "f1": 0.6703,
+     "macro_f1": 0.5096,
+     "edges": 794,
+     "wrong": 61,
+     "unjudged": 6,
+     "questions": 100
+    },
+    "repowise": {
+     "precision": 0.9904,
+     "recall": 0.9093,
+     "f1": 0.9481,
+     "macro_f1": 0.8385,
+     "edges": 794,
+     "wrong": 8,
+     "unjudged": 9,
+     "questions": 100
+    },
+    "graphify": {
+     "precision": 0.988,
+     "recall": 0.6259,
+     "f1": 0.7663,
+     "macro_f1": 0.4924,
+     "edges": 794,
+     "wrong": 6,
+     "unjudged": 2,
+     "questions": 100
+    },
+    "rg": {
+     "precision": 0.173,
+     "recall": 1.0,
+     "f1": 0.2949,
+     "macro_f1": 0.2697,
+     "edges": 794,
+     "wrong": 5178,
+     "unjudged": 502,
+     "questions": 100
+    }
+   }
+  },
+  "vs_best": {
+   "callers": {
+    "micro_f1": {
+     "best_rival": "repowise",
+     "ours": 0.989,
+     "theirs": 0.954,
+     "diff": 0.035,
+     "ci95": [
+      0.0163,
+      0.0633
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "repowise",
+     "ours": 0.9936,
+     "theirs": 0.8853,
+     "diff": 0.1083,
+     "ci95": [
+      0.0694,
+      0.1485
+     ],
+     "verdict": "win"
+    },
+    "precision": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.9922,
+     "diff": 0.0078,
+     "ci95": [
+      0.0017,
+      0.0165
+     ],
+     "verdict": "win"
+    },
+    "recall": {
+     "best_rival": "rg",
+     "ours": 0.9783,
+     "theirs": 0.9934,
+     "diff": -0.0151,
+     "ci95": [
+      -0.0609,
+      0.0123
+     ],
+     "verdict": "tie"
+    }
+   },
+   "callers (inferred only)": {
+    "micro_f1": {
+     "best_rival": "repowise",
+     "ours": 0.989,
+     "theirs": 0.954,
+     "diff": 0.035,
+     "ci95": [
+      0.0163,
+      0.0633
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "repowise",
+     "ours": 0.9936,
+     "theirs": 0.8853,
+     "diff": 0.1083,
+     "ci95": [
+      0.0694,
+      0.1485
+     ],
+     "verdict": "win"
+    },
+    "precision": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.9922,
+     "diff": 0.0078,
+     "ci95": [
+      0.0017,
+      0.0165
+     ],
+     "verdict": "win"
+    },
+    "recall": {
+     "best_rival": "rg",
+     "ours": 0.9783,
+     "theirs": 0.9934,
+     "diff": -0.0151,
+     "ci95": [
+      -0.0609,
+      0.0123
+     ],
+     "verdict": "tie"
+    }
+   },
+   "callees": {
+    "micro_f1": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.9481,
+     "diff": 0.0519,
+     "ci95": [
+      0.0206,
+      0.0886
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.9458,
+     "diff": 0.0542,
+     "ci95": [
+      0.0205,
+      0.0956
+     ],
+     "verdict": "win"
+    },
+    "precision": {
+     "best_rival": "repowise",
+     "ours": 1.0,
+     "theirs": 1.0,
+     "diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "verdict": "tie"
+    },
+    "recall": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.9178,
+     "diff": 0.0822,
+     "ci95": [
+      0.0337,
+      0.1377
+     ],
+     "verdict": "win"
+    }
+   },
+   "paths": {
+    "valid": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.92,
+     "diff": 0.08,
+     "ci95": [
+      0.032,
+      0.136
+     ],
+     "verdict": "win"
+    }
+   },
+   "paths (investigate)": {
+    "valid": {
+     "best_rival": "codegraph",
+     "ours": 1.0,
+     "theirs": 0.92,
+     "diff": 0.08,
+     "ci95": [
+      0.032,
+      0.136
+     ],
+     "verdict": "win"
+    }
+   }
+  },
+  "per_repo": {
+   "callers": {
+    "requests": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 266,
+      "wrong": 0,
+      "unjudged": 4,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 266,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 0.9908,
+      "recall": 0.8083,
+      "f1": 0.8903,
+      "macro_f1": 0.9004,
+      "edges": 266,
+      "wrong": 2,
+      "unjudged": 3,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.6296,
+      "recall": 0.3195,
+      "f1": 0.4239,
+      "macro_f1": 0.7633,
+      "edges": 266,
+      "wrong": 50,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.9962,
+      "f1": 0.9981,
+      "macro_f1": 0.995,
+      "edges": 266,
+      "wrong": 0,
+      "unjudged": 4,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 0.992,
+      "recall": 0.9323,
+      "f1": 0.9612,
+      "macro_f1": 0.8121,
+      "edges": 266,
+      "wrong": 2,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.2264,
+      "recall": 1.0,
+      "f1": 0.3692,
+      "macro_f1": 0.5962,
+      "edges": 266,
+      "wrong": 909,
+      "unjudged": 111,
+      "questions": 40
+     }
+    },
+    "fastapi": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 384,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 384,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.2865,
+      "f1": 0.4453,
+      "macro_f1": 0.852,
+      "edges": 384,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 1.0,
+      "recall": 0.9062,
+      "f1": 0.9508,
+      "macro_f1": 0.6547,
+      "edges": 384,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 0.9939,
+      "recall": 0.9974,
+      "f1": 0.9957,
+      "macro_f1": 0.9712,
+      "edges": 384,
+      "wrong": 3,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.6432,
+      "f1": 0.7829,
+      "macro_f1": 0.6061,
+      "edges": 384,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.4533,
+      "recall": 1.0,
+      "f1": 0.6238,
+      "macro_f1": 0.6025,
+      "edges": 384,
+      "wrong": 808,
+      "unjudged": 4,
+      "questions": 40
+     }
+    },
+    "hono": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 0.9789,
+      "f1": 0.9893,
+      "macro_f1": 0.9859,
+      "edges": 142,
+      "wrong": 0,
+      "unjudged": 13,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 0.9789,
+      "f1": 0.9893,
+      "macro_f1": 0.9859,
+      "edges": 142,
+      "wrong": 0,
+      "unjudged": 8,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 0.9747,
+      "recall": 0.5704,
+      "f1": 0.7197,
+      "macro_f1": 0.832,
+      "edges": 142,
+      "wrong": 2,
+      "unjudged": 5,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.8906,
+      "recall": 0.4296,
+      "f1": 0.5796,
+      "macro_f1": 0.7118,
+      "edges": 142,
+      "wrong": 7,
+      "unjudged": 4,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 0.9796,
+      "recall": 0.7113,
+      "f1": 0.8241,
+      "macro_f1": 0.8212,
+      "edges": 142,
+      "wrong": 2,
+      "unjudged": 8,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.3803,
+      "f1": 0.551,
+      "macro_f1": 0.6617,
+      "edges": 142,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.1436,
+      "recall": 1.0,
+      "f1": 0.2511,
+      "macro_f1": 0.5917,
+      "edges": 142,
+      "wrong": 847,
+      "unjudged": 50,
+      "questions": 40
+     }
+    },
+    "zod": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 117,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 117,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 0.9905,
+      "recall": 0.8889,
+      "f1": 0.9369,
+      "macro_f1": 0.7867,
+      "edges": 117,
+      "wrong": 1,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.9636,
+      "recall": 0.453,
+      "f1": 0.6163,
+      "macro_f1": 0.4168,
+      "edges": 117,
+      "wrong": 2,
+      "unjudged": 1,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.9487,
+      "f1": 0.9737,
+      "macro_f1": 0.9139,
+      "edges": 117,
+      "wrong": 0,
+      "unjudged": 1,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.5299,
+      "f1": 0.6927,
+      "macro_f1": 0.4724,
+      "edges": 117,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.0513,
+      "recall": 0.9402,
+      "f1": 0.0974,
+      "macro_f1": 0.4606,
+      "edges": 117,
+      "wrong": 2051,
+      "unjudged": 109,
+      "questions": 40
+     }
+    },
+    "xstate": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 0.8675,
+      "f1": 0.9291,
+      "macro_f1": 0.9821,
+      "edges": 151,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 0.8675,
+      "f1": 0.9291,
+      "macro_f1": 0.9821,
+      "edges": 151,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.8742,
+      "f1": 0.9329,
+      "macro_f1": 0.9836,
+      "edges": 151,
+      "wrong": 0,
+      "unjudged": 3,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.902,
+      "recall": 0.6225,
+      "f1": 0.7366,
+      "macro_f1": 0.8182,
+      "edges": 151,
+      "wrong": 10,
+      "unjudged": 6,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 0.9558,
+      "recall": 0.7616,
+      "f1": 0.8477,
+      "macro_f1": 0.7252,
+      "edges": 151,
+      "wrong": 5,
+      "unjudged": 1,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 0.9455,
+      "recall": 0.7086,
+      "f1": 0.8101,
+      "macro_f1": 0.7243,
+      "edges": 151,
+      "wrong": 6,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.1542,
+      "recall": 1.0,
+      "f1": 0.2672,
+      "macro_f1": 0.5714,
+      "edges": 151,
+      "wrong": 850,
+      "unjudged": 234,
+      "questions": 40
+     }
+    }
+   },
+   "callees": {
+    "requests": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 51,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 51,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 51,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.9804,
+      "recall": 0.9804,
+      "f1": 0.9804,
+      "macro_f1": 0.9867,
+      "edges": 51,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 51,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.9412,
+      "f1": 0.9697,
+      "macro_f1": 0.9406,
+      "edges": 51,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     }
+    },
+    "fastapi": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 49,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 49,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 0.9778,
+      "recall": 0.898,
+      "f1": 0.9362,
+      "macro_f1": 0.9689,
+      "edges": 49,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.9778,
+      "recall": 0.898,
+      "f1": 0.9362,
+      "macro_f1": 0.8882,
+      "edges": 49,
+      "wrong": 1,
+      "unjudged": 2,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 49,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.7347,
+      "f1": 0.8471,
+      "macro_f1": 0.8368,
+      "edges": 49,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     }
+    },
+    "hono": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 44,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 44,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 0.9143,
+      "recall": 0.7273,
+      "f1": 0.8101,
+      "macro_f1": 0.7766,
+      "edges": 44,
+      "wrong": 3,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.9091,
+      "recall": 0.6818,
+      "f1": 0.7792,
+      "macro_f1": 0.6649,
+      "edges": 44,
+      "wrong": 3,
+      "unjudged": 1,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.6591,
+      "f1": 0.7945,
+      "macro_f1": 0.725,
+      "edges": 44,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.7273,
+      "f1": 0.8421,
+      "macro_f1": 0.84,
+      "edges": 44,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     }
+    },
+    "zod": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 38,
+      "wrong": 0,
+      "unjudged": 1,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 38,
+      "wrong": 0,
+      "unjudged": 1,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9737,
+      "f1": 0.9867,
+      "macro_f1": 0.9833,
+      "edges": 38,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.881,
+      "recall": 0.9737,
+      "f1": 0.925,
+      "macro_f1": 0.8817,
+      "edges": 38,
+      "wrong": 5,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.9474,
+      "f1": 0.973,
+      "macro_f1": 0.9857,
+      "edges": 38,
+      "wrong": 0,
+      "unjudged": 1,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.8421,
+      "f1": 0.9143,
+      "macro_f1": 0.8968,
+      "edges": 38,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     }
+    },
+    "xstate": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 37,
+      "wrong": 0,
+      "unjudged": 15,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 37,
+      "wrong": 0,
+      "unjudged": 15,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 37,
+      "wrong": 0,
+      "unjudged": 5,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.8974,
+      "recall": 0.9459,
+      "f1": 0.9211,
+      "macro_f1": 0.8967,
+      "edges": 37,
+      "wrong": 4,
+      "unjudged": 10,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.5946,
+      "f1": 0.7458,
+      "macro_f1": 0.6,
+      "edges": 37,
+      "wrong": 0,
+      "unjudged": 4,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.8919,
+      "f1": 0.9429,
+      "macro_f1": 0.85,
+      "edges": 37,
+      "wrong": 0,
+      "unjudged": 4,
+      "questions": 20
+     }
+    }
+   },
+   "paths": {
+    "requests": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "valid": 25
+     },
+     "cbm": {
+      "valid": 24,
+      "bad hop": 1
+     },
+     "repowise": {
+      "valid": 24,
+      "none": 1
+     },
+     "graphify": {
+      "valid": 23,
+      "none": 2
+     }
+    },
+    "fastapi": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "valid": 22,
+      "none": 3
+     },
+     "cbm": {
+      "valid": 21,
+      "none": 4
+     },
+     "repowise": {
+      "valid": 25
+     },
+     "graphify": {
+      "valid": 17,
+      "bad hop": 1,
+      "none": 7
+     }
+    },
+    "hono": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "none": 4,
+      "valid": 21
+     },
+     "cbm": {
+      "none": 6,
+      "valid": 18,
+      "bad hop": 1
+     },
+     "repowise": {
+      "none": 8,
+      "valid": 17
+     },
+     "graphify": {
+      "none": 5,
+      "valid": 20
+     }
+    },
+    "zod": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "valid": 25
+     },
+     "cbm": {
+      "none": 5,
+      "valid": 20
+     },
+     "repowise": {
+      "valid": 23,
+      "none": 2
+     },
+     "graphify": {
+      "none": 9,
+      "valid": 16
+     }
+    },
+    "xstate": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "valid": 22,
+      "none": 3
+     },
+     "cbm": {
+      "none": 5,
+      "valid": 19,
+      "bad hop": 1
+     },
+     "repowise": {
+      "valid": 20,
+      "none": 5
+     },
+     "graphify": {
+      "none": 7,
+      "valid": 18
+     }
+    }
+   },
+   "latency": {
+    "requests": {
+     "codaris-v0.4.0": {
+      "p50": 0.53,
+      "p95": 1.19,
+      "p99": 2.59,
+      "max": 21.467,
+      "n": 120,
+      "first": 25.67,
+      "errors": 0,
+      "skipped": 0
+     },
+     "codegraph": {
+      "p50": 0.94,
+      "p95": 1.55,
+      "p99": 2.01,
+      "max": 2.487,
+      "n": 120,
+      "first": 267.69,
+      "errors": 0,
+      "skipped": 0
+     },
+     "cbm": {
+      "p50": 11.35,
+      "p95": 11.63,
+      "p99": 11.94,
+      "max": 11.985,
+      "n": 120,
+      "first": 13.42,
+      "errors": 0,
+      "skipped": 0
+     },
+     "repowise": {
+      "p50": 32.88,
+      "p95": 40.57,
+      "p99": 44.16,
+      "max": 49.825,
+      "n": 120,
+      "first": 1080.54,
+      "errors": 0,
+      "skipped": 0
+     },
+     "graphify": {
+      "p50": 99.54,
+      "p95": 102.8,
+      "p99": 116.77,
+      "max": 132.374,
+      "n": 120,
+      "first": 100.84,
+      "errors": 0,
+      "skipped": 0
+     },
+     "rg": {
+      "p50": 4.0,
+      "p95": 4.4,
+      "p99": 4.59,
+      "max": 4.659,
+      "n": 120,
+      "first": 4.86,
+      "errors": 0,
+      "skipped": 0
+     }
+    },
+    "fastapi": {
+     "codaris-v0.4.0": {
+      "p50": 0.72,
+      "p95": 21.7,
+      "p99": 88.74,
+      "max": 126.795,
+      "n": 120,
+      "first": 107.41,
+      "errors": 0,
+      "skipped": 0
+     },
+     "codegraph": {
+      "p50": 1.06,
+      "p95": 2.0,
+      "p99": 3.05,
+      "max": 4.999,
+      "n": 120,
+      "first": 831.67,
+      "errors": 0,
+      "skipped": 0
+     },
+     "cbm": {
+      "p50": 10.41,
+      "p95": 11.54,
+      "p99": 12.92,
+      "max": 13.009,
+      "n": 120,
+      "first": 25.12,
+      "errors": 0,
+      "skipped": 0
+     },
+     "repowise": {
+      "p50": 95.33,
+      "p95": 115.43,
+      "p99": 135.13,
+      "max": 143.099,
+      "n": 120,
+      "first": 1196.04,
+      "errors": 0,
+      "skipped": 0
+     },
+     "graphify": {
+      "p50": 369.76,
+      "p95": 388.49,
+      "p99": 417.97,
+      "max": 472.691,
+      "n": 120,
+      "first": 539.3,
+      "errors": 0,
+      "skipped": 0
+     },
+     "rg": {
+      "p50": 8.21,
+      "p95": 9.4,
+      "p99": 10.13,
+      "max": 11.364,
+      "n": 120,
+      "first": 9.73,
+      "errors": 0,
+      "skipped": 0
+     }
+    },
+    "hono": {
+     "codaris-v0.4.0": {
+      "p50": 0.74,
+      "p95": 8.91,
+      "p99": 61.63,
+      "max": 203.133,
+      "n": 120,
+      "first": 164.96,
+      "errors": 0,
+      "skipped": 0
+     },
+     "codegraph": {
+      "p50": 1.06,
+      "p95": 2.54,
+      "p99": 4.56,
+      "max": 6.245,
+      "n": 120,
+      "first": 377.95,
+      "errors": 0,
+      "skipped": 0
+     },
+     "cbm": {
+      "p50": 11.3,
+      "p95": 11.65,
+      "p99": 11.94,
+      "max": 12.303,
+      "n": 111,
+      "first": 12.07,
+      "errors": 0,
+      "skipped": 9
+     },
+     "repowise": {
+      "p50": 36.67,
+      "p95": 42.47,
+      "p99": 59.43,
+      "max": 63.711,
+      "n": 102,
+      "first": 1197.33,
+      "errors": 0,
+      "skipped": 18
+     },
+     "graphify": {
+      "p50": 131.57,
+      "p95": 136.59,
+      "p99": 140.45,
+      "max": 147.057,
+      "n": 120,
+      "first": 134.44,
+      "errors": 0,
+      "skipped": 0
+     },
+     "rg": {
+      "p50": 6.67,
+      "p95": 7.74,
+      "p99": 7.94,
+      "max": 7.953,
+      "n": 120,
+      "first": 7.59,
+      "errors": 0,
+      "skipped": 0
+     }
+    },
+    "zod": {
+     "codaris-v0.4.0": {
+      "p50": 1.56,
+      "p95": 26.55,
+      "p99": 46.82,
+      "max": 321.579,
+      "n": 120,
+      "first": 229.19,
+      "errors": 0,
+      "skipped": 0
+     },
+     "codegraph": {
+      "p50": 1.11,
+      "p95": 1.7,
+      "p99": 2.18,
+      "max": 5.258,
+      "n": 120,
+      "first": 497.41,
+      "errors": 0,
+      "skipped": 0
+     },
+     "cbm": {
+      "p50": 10.74,
+      "p95": 11.11,
+      "p99": 11.54,
+      "max": 11.627,
+      "n": 117,
+      "first": 8.21,
+      "errors": 0,
+      "skipped": 3
+     },
+     "repowise": {
+      "p50": 41.8,
+      "p95": 49.59,
+      "p99": 60.04,
+      "max": 60.511,
+      "n": 111,
+      "first": 1111.41,
+      "errors": 0,
+      "skipped": 9
+     },
+     "rg": {
+      "p50": 8.28,
+      "p95": 11.66,
+      "p99": 13.66,
+      "max": 15.938,
+      "n": 120,
+      "first": 20.89,
+      "errors": 0,
+      "skipped": 0
+     }
+    }
+   }
+  },
+  "slowest_10_codaris": [
+   {
+    "repo": "hono",
+    "target": "src/request.ts:188",
+    "name": "header",
+    "ms": [
+     70.741,
+     5.454,
+     4.673
+    ],
+    "callers_in_truth": 33,
+    "rows": 77,
+    "unresolved_rows": 4
+   },
+   {
+    "repo": "fastapi",
+    "target": "fastapi/param_functions.py:1731",
+    "name": "Form",
+    "ms": [
+     21.473,
+     5.336,
+     4.796
+    ],
+    "callers_in_truth": 162,
+    "rows": 336,
+    "unresolved_rows": 0
+   },
+   {
+    "repo": "zod",
+    "target": "packages/zod/src/v4/mini/schemas.ts:1367",
+    "name": "map",
+    "ms": [
+     43.233,
+     4.446,
+     4.086
+    ],
+    "callers_in_truth": 3,
+    "rows": 14,
+    "unresolved_rows": 8
+   },
+   {
+    "repo": "fastapi",
+    "target": "fastapi/param_functions.py:1386",
+    "name": "Body",
+    "ms": [
+     126.795,
+     4.436,
+     3.945
+    ],
+    "callers_in_truth": 75,
+    "rows": 129,
+    "unresolved_rows": 0
+   },
+   {
+    "repo": "hono",
+    "target": "src/request.ts:102",
+    "name": "param",
+    "ms": [
+     4.147,
+     4.219,
+     3.635
+    ],
+    "callers_in_truth": 17,
+    "rows": 180,
+    "unresolved_rows": 6
+   },
+   {
+    "repo": "hono",
+    "target": "src/router/linear-router/router.ts:15",
+    "name": "add",
+    "ms": [
+     22.767,
+     3.543,
+     4.146
+    ],
+    "callers_in_truth": 2,
+    "rows": 189,
+    "unresolved_rows": 0
+   },
+   {
+    "repo": "zod",
+    "target": "packages/zod/src/v4/core/json-schema-processors.ts:377",
+    "name": "functionProcessor",
+    "ms": [
+     12.091,
+     3.351,
+     3.896
+    ],
+    "callers_in_truth": 1,
+    "rows": 1,
+    "unresolved_rows": 0
+   },
+   {
+    "repo": "hono",
+    "target": "src/middleware/cors/index.ts:101",
+    "name": "set",
+    "ms": [
+     203.133,
+     3.804,
+     3.182
+    ],
+    "callers_in_truth": 1,
+    "rows": 10,
+    "unresolved_rows": 4
+   },
+   {
+    "repo": "zod",
+    "target": "packages/zod/src/v4/mini/schemas.ts:836",
+    "name": "unknown",
+    "ms": [
+     321.579,
+     3.62,
+     3.025
+    ],
+    "callers_in_truth": 5,
+    "rows": 10,
+    "unresolved_rows": 0
+   },
+   {
+    "repo": "zod",
+    "target": "packages/zod/src/v4/core/json-schema-processors.ts:275",
+    "name": "dateProcessor",
+    "ms": [
+     35.273,
+     3.229,
+     2.896
+    ],
+    "callers_in_truth": 1,
+    "rows": 1,
+    "unresolved_rows": 0
+   }
+  ],
+  "codaris_failures": [
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0",
+    "q": "src/request.ts:102 param",
+    "f1": 0.97,
+    "want": 17,
+    "wrong": [],
+    "missed": [
+     "src/helper/handler/define-handler.test.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0",
+    "q": "src/helper/factory/index.ts:378 createFactory",
+    "f1": 0.8,
+    "want": 3,
+    "wrong": [],
+    "missed": [
+     "build/fixtures/declaration-emit/index.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0",
+    "q": "src/helper/factory/index.ts:372 createHandlers",
+    "f1": 0.667,
+    "want": 2,
+    "wrong": [],
+    "missed": [
+     "build/fixtures/declaration-emit/index.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0 (inferred only)",
+    "q": "src/request.ts:102 param",
+    "f1": 0.97,
+    "want": 17,
+    "wrong": [],
+    "missed": [
+     "src/helper/handler/define-handler.test.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0 (inferred only)",
+    "q": "src/helper/factory/index.ts:378 createFactory",
+    "f1": 0.8,
+    "want": 3,
+    "wrong": [],
+    "missed": [
+     "build/fixtures/declaration-emit/index.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "hono",
+    "tool": "codaris-v0.4.0 (inferred only)",
+    "q": "src/helper/factory/index.ts:372 createHandlers",
+    "f1": 0.667,
+    "want": 2,
+    "wrong": [],
+    "missed": [
+     "build/fixtures/declaration-emit/index.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 1
+   },
+   {
+    "task": "callers",
+    "repo": "xstate",
+    "tool": "codaris-v0.4.0",
+    "q": "packages/xstate-effect/src/effectActor.ts:135 getSnapshot",
+    "f1": 0.286,
+    "want": 24,
+    "wrong": [],
+    "missed": [
+     "examples/effect-workflows/src/actions.ts:0",
+     "examples/effect-workflows/src/custom-actions.ts:0",
+     "examples/effect-workflows/src/inspection.ts:0",
+     "examples/effect-workflows/src/parallel.ts:0",
+     "examples/effect-workflows/src/persistence-codec.ts:0",
+     "examples/effect-workflows/test/approval.test.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 20
+   },
+   {
+    "task": "callers",
+    "repo": "xstate",
+    "tool": "codaris-v0.4.0 (inferred only)",
+    "q": "packages/xstate-effect/src/effectActor.ts:135 getSnapshot",
+    "f1": 0.286,
+    "want": 24,
+    "wrong": [],
+    "missed": [
+     "examples/effect-workflows/src/actions.ts:0",
+     "examples/effect-workflows/src/custom-actions.ts:0",
+     "examples/effect-workflows/src/inspection.ts:0",
+     "examples/effect-workflows/src/parallel.ts:0",
+     "examples/effect-workflows/src/persistence-codec.ts:0",
+     "examples/effect-workflows/test/approval.test.ts:0"
+    ],
+    "n_wrong": 0,
+    "n_missed": 20
+   }
+  ]
+ },
+ "heldout": {
+  "oracle": {
+   "click": {
+    "compiler": "pyright 1.1.414",
+    "dependencies": "installed (scripts ignored)",
+    "files": 145,
+    "skipped": 0,
+    "sites": {
+     "external": 2973,
+     "unknown": 941,
+     "hard": 3489,
+     "value": 131
+    },
+    "eligible_definitions": 289,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "httpx": {
+    "compiler": "pyright 1.1.414",
+    "dependencies": "installed (scripts ignored)",
+    "files": 60,
+    "skipped": 0,
+    "sites": {
+     "external": 2001,
+     "hard": 2095,
+     "value": 61,
+     "unknown": 226
+    },
+    "eligible_definitions": 212,
+    "questions": [
+     40,
+     20,
+     25
+    ]
+   },
+   "zustand": {
+    "compiler": "typescript 7.1.2",
+    "dependencies": "installed (scripts ignored)",
+    "files": 34,
+    "skipped": 0,
+    "sites": {
+     "hard": 729,
+     "value": 737,
+     "external": 2991,
+     "unknown": 25,
+     "iface": 506
+    },
+    "eligible_definitions": 38,
+    "questions": [
+     38,
+     18,
+     22
+    ]
+   },
+   "pinia": {
+    "compiler": "typescript 7.1.2",
+    "dependencies": "installed (scripts ignored)",
+    "files": 116,
+    "skipped": 0,
+    "sites": {
+     "external": 3475,
+     "unknown": 217,
+     "value": 395,
+     "hard": 853,
+     "iface": 160
+    },
+    "eligible_definitions": 49,
+    "questions": [
+     40,
+     20,
+     19
+    ]
+   }
+  },
+  "errors": {
+   "codaris-v0.4.0": 0,
+   "codegraph": 0,
+   "cbm": 0,
+   "repowise": 0,
+   "graphify": 0,
+   "rg": 0
+  },
+  "not_found": {
+   "codaris-v0.4.0": 0,
+   "codegraph": 0,
+   "cbm": 0,
+   "repowise": 8,
+   "graphify": 5,
+   "rg": 0
+  },
+  "pooled": {
+   "callers": {
+    "codaris-v0.4.0": {
+     "precision": 0.9957,
+     "recall": 0.9871,
+     "f1": 0.9914,
+     "macro_f1": 0.9861,
+     "edges": 465,
+     "wrong": 2,
+     "unjudged": 3,
+     "questions": 158
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 0.9957,
+     "recall": 0.9871,
+     "f1": 0.9914,
+     "macro_f1": 0.9861,
+     "edges": 465,
+     "wrong": 2,
+     "unjudged": 1,
+     "questions": 158
+    },
+    "codegraph": {
+     "precision": 0.9953,
+     "recall": 0.9226,
+     "f1": 0.9576,
+     "macro_f1": 0.9578,
+     "edges": 465,
+     "wrong": 2,
+     "unjudged": 30,
+     "questions": 158
+    },
+    "cbm": {
+     "precision": 0.914,
+     "recall": 0.7398,
+     "f1": 0.8177,
+     "macro_f1": 0.8248,
+     "edges": 465,
+     "wrong": 32,
+     "unjudged": 42,
+     "questions": 158
+    },
+    "repowise": {
+     "precision": 0.9976,
+     "recall": 0.9075,
+     "f1": 0.9504,
+     "macro_f1": 0.9292,
+     "edges": 465,
+     "wrong": 1,
+     "unjudged": 3,
+     "questions": 158
+    },
+    "graphify": {
+     "precision": 0.9897,
+     "recall": 0.6194,
+     "f1": 0.7619,
+     "macro_f1": 0.7448,
+     "edges": 465,
+     "wrong": 3,
+     "unjudged": 1,
+     "questions": 158
+    },
+    "rg": {
+     "precision": 0.2197,
+     "recall": 1.0,
+     "f1": 0.3602,
+     "macro_f1": 0.6716,
+     "edges": 465,
+     "wrong": 1666,
+     "unjudged": 148,
+     "questions": 158
+    }
+   },
+   "callees": {
+    "codaris-v0.4.0": {
+     "precision": 0.9884,
+     "recall": 0.9771,
+     "f1": 0.9828,
+     "macro_f1": 0.9674,
+     "edges": 175,
+     "wrong": 2,
+     "unjudged": 18,
+     "questions": 78
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 0.9884,
+     "recall": 0.9771,
+     "f1": 0.9828,
+     "macro_f1": 0.9674,
+     "edges": 175,
+     "wrong": 2,
+     "unjudged": 18,
+     "questions": 78
+    },
+    "codegraph": {
+     "precision": 0.9939,
+     "recall": 0.9371,
+     "f1": 0.9647,
+     "macro_f1": 0.9261,
+     "edges": 175,
+     "wrong": 1,
+     "unjudged": 8,
+     "questions": 78
+    },
+    "cbm": {
+     "precision": 0.9425,
+     "recall": 0.9371,
+     "f1": 0.9398,
+     "macro_f1": 0.8919,
+     "edges": 175,
+     "wrong": 10,
+     "unjudged": 1,
+     "questions": 78
+    },
+    "repowise": {
+     "precision": 0.9871,
+     "recall": 0.8743,
+     "f1": 0.9273,
+     "macro_f1": 0.8574,
+     "edges": 175,
+     "wrong": 2,
+     "unjudged": 14,
+     "questions": 78
+    },
+    "graphify": {
+     "precision": 1.0,
+     "recall": 0.8229,
+     "f1": 0.9028,
+     "macro_f1": 0.8179,
+     "edges": 175,
+     "wrong": 0,
+     "unjudged": 13,
+     "questions": 78
+    }
+   },
+   "paths_valid": {
+    "codaris-v0.4.0": [
+     89,
+     91
+    ],
+    "codaris-v0.4.0 (investigate)": [
+     89,
+     91
+    ],
+    "codegraph": [
+     89,
+     91
+    ],
+    "cbm": [
+     78,
+     91
+    ],
+    "repowise": [
+     81,
+     91
+    ],
+    "graphify": [
+     69,
+     91
+    ]
+   },
+   "latency": {}
+  },
+  "strata": {
+   "unique": {
+    "codaris-v0.4.0": {
+     "precision": 0.9933,
+     "recall": 0.9867,
+     "f1": 0.99,
+     "macro_f1": 0.9893,
+     "edges": 301,
+     "wrong": 2,
+     "unjudged": 1,
+     "questions": 109
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 0.9933,
+     "recall": 0.9867,
+     "f1": 0.99,
+     "macro_f1": 0.9893,
+     "edges": 301,
+     "wrong": 2,
+     "unjudged": 1,
+     "questions": 109
+    },
+    "codegraph": {
+     "precision": 0.9928,
+     "recall": 0.9269,
+     "f1": 0.9587,
+     "macro_f1": 0.9843,
+     "edges": 301,
+     "wrong": 2,
+     "unjudged": 21,
+     "questions": 109
+    },
+    "cbm": {
+     "precision": 0.966,
+     "recall": 0.8605,
+     "f1": 0.9102,
+     "macro_f1": 0.8911,
+     "edges": 301,
+     "wrong": 9,
+     "unjudged": 41,
+     "questions": 109
+    },
+    "repowise": {
+     "precision": 0.9962,
+     "recall": 0.8904,
+     "f1": 0.9403,
+     "macro_f1": 0.9454,
+     "edges": 301,
+     "wrong": 1,
+     "unjudged": 1,
+     "questions": 109
+    },
+    "graphify": {
+     "precision": 0.9858,
+     "recall": 0.6944,
+     "f1": 0.8148,
+     "macro_f1": 0.8133,
+     "edges": 301,
+     "wrong": 3,
+     "unjudged": 1,
+     "questions": 109
+    },
+    "rg": {
+     "precision": 0.6448,
+     "recall": 1.0,
+     "f1": 0.7841,
+     "macro_f1": 0.8299,
+     "edges": 301,
+     "wrong": 168,
+     "unjudged": 50,
+     "questions": 109
+    }
+   },
+   "shared": {
+    "codaris-v0.4.0": {
+     "precision": 1.0,
+     "recall": 0.9878,
+     "f1": 0.9939,
+     "macro_f1": 0.9789,
+     "edges": 164,
+     "wrong": 0,
+     "unjudged": 2,
+     "questions": 49
+    },
+    "codaris-v0.4.0 (inferred only)": {
+     "precision": 1.0,
+     "recall": 0.9878,
+     "f1": 0.9939,
+     "macro_f1": 0.9789,
+     "edges": 164,
+     "wrong": 0,
+     "unjudged": 0,
+     "questions": 49
+    },
+    "codegraph": {
+     "precision": 1.0,
+     "recall": 0.9146,
+     "f1": 0.9554,
+     "macro_f1": 0.8989,
+     "edges": 164,
+     "wrong": 0,
+     "unjudged": 9,
+     "questions": 49
+    },
+    "cbm": {
+     "precision": 0.785,
+     "recall": 0.5183,
+     "f1": 0.6244,
+     "macro_f1": 0.6775,
+     "edges": 164,
+     "wrong": 23,
+     "unjudged": 1,
+     "questions": 49
+    },
+    "repowise": {
+     "precision": 1.0,
+     "recall": 0.939,
+     "f1": 0.9686,
+     "macro_f1": 0.8933,
+     "edges": 164,
+     "wrong": 0,
+     "unjudged": 2,
+     "questions": 49
+    },
+    "graphify": {
+     "precision": 1.0,
+     "recall": 0.4817,
+     "f1": 0.6502,
+     "macro_f1": 0.5923,
+     "edges": 164,
+     "wrong": 0,
+     "unjudged": 0,
+     "questions": 49
+    },
+    "rg": {
+     "precision": 0.0987,
+     "recall": 1.0,
+     "f1": 0.1796,
+     "macro_f1": 0.3194,
+     "edges": 164,
+     "wrong": 1498,
+     "unjudged": 98,
+     "questions": 49
+    }
+   }
+  },
+  "vs_best": {
+   "callers": {
+    "micro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9914,
+     "theirs": 0.9576,
+     "diff": 0.0338,
+     "ci95": [
+      0.0031,
+      0.0695
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9861,
+     "theirs": 0.9578,
+     "diff": 0.0283,
+     "ci95": [
+      -0.0022,
+      0.0593
+     ],
+     "verdict": "tie"
+    },
+    "precision": {
+     "best_rival": "repowise",
+     "ours": 0.9957,
+     "theirs": 0.9976,
+     "diff": -0.0019,
+     "ci95": [
+      -0.0105,
+      0.0056
+     ],
+     "verdict": "tie"
+    },
+    "recall": {
+     "best_rival": "rg",
+     "ours": 0.9871,
+     "theirs": 1.0,
+     "diff": -0.0129,
+     "ci95": [
+      -0.0284,
+      -0.0023
+     ],
+     "verdict": "loss"
+    }
+   },
+   "callers (inferred only)": {
+    "micro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9914,
+     "theirs": 0.9576,
+     "diff": 0.0338,
+     "ci95": [
+      0.0031,
+      0.0695
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9861,
+     "theirs": 0.9578,
+     "diff": 0.0283,
+     "ci95": [
+      -0.0022,
+      0.0593
+     ],
+     "verdict": "tie"
+    },
+    "precision": {
+     "best_rival": "repowise",
+     "ours": 0.9957,
+     "theirs": 0.9976,
+     "diff": -0.0019,
+     "ci95": [
+      -0.0105,
+      0.0056
+     ],
+     "verdict": "tie"
+    },
+    "recall": {
+     "best_rival": "rg",
+     "ours": 0.9871,
+     "theirs": 1.0,
+     "diff": -0.0129,
+     "ci95": [
+      -0.0284,
+      -0.0023
+     ],
+     "verdict": "loss"
+    }
+   },
+   "callees": {
+    "micro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9828,
+     "theirs": 0.9647,
+     "diff": 0.0181,
+     "ci95": [
+      0.0002,
+      0.0415
+     ],
+     "verdict": "win"
+    },
+    "macro_f1": {
+     "best_rival": "codegraph",
+     "ours": 0.9674,
+     "theirs": 0.9261,
+     "diff": 0.0413,
+     "ci95": [
+      0.0037,
+      0.0899
+     ],
+     "verdict": "win"
+    },
+    "precision": {
+     "best_rival": "graphify",
+     "ours": 0.9884,
+     "theirs": 1.0,
+     "diff": -0.0116,
+     "ci95": [
+      -0.0284,
+      0.0
+     ],
+     "verdict": "tie"
+    },
+    "recall": {
+     "best_rival": "codegraph",
+     "ours": 0.9771,
+     "theirs": 0.9371,
+     "diff": 0.04,
+     "ci95": [
+      0.0106,
+      0.0802
+     ],
+     "verdict": "win"
+    }
+   },
+   "paths": {
+    "valid": {
+     "best_rival": "codegraph",
+     "ours": 0.978,
+     "theirs": 0.978,
+     "diff": 0.0,
+     "ci95": [
+      -0.044,
+      0.044
+     ],
+     "verdict": "tie"
+    }
+   },
+   "paths (investigate)": {
+    "valid": {
+     "best_rival": "codegraph",
+     "ours": 0.978,
+     "theirs": 0.978,
+     "diff": 0.0,
+     "ci95": [
+      -0.044,
+      0.044
+     ],
+     "verdict": "tie"
+    }
+   }
+  },
+  "per_repo": {
+   "callers": {
+    "click": {
+     "codaris-v0.4.0": {
+      "precision": 0.9921,
+      "recall": 0.9766,
+      "f1": 0.9843,
+      "macro_f1": 0.9792,
+      "edges": 128,
+      "wrong": 1,
+      "unjudged": 3,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 0.9921,
+      "recall": 0.9766,
+      "f1": 0.9843,
+      "macro_f1": 0.9792,
+      "edges": 128,
+      "wrong": 1,
+      "unjudged": 1,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.8672,
+      "f1": 0.9289,
+      "macro_f1": 0.8858,
+      "edges": 128,
+      "wrong": 0,
+      "unjudged": 10,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.7723,
+      "recall": 0.6094,
+      "f1": 0.6812,
+      "macro_f1": 0.7262,
+      "edges": 128,
+      "wrong": 23,
+      "unjudged": 2,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.9922,
+      "f1": 0.9961,
+      "macro_f1": 0.9964,
+      "edges": 128,
+      "wrong": 0,
+      "unjudged": 3,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 0.9882,
+      "recall": 0.625,
+      "f1": 0.7657,
+      "macro_f1": 0.682,
+      "edges": 128,
+      "wrong": 1,
+      "unjudged": 1,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.2073,
+      "recall": 1.0,
+      "f1": 0.3435,
+      "macro_f1": 0.5949,
+      "edges": 128,
+      "wrong": 497,
+      "unjudged": 61,
+      "questions": 40
+     }
+    },
+    "httpx": {
+     "codaris-v0.4.0": {
+      "precision": 0.9906,
+      "recall": 0.9722,
+      "f1": 0.9813,
+      "macro_f1": 0.9659,
+      "edges": 108,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 0.9906,
+      "recall": 0.9722,
+      "f1": 0.9813,
+      "macro_f1": 0.9659,
+      "edges": 108,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9815,
+      "f1": 0.9907,
+      "macro_f1": 0.9714,
+      "edges": 108,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.9811,
+      "recall": 0.4815,
+      "f1": 0.646,
+      "macro_f1": 0.7419,
+      "edges": 108,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.9815,
+      "f1": 0.9907,
+      "macro_f1": 0.9742,
+      "edges": 108,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 0.9783,
+      "recall": 0.4167,
+      "f1": 0.5844,
+      "macro_f1": 0.6914,
+      "edges": 108,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.1044,
+      "recall": 1.0,
+      "f1": 0.1891,
+      "macro_f1": 0.5857,
+      "edges": 108,
+      "wrong": 926,
+      "unjudged": 37,
+      "questions": 40
+     }
+    },
+    "zustand": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 79,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 79,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9873,
+      "f1": 0.9936,
+      "macro_f1": 0.9947,
+      "edges": 79,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "cbm": {
+      "precision": 0.9444,
+      "recall": 0.8861,
+      "f1": 0.9143,
+      "macro_f1": 0.9001,
+      "edges": 79,
+      "wrong": 4,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "repowise": {
+      "precision": 0.9825,
+      "recall": 0.7215,
+      "f1": 0.832,
+      "macro_f1": 0.796,
+      "edges": 79,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "graphify": {
+      "precision": 0.9811,
+      "recall": 0.6709,
+      "f1": 0.7969,
+      "macro_f1": 0.7157,
+      "edges": 79,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 38
+     },
+     "rg": {
+      "precision": 0.4413,
+      "recall": 1.0,
+      "f1": 0.6124,
+      "macro_f1": 0.8473,
+      "edges": 79,
+      "wrong": 100,
+      "unjudged": 1,
+      "questions": 38
+     }
+    },
+    "pinia": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 150,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 150,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "codegraph": {
+      "precision": 0.985,
+      "recall": 0.8933,
+      "f1": 0.9369,
+      "macro_f1": 0.9811,
+      "edges": 150,
+      "wrong": 2,
+      "unjudged": 20,
+      "questions": 40
+     },
+     "cbm": {
+      "precision": 0.9726,
+      "recall": 0.96,
+      "f1": 0.9663,
+      "macro_f1": 0.9349,
+      "edges": 150,
+      "wrong": 4,
+      "unjudged": 40,
+      "questions": 40
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.88,
+      "f1": 0.9362,
+      "macro_f1": 0.9436,
+      "edges": 150,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.7333,
+      "f1": 0.8462,
+      "macro_f1": 0.8886,
+      "edges": 150,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 40
+     },
+     "rg": {
+      "precision": 0.5153,
+      "recall": 1.0,
+      "f1": 0.6801,
+      "macro_f1": 0.6673,
+      "edges": 150,
+      "wrong": 143,
+      "unjudged": 49,
+      "questions": 40
+     }
+    }
+   },
+   "callees": {
+    "click": {
+     "codaris-v0.4.0": {
+      "precision": 0.9792,
+      "recall": 1.0,
+      "f1": 0.9895,
+      "macro_f1": 0.9833,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 3,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 0.9792,
+      "recall": 1.0,
+      "f1": 0.9895,
+      "macro_f1": 0.9833,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 3,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 0.9778,
+      "recall": 0.9362,
+      "f1": 0.9565,
+      "macro_f1": 0.8762,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 1.0,
+      "recall": 0.9149,
+      "f1": 0.9556,
+      "macro_f1": 0.92,
+      "edges": 47,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 0.9787,
+      "recall": 0.9787,
+      "f1": 0.9787,
+      "macro_f1": 0.9333,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.8085,
+      "f1": 0.8941,
+      "macro_f1": 0.7995,
+      "edges": 47,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 20
+     }
+    },
+    "httpx": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 0.9556,
+      "f1": 0.9773,
+      "macro_f1": 0.95,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 0.9556,
+      "f1": 0.9773,
+      "macro_f1": 0.95,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9111,
+      "f1": 0.9535,
+      "macro_f1": 0.9429,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 1.0,
+      "recall": 0.9556,
+      "f1": 0.9773,
+      "macro_f1": 0.95,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "macro_f1": 1.0,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.8667,
+      "f1": 0.9286,
+      "macro_f1": 0.8762,
+      "edges": 45,
+      "wrong": 0,
+      "unjudged": 0,
+      "questions": 20
+     }
+    },
+    "zustand": {
+     "codaris-v0.4.0": {
+      "precision": 1.0,
+      "recall": 0.9444,
+      "f1": 0.9714,
+      "macro_f1": 0.9365,
+      "edges": 36,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 18
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 1.0,
+      "recall": 0.9444,
+      "f1": 0.9714,
+      "macro_f1": 0.9365,
+      "edges": 36,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 18
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9444,
+      "f1": 0.9714,
+      "macro_f1": 0.9365,
+      "edges": 36,
+      "wrong": 0,
+      "unjudged": 2,
+      "questions": 18
+     },
+     "cbm": {
+      "precision": 0.9429,
+      "recall": 0.9167,
+      "f1": 0.9296,
+      "macro_f1": 0.8086,
+      "edges": 36,
+      "wrong": 2,
+      "unjudged": 1,
+      "questions": 18
+     },
+     "repowise": {
+      "precision": 1.0,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "macro_f1": 0.6865,
+      "edges": 36,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 18
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.6389,
+      "f1": 0.7797,
+      "macro_f1": 0.631,
+      "edges": 36,
+      "wrong": 0,
+      "unjudged": 4,
+      "questions": 18
+     }
+    },
+    "pinia": {
+     "codaris-v0.4.0": {
+      "precision": 0.9792,
+      "recall": 1.0,
+      "f1": 0.9895,
+      "macro_f1": 0.9967,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 9,
+      "questions": 20
+     },
+     "codaris-v0.4.0 (inferred only)": {
+      "precision": 0.9792,
+      "recall": 1.0,
+      "f1": 0.9895,
+      "macro_f1": 0.9967,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 9,
+      "questions": 20
+     },
+     "codegraph": {
+      "precision": 1.0,
+      "recall": 0.9574,
+      "f1": 0.9783,
+      "macro_f1": 0.95,
+      "edges": 47,
+      "wrong": 0,
+      "unjudged": 6,
+      "questions": 20
+     },
+     "cbm": {
+      "precision": 0.8491,
+      "recall": 0.9574,
+      "f1": 0.9,
+      "macro_f1": 0.8806,
+      "edges": 47,
+      "wrong": 8,
+      "unjudged": 0,
+      "questions": 20
+     },
+     "repowise": {
+      "precision": 0.9744,
+      "recall": 0.8085,
+      "f1": 0.8837,
+      "macro_f1": 0.7929,
+      "edges": 47,
+      "wrong": 1,
+      "unjudged": 8,
+      "questions": 20
+     },
+     "graphify": {
+      "precision": 1.0,
+      "recall": 0.9362,
+      "f1": 0.967,
+      "macro_f1": 0.9462,
+      "edges": 47,
+      "wrong": 0,
+      "unjudged": 7,
+      "questions": 20
+     }
+    }
+   },
+   "paths": {
+    "click": {
+     "codaris-v0.4.0": {
+      "valid": 25
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 25
+     },
+     "codegraph": {
+      "valid": 23,
+      "none": 2
+     },
+     "cbm": {
+      "valid": 23,
+      "none": 2
+     },
+     "repowise": {
+      "valid": 25
+     },
+     "graphify": {
+      "valid": 21,
+      "none": 4
+     }
+    },
+    "httpx": {
+     "codaris-v0.4.0": {
+      "bad hop": 1,
+      "valid": 23,
+      "none": 1
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "bad hop": 1,
+      "valid": 23,
+      "none": 1
+     },
+     "codegraph": {
+      "valid": 25
+     },
+     "cbm": {
+      "bad hop": 1,
+      "valid": 20,
+      "none": 4
+     },
+     "repowise": {
+      "valid": 25
+     },
+     "graphify": {
+      "bad hop": 1,
+      "none": 7,
+      "valid": 17
+     }
+    },
+    "zustand": {
+     "codaris-v0.4.0": {
+      "valid": 22
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 22
+     },
+     "codegraph": {
+      "valid": 22
+     },
+     "cbm": {
+      "none": 6,
+      "valid": 16
+     },
+     "repowise": {
+      "valid": 20,
+      "none": 2
+     },
+     "graphify": {
+      "none": 8,
+      "valid": 14
+     }
+    },
+    "pinia": {
+     "codaris-v0.4.0": {
+      "valid": 19
+     },
+     "codaris-v0.4.0 (investigate)": {
+      "valid": 19
+     },
+     "codegraph": {
+      "valid": 19
+     },
+     "cbm": {
+      "valid": 19
+     },
+     "repowise": {
+      "none": 8,
+      "valid": 11
+     },
+     "graphify": {
+      "valid": 17,
+      "none": 2
+     }
+    }
+   },
+   "latency": {}
+  }
+ }
+}

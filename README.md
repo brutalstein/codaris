@@ -231,7 +231,7 @@ Every raw run — including aborted trials and negative results — is committed
 | :--- | :--- | :--- |
 | `codaris context "<task>"` | `codaris_context` | Task-routed definitions, call sites, tests, or bug-report suspects within a token budget (EN/TR intents) |
 | `codaris locate <report \| ->` | *(included in `codaris_context`)* | Ranked suspect functions for a pasted bug report with reasons & relations |
-| `codaris trace <rel> <sym>` | `codaris_trace` | Static `callers`, `callees`, `references`, `implementations`, `impact`, or `path` (TS/JS/Python; `inferred`/`possible`/`unresolved`) |
+| `codaris trace <rel> <sym>` | `codaris_trace` | Static `callers`, `callees`, `references`, `implementations`, `impact`, or `path` (TS/JS/Python/Rust/Go; `inferred`/`possible`/`unresolved`) |
 | `codaris investigate ...` | `codaris_investigate` | Multi-hop chains (`--from`/`--to` or plain question) with hash-checked step lines |
 | `codaris architecture [target]` | `codaris_architecture` | Project parts, packages, entry points, interfaces, import edges, and dependency cycles |
 | `codaris look <owner/name>` | `repo` param on 9 tools | Shallow-clone, index, map, and query any GitHub repository locally (`--update`, `--remove`) |
@@ -254,7 +254,7 @@ codaris/
 ├── crates/
 │   ├── codaris-core/        # Cross-platform OS layer (platform.rs), project root, 0700 storage, redaction, scan policy
 │   ├── codaris-syntax/      # Bounded 9-language Tree-sitter definition extraction & local Rust receiver hints
-│   ├── codaris-semantics/   # Pure, zero-I/O demand-driven static binder for TypeScript, JavaScript & Python
+│   ├── codaris-semantics/   # Pure, zero-I/O demand-driven static binder for TypeScript, JavaScript, Python, Rust & Go
 │   ├── codaris-index/       # Parallel SQLite FTS5 + BLAKE3 cache, ranker, embeddings, modular context/ & cached architecture/
 │   ├── codaris-relations/   # Static trace/investigate walker + explicit SCIP protobuf & captured-LSP graph adapters
 │   ├── codaris-watch/       # Native OS filesystem watcher (ReadDirectoryChangesW / FSEvents / excluded-dir inotify)

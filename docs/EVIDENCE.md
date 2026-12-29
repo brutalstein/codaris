@@ -296,8 +296,9 @@ Live comparison of 2026-12-28 against the same sessions without hooks
 
 ## Not done
 
-- Typed relationships beyond TypeScript, JavaScript and Python. Those three are bound to definitions and were checked against compilers on 32 held-out
-  repositories ([results](../validation/results/20261225-semantic-relations/NOTE.md)); Rust keeps its name-based rules, C++ and others are not checked.
+- Typed relationships beyond TypeScript, JavaScript, Python, Rust and Go. The first three are bound to definitions and were checked against compilers on 32 held-out
+  repositories ([results](../validation/results/20261225-semantic-relations/NOTE.md)); `codaris_trace` binds Rust and Go too, `codaris_context` and
+  `codaris_investigate` do not, C++ and others are not checked.
 - Windows 10, and a remote (non-loopback) SMB file server.
 - Authenticode signing (no certificate was purchased).
 - Token savings for non-navigation tasks and for models other than Haiku.

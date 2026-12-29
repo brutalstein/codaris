@@ -1,0 +1,7347 @@
+{
+ "kind": "linux speed",
+ "label": "v0.4.0",
+ "seed": 20261229,
+ "codaris_sha256": "483958c4f66195d2bc59c7fd176efc6748139302bbbb6dd5d7b3d8639562e016",
+ "machine": {
+  "cores": 4,
+  "kernel": "6.18.44-fc-v5796"
+ },
+ "definitions": {
+  "cold": "new process, no tool state, file contents in the page cache",
+  "ratio": "codaris / rival, geometric mean of per-question median ratios, 95% bootstrap CI; above 1 = codaris slower",
+  "hit": "the answer names a file in which ctags finds the definition",
+  "foreign_cores": "CPU use of processes that are not ours, averaged over the block"
+ },
+ "dev": {
+  "repos": [
+   "requests",
+   "ripgrep",
+   "hono"
+  ],
+  "errors": {},
+  "load": {
+   "blocks": 183,
+   "contaminated": 5,
+   "repeated": 10,
+   "max_foreign_cores": 1.143
+  },
+  "cold_index": {
+   "requests": {
+    "codaris-v0.4.0": {
+     "ms": 70.4,
+     "min_ms": 69.3,
+     "max_ms": 74.5,
+     "cpu_ms": 104,
+     "peak_rss_mb": 30.2,
+     "disk_mb": 1.75
+    },
+    "codegraph": {
+     "ms": 969.6,
+     "min_ms": 962.5,
+     "max_ms": 984.9,
+     "cpu_ms": 1639,
+     "peak_rss_mb": 274.1,
+     "disk_mb": 3.44
+    },
+    "cbm": {
+     "ms": 1235.4,
+     "min_ms": 1233.5,
+     "max_ms": 1239.5,
+     "cpu_ms": 239,
+     "peak_rss_mb": 129.1,
+     "disk_mb": 9.03
+    },
+    "cbm-daemon": {
+     "ms": 1249.2,
+     "min_ms": 1249.0,
+     "max_ms": 1254.6,
+     "cpu_ms": 250,
+     "peak_rss_mb": 175.9,
+     "disk_mb": 9.04
+    },
+    "repowise": {
+     "ms": 8721.7,
+     "min_ms": 8713.7,
+     "max_ms": 8782.7,
+     "cpu_ms": 9234,
+     "peak_rss_mb": 461.3,
+     "disk_mb": 13.39
+    },
+    "graphify": {
+     "ms": 1765.0,
+     "min_ms": 1732.9,
+     "max_ms": 1768.8,
+     "cpu_ms": 2100,
+     "peak_rss_mb": 90.6,
+     "disk_mb": 3.2
+    }
+   },
+   "ripgrep": {
+    "codaris-v0.4.0": {
+     "ms": 252.3,
+     "min_ms": 251.7,
+     "max_ms": 260.9,
+     "cpu_ms": 459,
+     "peak_rss_mb": 39.9,
+     "disk_mb": 7.24
+    },
+    "codegraph": {
+     "ms": 2374.4,
+     "min_ms": 2315.4,
+     "max_ms": 2429.5,
+     "cpu_ms": 5152,
+     "peak_rss_mb": 462.5,
+     "disk_mb": 16.68
+    },
+    "cbm": {
+     "ms": 2494.1,
+     "min_ms": 2247.0,
+     "max_ms": 2498.3,
+     "cpu_ms": 249,
+     "peak_rss_mb": 199.3,
+     "disk_mb": 22.9
+    },
+    "cbm-daemon": {
+     "ms": 2246.1,
+     "min_ms": 2244.5,
+     "max_ms": 2248.5,
+     "cpu_ms": 245,
+     "peak_rss_mb": 184.5,
+     "disk_mb": 22.91
+    },
+    "repowise": {
+     "ms": 17918.0,
+     "min_ms": 17695.4,
+     "max_ms": 18062.0,
+     "cpu_ms": 20691,
+     "peak_rss_mb": 695.6,
+     "disk_mb": 43.61
+    },
+    "graphify": {
+     "ms": 2218.7,
+     "min_ms": 2184.8,
+     "max_ms": 2361.6,
+     "cpu_ms": 3560,
+     "peak_rss_mb": 325.6,
+     "disk_mb": 9.86
+    }
+   },
+   "hono": {
+    "codaris-v0.4.0": {
+     "ms": 395.5,
+     "min_ms": 395.1,
+     "max_ms": 477.6,
+     "cpu_ms": 969,
+     "peak_rss_mb": 45.4,
+     "disk_mb": 8.47
+    },
+    "codegraph": {
+     "ms": 3944.6,
+     "min_ms": 3925.0,
+     "max_ms": 4075.3,
+     "cpu_ms": 9931,
+     "peak_rss_mb": 552.7,
+     "disk_mb": 30.02
+    },
+    "cbm": {
+     "ms": 2504.1,
+     "min_ms": 2247.7,
+     "max_ms": 2574.5,
+     "cpu_ms": 257,
+     "peak_rss_mb": 178.7,
+     "disk_mb": 15.04
+    },
+    "cbm-daemon": {
+     "ms": 2000.7,
+     "min_ms": 1995.5,
+     "max_ms": 2251.5,
+     "cpu_ms": 249,
+     "peak_rss_mb": 185.5,
+     "disk_mb": 15.05
+    }
+   }
+  },
+  "cold_index_ratio_codaris_over": {
+   "codegraph": {
+    "repos": 3,
+    "ms": {
+     "ratio": 0.0918,
+     "ci": [
+      0.0726,
+      0.1063
+     ]
+    },
+    "peak_rss_mb": {
+     "ratio": 0.0921,
+     "ci": [
+      0.0821,
+      0.1102
+     ]
+    },
+    "disk_mb": {
+     "ratio": 0.3964,
+     "ci": [
+      0.2821,
+      0.5087
+     ]
+    }
+   },
+   "cbm": {
+    "repos": 3,
+    "ms": {
+     "ratio": 0.0969,
+     "ci": [
+      0.057,
+      0.1579
+     ]
+    },
+    "peak_rss_mb": {
+     "ratio": 0.2283,
+     "ci": [
+      0.2002,
+      0.2541
+     ]
+    },
+    "disk_mb": {
+     "ratio": 0.3256,
+     "ci": [
+      0.1938,
+      0.5632
+     ]
+    }
+   },
+   "cbm-daemon": {
+    "repos": 3,
+    "ms": {
+     "ratio": 0.1078,
+     "ci": [
+      0.0564,
+      0.1977
+     ]
+    },
+    "peak_rss_mb": {
+     "ratio": 0.2087,
+     "ci": [
+      0.1717,
+      0.2447
+     ]
+    },
+    "disk_mb": {
+     "ratio": 0.3253,
+     "ci": [
+      0.1936,
+      0.5628
+     ]
+    }
+   },
+   "repowise": {
+    "repos": 2,
+    "ms": {
+     "ratio": 0.0107,
+     "ci": [
+      0.0081,
+      0.0141
+     ]
+    },
+    "peak_rss_mb": {
+     "ratio": 0.0613,
+     "ci": [
+      0.0574,
+      0.0655
+     ]
+    },
+    "disk_mb": {
+     "ratio": 0.1473,
+     "ci": [
+      0.1307,
+      0.166
+     ]
+    }
+   },
+   "graphify": {
+    "repos": 2,
+    "ms": {
+     "ratio": 0.0673,
+     "ci": [
+      0.0399,
+      0.1137
+     ]
+    },
+    "peak_rss_mb": {
+     "ratio": 0.2021,
+     "ci": [
+      0.1225,
+      0.3333
+     ]
+    },
+    "disk_mb": {
+     "ratio": 0.6337,
+     "ci": [
+      0.5469,
+      0.7343
+     ]
+    }
+   }
+  },
+  "cli": {
+   "table": {
+    "codaris search": {
+     "n": 135,
+     "p50": 8.695,
+     "p95": 16.395,
+     "p99": 17.268,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 782,
+     "p50_by_repo": {
+      "requests": 6.57,
+      "ripgrep": 8.7,
+      "hono": 14.16
+     }
+    },
+    "codaris find-symbol": {
+     "n": 135,
+     "p50": 6.046,
+     "p95": 8.377,
+     "p99": 9.341,
+     "hit_rate": 0.956,
+     "errors": 0,
+     "median_bytes": 98,
+     "p50_by_repo": {
+      "requests": 4.21,
+      "ripgrep": 6.05,
+      "hono": 7.93
+     }
+    },
+    "codegraph query": {
+     "n": 135,
+     "p50": 88.414,
+     "p95": 95.467,
+     "p99": 101.02,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 349,
+     "p50_by_repo": {
+      "requests": 83.87,
+      "ripgrep": 91.24,
+      "hono": 88.89
+     }
+    },
+    "cbm search_graph": {
+     "n": 135,
+     "p50": 743.493,
+     "p95": 748.153,
+     "p99": 808.388,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 209,
+     "p50_by_repo": {
+      "requests": 738.32,
+      "ripgrep": 743.85,
+      "hono": 745.15
+     }
+    },
+    "cbm-daemon search_graph": {
+     "n": 90,
+     "p50": 494.702,
+     "p95": 502.239,
+     "p99": 577.4,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 209.0,
+     "p50_by_repo": {
+      "requests": 497.4,
+      "ripgrep": 492.41
+     }
+    },
+    "rg": {
+     "n": 90,
+     "p50": 5.293,
+     "p95": 6.302,
+     "p99": 6.672,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 394.0,
+     "p50_by_repo": {
+      "requests": 5.2,
+      "ripgrep": 5.4
+     }
+    },
+    "git grep": {
+     "n": 90,
+     "p50": 3.112,
+     "p95": 4.05,
+     "p99": 4.694,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 384.0,
+     "p50_by_repo": {
+      "requests": 3.54,
+      "ripgrep": 2.73
+     }
+    },
+    "ast-grep": {
+     "n": 90,
+     "p50": 55.379,
+     "p95": 82.476,
+     "p99": 86.541,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 2278.5,
+     "p50_by_repo": {
+      "requests": 26.05,
+      "ripgrep": 79.95
+     }
+    }
+   },
+   "ratio_codaris_over": {
+    "codaris find-symbol": {
+     "codegraph query": {
+      "questions": 45,
+      "ratio": 0.067,
+      "ci": [
+       0.0627,
+       0.0717
+      ]
+     },
+     "cbm search_graph": {
+      "questions": 45,
+      "ratio": 0.008,
+      "ci": [
+       0.0074,
+       0.0085
+      ]
+     },
+     "cbm-daemon search_graph": {
+      "questions": 30,
+      "ratio": 0.0103,
+      "ci": [
+       0.0096,
+       0.011
+      ]
+     },
+     "rg": {
+      "questions": 30,
+      "ratio": 0.9572,
+      "ci": [
+       0.8996,
+       1.0155
+      ]
+     },
+     "git grep": {
+      "questions": 30,
+      "ratio": 1.6245,
+      "ci": [
+       1.4381,
+       1.8178
+      ]
+     },
+     "ast-grep": {
+      "questions": 30,
+      "ratio": 0.1113,
+      "ci": [
+       0.0972,
+       0.1281
+      ]
+     }
+    },
+    "codaris search": {
+     "codegraph query": {
+      "questions": 45,
+      "ratio": 0.1076,
+      "ci": [
+       0.0988,
+       0.1173
+      ]
+     },
+     "cbm search_graph": {
+      "questions": 45,
+      "ratio": 0.0128,
+      "ci": [
+       0.0117,
+       0.014
+      ]
+     },
+     "cbm-daemon search_graph": {
+      "questions": 30,
+      "ratio": 0.0157,
+      "ci": [
+       0.0147,
+       0.0166
+      ]
+     },
+     "rg": {
+      "questions": 30,
+      "ratio": 1.46,
+      "ci": [
+       1.3817,
+       1.5439
+      ]
+     },
+     "git grep": {
+      "questions": 30,
+      "ratio": 2.4777,
+      "ci": [
+       2.2248,
+       2.7443
+      ]
+     },
+     "ast-grep": {
+      "questions": 30,
+      "ratio": 0.1697,
+      "ci": [
+       0.1447,
+       0.1994
+      ]
+     }
+    }
+   }
+  },
+  "mcp": {
+   "table": {
+    "codaris mcp find_symbol": {
+     "n": 135,
+     "p50": 0.202,
+     "p95": 0.388,
+     "p99": 0.479,
+     "hit_rate": 0.956,
+     "errors": 0,
+     "median_bytes": 404,
+     "p50_by_repo": {
+      "requests": 0.19,
+      "ripgrep": 0.25,
+      "hono": 0.2
+     }
+    },
+    "codaris mcp search": {
+     "n": 135,
+     "p50": 1.335,
+     "p95": 6.195,
+     "p99": 6.68,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 1690,
+     "p50_by_repo": {
+      "requests": 0.66,
+      "ripgrep": 0.72,
+      "hono": 4.08
+     }
+    },
+    "codaris mcp rank": {
+     "n": 135,
+     "p50": 3.491,
+     "p95": 7.115,
+     "p99": 7.581,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 1899,
+     "p50_by_repo": {
+      "requests": 3.29,
+      "ripgrep": 5.28,
+      "hono": 3.4
+     }
+    },
+    "codaris mcp context": {
+     "n": 135,
+     "p50": 2.078,
+     "p95": 12.183,
+     "p99": 19.761,
+     "hit_rate": 1.0,
+     "errors": 0,
+     "median_bytes": 1066,
+     "p50_by_repo": {
+      "requests": 2.16,
+      "ripgrep": 2.83,
+      "hono": 1.21
+     }
+    },
+    "codegraph mcp search": {
+     "n": 135,
+     "p50": 1.244,
+     "p95": 2.37,
+     "p99": 3.829,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 332,
+     "p50_by_repo": {
+      "requests": 1.08,
+      "ripgrep": 1.41,
+      "hono": 1.24
+     }
+    },
+    "codegraph mcp explore": {
+     "n": 135,
+     "p50": 3.376,
+     "p95": 18.305,
+     "p99": 110.762,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 1292,
+     "p50_by_repo": {
+      "requests": 2.02,
+      "ripgrep": 4.71,
+      "hono": 3.63
+     }
+    },
+    "cbm mcp search_graph name": {
+     "n": 135,
+     "p50": 12.236,
+     "p95": 13.097,
+     "p99": 13.613,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 208,
+     "p50_by_repo": {
+      "requests": 12.24,
+      "ripgrep": 12.14,
+      "hono": 12.45
+     }
+    },
+    "cbm mcp search_graph query": {
+     "n": 135,
+     "p50": 13.761,
+     "p95": 14.534,
+     "p99": 15.479,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 350,
+     "p50_by_repo": {
+      "requests": 12.68,
+      "ripgrep": 13.83,
+      "hono": 14.16
+     }
+    },
+    "cbm mcp search_code": {
+     "n": 135,
+     "p50": 14.946,
+     "p95": 17.27,
+     "p99": 18.054,
+     "hit_rate": 0.978,
+     "errors": 0,
+     "median_bytes": 839,
+     "p50_by_repo": {
+      "requests": 13.49,
+      "ripgrep": 14.9,
+      "hono": 16.34
+     }
+    }
+   },
+   "ratio_codaris_over": {
+    "codaris mcp find_symbol": {
+     "codegraph mcp search": {
+      "questions": 45,
+      "ratio": 0.1646,
+      "ci": [
+       0.155,
+       0.1741
+      ]
+     },
+     "codegraph mcp explore": {
+      "questions": 45,
+      "ratio": 0.0631,
+      "ci": [
+       0.0522,
+       0.0745
+      ]
+     },
+     "cbm mcp search_graph name": {
+      "questions": 45,
+      "ratio": 0.017,
+      "ci": [
+       0.0159,
+       0.0182
+      ]
+     },
+     "cbm mcp search_graph query": {
+      "questions": 45,
+      "ratio": 0.0154,
+      "ci": [
+       0.0144,
+       0.0164
+      ]
+     },
+     "cbm mcp search_code": {
+      "questions": 45,
+      "ratio": 0.0139,
+      "ci": [
+       0.0131,
+       0.0149
+      ]
+     }
+    },
+    "codaris mcp search": {
+     "codegraph mcp search": {
+      "questions": 45,
+      "ratio": 1.0474,
+      "ci": [
+       0.7919,
+       1.3897
+      ]
+     },
+     "codegraph mcp explore": {
+      "questions": 45,
+      "ratio": 0.4013,
+      "ci": [
+       0.2871,
+       0.5507
+      ]
+     },
+     "cbm mcp search_graph name": {
+      "questions": 45,
+      "ratio": 0.1081,
+      "ci": [
+       0.0817,
+       0.1428
+      ]
+     },
+     "cbm mcp search_graph query": {
+      "questions": 45,
+      "ratio": 0.0977,
+      "ci": [
+       0.0744,
+       0.1282
+      ]
+     },
+     "cbm mcp search_code": {
+      "questions": 45,
+      "ratio": 0.0887,
+      "ci": [
+       0.068,
+       0.1156
+      ]
+     }
+    },
+    "codaris mcp rank": {
+     "codegraph mcp search": {
+      "questions": 45,
+      "ratio": 2.9728,
+      "ci": [
+       2.6193,
+       3.3247
+      ]
+     },
+     "codegraph mcp explore": {
+      "questions": 45,
+      "ratio": 1.1389,
+      "ci": [
+       0.9126,
+       1.3849
+      ]
+     },
+     "cbm mcp search_graph name": {
+      "questions": 45,
+      "ratio": 0.3068,
+      "ci": [
+       0.2696,
+       0.3443
+      ]
+     },
+     "cbm mcp search_graph query": {
+      "questions": 45,
+      "ratio": 0.2774,
+      "ci": [
+       0.243,
+       0.3104
+      ]
+     },
+     "cbm mcp search_code": {
+      "questions": 45,
+      "ratio": 0.2518,
+      "ci": [
+       0.2204,
+       0.2827
+      ]
+     }
+    },
+    "codaris mcp context": {
+     "codegraph mcp search": {
+      "questions": 45,
+      "ratio": 1.5622,
+      "ci": [
+       1.2847,
+       1.8956
+      ]
+     },
+     "codegraph mcp explore": {
+      "questions": 45,
+      "ratio": 0.5985,
+      "ci": [
+       0.4793,
+       0.7406
+      ]
+     },
+     "cbm mcp search_graph name": {
+      "questions": 45,
+      "ratio": 0.1612,
+      "ci": [
+       0.1301,
+       0.2006
+      ]
+     },
+     "cbm mcp search_graph query": {
+      "questions": 45,
+      "ratio": 0.1458,
+      "ci": [
+       0.1176,
+       0.1807
+      ]
+     },
+     "cbm mcp search_code": {
+      "questions": 45,
+      "ratio": 0.1323,
+      "ci": [
+       0.1065,
+       0.1635
+      ]
+     }
+    }
+   },
+   "servers": {
+    "requests": {
+     "codaris-v0.4.0": {
+      "init_ms": 1.94,
+      "first_answer_ms": 6.52,
+      "rss": 28.2,
+      "pss": 24.5,
+      "processes": 1
+     },
+     "codegraph": {
+      "init_ms": 92.0,
+      "first_answer_ms": 416.54,
+      "rss": 318.0,
+      "pss": 186.9,
+      "processes": 4
+     },
+     "cbm": {
+      "init_ms": 507.58,
+      "first_answer_ms": 520.59,
+      "rss": 33.3,
+      "pss": 26.8,
+      "processes": 2
+     }
+    },
+    "ripgrep": {
+     "codaris-v0.4.0": {
+      "init_ms": 1.98,
+      "first_answer_ms": 9.84,
+      "rss": 26.2,
+      "pss": 23.5,
+      "processes": 1
+     },
+     "codegraph": {
+      "init_ms": 102.6,
+      "first_answer_ms": 470.49,
+      "rss": 444.0,
+      "pss": 284.0,
+      "processes": 4
+     },
+     "cbm": {
+      "init_ms": 508.95,
+      "first_answer_ms": 521.46,
+      "rss": 34.3,
+      "pss": 27.8,
+      "processes": 2
+     }
+    },
+    "hono": {
+     "codaris-v0.4.0": {
+      "init_ms": 1.93,
+      "first_answer_ms": 15.84,
+      "rss": 50.5,
+      "pss": 43.8,
+      "processes": 1
+     },
+     "codegraph": {
+      "init_ms": 93.34,
+      "first_answer_ms": 482.75,
+      "rss": 431.0,
+      "pss": 283.2,
+      "processes": 4
+     },
+     "cbm": {
+      "init_ms": 521.01,
+      "first_answer_ms": 534.15,
+      "rss": 35.6,
+      "pss": 28.9,
+      "processes": 2
+     }
+    }
+   }
+  },
+  "incremental": {
+   "by_repo": {
+    "codaris cli": {
+     "requests": {
+      "median_ms": 10.1,
+      "max_ms": 10.4,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 13.1,
+      "max_ms": 18.7,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "hono": {
+      "median_ms": 16.7,
+      "max_ms": 17.5,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "codaris mcp": {
+     "requests": {
+      "median_ms": 7.2,
+      "max_ms": 7.8,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 8.6,
+      "max_ms": 8.7,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "hono": {
+      "median_ms": 10.1,
+      "max_ms": 10.5,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "codegraph cli": {
+     "requests": {
+      "median_ms": 581.7,
+      "max_ms": 586.8,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 680.6,
+      "max_ms": 687.7,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "hono": {
+      "median_ms": 933.3,
+      "max_ms": 1000.1,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "codegraph mcp": {
+     "requests": {
+      "median_ms": 337.0,
+      "max_ms": 358.3,
+      "found": "5/5",
+      "first_answer_right": 0
+     },
+     "ripgrep": {
+      "median_ms": 337.2,
+      "max_ms": 356.2,
+      "found": "5/5",
+      "first_answer_right": 0
+     },
+     "hono": {
+      "median_ms": 442.2,
+      "max_ms": 458.5,
+      "found": "5/5",
+      "first_answer_right": 0
+     }
+    },
+    "cbm cli": {
+     "requests": {
+      "median_ms": 2244.4,
+      "max_ms": 2987.6,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 3989.1,
+      "max_ms": 3993.3,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "hono": {
+      "median_ms": 3247.5,
+      "max_ms": 3344.2,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "cbm mcp": {
+     "requests": {
+      "median_ms": 889.4,
+      "max_ms": 896.2,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 1724.4,
+      "max_ms": 1787.3,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "hono": {
+      "median_ms": 1682.7,
+      "max_ms": 1742.8,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "cbm-daemon cli": {
+     "requests": {
+      "median_ms": 1744.7,
+      "max_ms": 1745.0,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 2486.2,
+      "max_ms": 2737.2,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "rg cli": {
+     "requests": {
+      "median_ms": 5.6,
+      "max_ms": 6.8,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 5.6,
+      "max_ms": 6.0,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "git-grep cli": {
+     "requests": {
+      "median_ms": 4.1,
+      "max_ms": 4.5,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 2.9,
+      "max_ms": 3.1,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    },
+    "ast-grep cli": {
+     "requests": {
+      "median_ms": 28.0,
+      "max_ms": 33.1,
+      "found": "5/5",
+      "first_answer_right": 5
+     },
+     "ripgrep": {
+      "median_ms": 79.0,
+      "max_ms": 80.9,
+      "found": "5/5",
+      "first_answer_right": 5
+     }
+    }
+   },
+   "pooled_median_ms": {
+    "codaris cli": 13.1,
+    "codaris mcp": 8.6,
+    "codegraph cli": 680.6,
+    "codegraph mcp": 337.2,
+    "cbm cli": 3247.5,
+    "cbm mcp": 1682.7,
+    "cbm-daemon cli": 2115.4,
+    "rg cli": 5.6,
+    "git-grep cli": 3.5,
+    "ast-grep cli": 53.5
+   },
+   "ratio_codaris_over": {
+    "codaris cli": {
+     "codegraph cli": {
+      "ratio": 0.0182,
+      "ci": [
+       0.0174,
+       0.0192
+      ]
+     },
+     "codegraph mcp": {
+      "ratio": 0.0353,
+      "ci": [
+       0.0301,
+       0.0388
+      ]
+     },
+     "cbm cli": {
+      "ratio": 0.0042,
+      "ci": [
+       0.0033,
+       0.0052
+      ]
+     },
+     "cbm mcp": {
+      "ratio": 0.0095,
+      "ci": [
+       0.0076,
+       0.0114
+      ]
+     },
+     "cbm-daemon cli": {
+      "ratio": 0.0055,
+      "ci": [
+       0.0053,
+       0.0058
+      ]
+     },
+     "rg cli": {
+      "ratio": 2.0619,
+      "ci": [
+       1.8191,
+       2.3372
+      ]
+     },
+     "git-grep cli": {
+      "ratio": 3.3253,
+      "ci": [
+       2.445,
+       4.5226
+      ]
+     },
+     "ast-grep cli": {
+      "ratio": 0.245,
+      "ci": [
+       0.1658,
+       0.362
+      ]
+     }
+    },
+    "codaris mcp": {
+     "codegraph cli": {
+      "ratio": 0.0119,
+      "ci": [
+       0.0109,
+       0.0126
+      ]
+     },
+     "codegraph mcp": {
+      "ratio": 0.0232,
+      "ci": [
+       0.0214,
+       0.0254
+      ]
+     },
+     "cbm cli": {
+      "ratio": 0.0028,
+      "ci": [
+       0.0021,
+       0.0032
+      ]
+     },
+     "cbm mcp": {
+      "ratio": 0.0062,
+      "ci": [
+       0.005,
+       0.0081
+      ]
+     },
+     "cbm-daemon cli": {
+      "ratio": 0.0038,
+      "ci": [
+       0.0034,
+       0.0041
+      ]
+     },
+     "rg cli": {
+      "ratio": 1.4065,
+      "ci": [
+       1.2955,
+       1.527
+      ]
+     },
+     "git-grep cli": {
+      "ratio": 2.2682,
+      "ci": [
+       1.7412,
+       2.9547
+      ]
+     },
+     "ast-grep cli": {
+      "ratio": 0.1671,
+      "ci": [
+       0.1083,
+       0.2578
+      ]
+     }
+    }
+   }
+  },
+  "codaris_cold_process": {
+   "requests": {
+    "plain": {
+     "spawn floor (true)": {
+      "ms": 0.929,
+      "user_ms": 0.821,
+      "sys_ms": 0.0
+     },
+     "version": {
+      "ms": 1.359,
+      "user_ms": 1.28,
+      "sys_ms": 0.0
+     },
+     "find-symbol": {
+      "ms": 4.161,
+      "user_ms": 4.348,
+      "sys_ms": 0.0
+     },
+     "search": {
+      "ms": 6.958,
+      "user_ms": 3.688,
+      "sys_ms": 3.49
+     },
+     "find-symbol 1 core": {
+      "ms": 4.046,
+      "user_ms": 3.823,
+      "sys_ms": 0.0
+     }
+    },
+    "strace": {
+     "find-symbol": {
+      "syscalls": 858,
+      "top": {
+       "statx": 214,
+       "readlink": 80,
+       "openat": 44,
+       "getdents64": 42,
+       "fstat": 41,
+       "close": 39,
+       "read": 39,
+       "mmap": 38
+      },
+      "project_files_opened": 3,
+      "project_bytes_read": 21825,
+      "share_before_tree": 0.199,
+      "share_tree_walk_and_read": 0.787
+     },
+     "search": {
+      "syscalls": 1049,
+      "top": {
+       "statx": 236,
+       "readlink": 178,
+       "read": 65,
+       "openat": 56,
+       "close": 51,
+       "fstat": 43,
+       "getdents64": 42,
+       "mmap": 39
+      },
+      "project_files_opened": 12,
+      "project_bytes_read": 339873,
+      "share_before_tree": 0.117,
+      "share_tree_walk_and_read": 0.859
+     }
+    },
+    "mean_cpu": {
+     "spawn floor (true)": {
+      "user_ms": 0.82,
+      "sys_ms": 0.05
+     },
+     "version": {
+      "user_ms": 1.04,
+      "sys_ms": 0.27
+     },
+     "find-symbol": {
+      "user_ms": 3.13,
+      "sys_ms": 1.27
+     },
+     "search": {
+      "user_ms": 4.48,
+      "sys_ms": 2.68
+     },
+     "find-symbol 1 core": {
+      "user_ms": 2.53,
+      "sys_ms": 1.36
+     }
+    }
+   },
+   "ripgrep": {
+    "plain": {
+     "spawn floor (true)": {
+      "ms": 1.11,
+      "user_ms": 0.948,
+      "sys_ms": 0.0
+     },
+     "version": {
+      "ms": 1.503,
+      "user_ms": 1.345,
+      "sys_ms": 0.0
+     },
+     "find-symbol": {
+      "ms": 6.038,
+      "user_ms": 3.107,
+      "sys_ms": 3.11
+     },
+     "search": {
+      "ms": 8.497,
+      "user_ms": 4.215,
+      "sys_ms": 4.281
+     },
+     "find-symbol 1 core": {
+      "ms": 5.489,
+      "user_ms": 5.053,
+      "sys_ms": 0.0
+     }
+    },
+    "strace": {
+     "find-symbol": {
+      "syscalls": 1340,
+      "top": {
+       "statx": 466,
+       "getdents64": 118,
+       "openat": 90,
+       "close": 85,
+       "readlink": 82,
+       "fstat": 79,
+       "read": 53,
+       "mmap": 35
+      },
+      "project_files_opened": 3,
+      "project_bytes_read": 43936,
+      "share_before_tree": 0.117,
+      "share_tree_walk_and_read": 0.868
+     },
+     "search": {
+      "syscalls": 1355,
+      "top": {
+       "statx": 468,
+       "getdents64": 118,
+       "openat": 91,
+       "close": 86,
+       "fstat": 81,
+       "readlink": 72,
+       "read": 55,
+       "mmap": 36
+      },
+      "project_files_opened": 4,
+      "project_bytes_read": 85220,
+      "share_before_tree": 0.1,
+      "share_tree_walk_and_read": 0.884
+     }
+    },
+    "mean_cpu": {
+     "spawn floor (true)": {
+      "user_ms": 0.87,
+      "sys_ms": 0.1
+     },
+     "version": {
+      "user_ms": 1.05,
+      "sys_ms": 0.35
+     },
+     "find-symbol": {
+      "user_ms": 3.31,
+      "sys_ms": 2.91
+     },
+     "search": {
+      "user_ms": 4.18,
+      "sys_ms": 4.36
+     },
+     "find-symbol 1 core": {
+      "user_ms": 3.29,
+      "sys_ms": 2.02
+     }
+    }
+   },
+   "hono": {
+    "plain": {
+     "spawn floor (true)": {
+      "ms": 1.151,
+      "user_ms": 0.948,
+      "sys_ms": 0.0
+     },
+     "version": {
+      "ms": 1.599,
+      "user_ms": 1.452,
+      "sys_ms": 0.0
+     },
+     "find-symbol": {
+      "ms": 8.185,
+      "user_ms": 5.092,
+      "sys_ms": 5.088
+     },
+     "search": {
+      "ms": 13.447,
+      "user_ms": 10.276,
+      "sys_ms": 5.4
+     },
+     "find-symbol 1 core": {
+      "ms": 8.43,
+      "user_ms": 4.149,
+      "sys_ms": 4.018
+     }
+    },
+    "strace": {
+     "find-symbol": {
+      "syscalls": 2204,
+      "top": {
+       "statx": 955,
+       "getdents64": 254,
+       "openat": 158,
+       "close": 153,
+       "fstat": 147,
+       "readlink": 80,
+       "read": 58,
+       "mprotect": 57
+      },
+      "project_files_opened": 3,
+      "project_bytes_read": 5178,
+      "share_before_tree": 0.081,
+      "share_tree_walk_and_read": 0.91
+     },
+     "search": {
+      "syscalls": 2395,
+      "top": {
+       "statx": 973,
+       "getdents64": 254,
+       "readlink": 190,
+       "openat": 167,
+       "close": 162,
+       "fstat": 149,
+       "read": 76,
+       "mprotect": 55
+      },
+      "project_files_opened": 12,
+      "project_bytes_read": 57101,
+      "share_before_tree": 0.063,
+      "share_tree_walk_and_read": 0.921
+     }
+    },
+    "mean_cpu": {
+     "spawn floor (true)": {
+      "user_ms": 0.89,
+      "sys_ms": 0.1
+     },
+     "version": {
+      "user_ms": 1.19,
+      "sys_ms": 0.3
+     },
+     "find-symbol": {
+      "user_ms": 5.26,
+      "sys_ms": 5.13
+     },
+     "search": {
+      "user_ms": 9.75,
+      "sys_ms": 6.13
+     },
+     "find-symbol 1 core": {
+      "user_ms": 4.93,
+      "sys_ms": 3.31
+     }
+    }
+   }
+  },
+  "per_question": {
+   "requests": {
+    "truth": {
+     "update": [
+      "src/requests/cookies.py"
+     ],
+     "HTTPDigestAuth": [
+      "src/requests/auth.py"
+     ],
+     "_find_no_duplicates": [
+      "src/requests/cookies.py"
+     ],
+     "has_read": [
+      "src/requests/_types.py"
+     ],
+     "path_url": [
+      "src/requests/models.py"
+     ],
+     "get_proxy": [
+      "src/requests/utils.py"
+     ],
+     "prepare_cookies": [
+      "src/requests/models.py"
+     ],
+     "prepare_url": [
+      "src/requests/models.py",
+      "tests/conftest.py"
+     ],
+     "CookieConflictError": [
+      "src/requests/cookies.py"
+     ],
+     "HTTPProxyAuth": [
+      "src/requests/auth.py"
+     ],
+     "merge_setting": [
+      "src/requests/sessions.py"
+     ],
+     "get_adapter": [
+      "src/requests/sessions.py"
+     ],
+     "HTTPAdapter": [
+      "src/requests/adapters.py"
+     ],
+     "ProxyError": [
+      "src/requests/exceptions.py"
+     ],
+     "add_headers": [
+      "src/requests/adapters.py"
+     ]
+    },
+    "codaris search": {
+     "update": {
+      "ms": [
+       7.21,
+       7.54,
+       7.35
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       7.62,
+       7.65,
+       7.96
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       6.38,
+       6.26,
+       6.12
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       6.3,
+       6.19,
+       6.19
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       6.57,
+       6.49,
+       6.33
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       6.43,
+       6.62,
+       6.5
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       6.27,
+       6.68,
+       6.2
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       6.06,
+       6.19,
+       6.42
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       7.91,
+       7.84,
+       7.93
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       7.86,
+       8.06,
+       8.31
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       6.09,
+       6.12,
+       6.07
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       6.39,
+       6.87,
+       6.79
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       8.05,
+       7.2,
+       7.17
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       7.23,
+       7.54,
+       7.56
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       6.0,
+       6.18,
+       6.22
+      ],
+      "hit": true
+     }
+    },
+    "codaris find-symbol": {
+     "update": {
+      "ms": [
+       4.2,
+       4.34,
+       4.3
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       4.34,
+       4.35,
+       4.32
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       4.16,
+       4.13,
+       4.07
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       4.23,
+       4.26,
+       4.23
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       4.16,
+       4.18,
+       4.16
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       4.04,
+       4.26,
+       4.08
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       4.13,
+       4.26,
+       4.13
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       4.21,
+       4.15,
+       4.23
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       4.15,
+       5.54,
+       4.15
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       4.03,
+       4.12,
+       4.29
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       4.11,
+       4.26,
+       4.22
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       4.05,
+       4.09,
+       4.28
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       4.22,
+       4.2,
+       4.82
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       5.49,
+       4.11,
+       5.31
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       4.22,
+       4.23,
+       4.21
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp find_symbol": {
+     "update": {
+      "ms": [
+       0.26,
+       0.19,
+       0.17
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       0.23,
+       0.17,
+       0.18
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       0.19,
+       0.19,
+       0.18
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       0.19,
+       0.2,
+       0.25
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       0.19,
+       0.24,
+       0.18
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       0.23,
+       0.2,
+       0.21
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       0.26,
+       0.19,
+       0.18
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       0.23,
+       0.2,
+       0.24
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       0.2,
+       0.25,
+       0.2
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       0.22,
+       0.17,
+       0.19
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       0.16,
+       0.16,
+       0.17
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       0.25,
+       0.16,
+       0.17
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       0.19,
+       0.18,
+       0.18
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       0.18,
+       0.18,
+       0.18
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       0.2,
+       0.17,
+       0.18
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp search": {
+     "update": {
+      "ms": [
+       1.2,
+       1.01,
+       1.01
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       1.84,
+       1.7,
+       1.66
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       0.4,
+       0.32,
+       0.33
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       0.4,
+       0.39,
+       0.38
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       0.65,
+       0.66,
+       0.65
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       0.75,
+       0.65,
+       0.65
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       0.52,
+       0.49,
+       0.47
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       0.41,
+       0.39,
+       0.38
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       2.06,
+       2.0,
+       2.04
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       2.02,
+       1.9,
+       1.96
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       0.3,
+       0.31,
+       0.3
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       0.76,
+       0.76,
+       0.74
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       1.34,
+       1.27,
+       1.26
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       1.6,
+       1.61,
+       1.63
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       0.35,
+       0.37,
+       0.39
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp rank": {
+     "update": {
+      "ms": [
+       2.65,
+       2.53,
+       2.53
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       3.97,
+       3.55,
+       3.64
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       3.29,
+       3.11,
+       3.15
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       3.48,
+       3.16,
+       3.29
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       3.56,
+       3.44,
+       3.4
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       3.6,
+       3.49,
+       3.49
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       3.31,
+       3.32,
+       3.33
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       3.21,
+       3.19,
+       3.27
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       3.44,
+       3.46,
+       3.42
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       3.84,
+       3.79,
+       3.8
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       3.19,
+       3.17,
+       3.14
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       3.05,
+       3.07,
+       3.03
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       3.26,
+       3.19,
+       3.16
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       3.41,
+       3.34,
+       3.32
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       2.5,
+       2.44,
+       2.54
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp context": {
+     "update": {
+      "ms": [
+       45.45,
+       4.96,
+       5.02
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       3.7,
+       3.32,
+       3.35
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       1.22,
+       0.87,
+       0.86
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       1.48,
+       1.17,
+       1.1
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       5.83,
+       2.61,
+       2.74
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       2.4,
+       2.16,
+       2.13
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       1.99,
+       1.65,
+       1.68
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       2.09,
+       1.16,
+       1.2
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       2.56,
+       2.38,
+       2.39
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       0.76,
+       0.69,
+       0.67
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       1.27,
+       1.16,
+       1.17
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       2.89,
+       2.52,
+       2.59
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       5.42,
+       5.0,
+       5.02
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       3.61,
+       2.75,
+       2.73
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       0.97,
+       0.88,
+       0.82
+      ],
+      "hit": true
+     }
+    },
+    "codegraph query": {
+     "update": {
+      "ms": [
+       83.91,
+       87.22,
+       84.49
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       85.85,
+       83.74,
+       84.72
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       84.37,
+       87.89,
+       84.5
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       84.24,
+       84.32,
+       81.48
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       85.45,
+       80.24,
+       83.09
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       85.64,
+       81.93,
+       79.0
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       84.38,
+       83.94,
+       79.27
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       82.4,
+       81.61,
+       82.46
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       84.75,
+       84.17,
+       81.62
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       82.2,
+       80.69,
+       83.58
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       80.85,
+       83.43,
+       80.69
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       81.62,
+       88.32,
+       87.57
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       84.22,
+       85.13,
+       84.59
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       83.06,
+       81.39,
+       83.87
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       81.81,
+       83.87,
+       83.26
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp search": {
+     "update": {
+      "ms": [
+       2.27,
+       1.2,
+       1.08
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       1.58,
+       1.14,
+       1.12
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       1.33,
+       1.04,
+       0.94
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       3.63,
+       0.95,
+       1.08
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       1.18,
+       0.95,
+       1.0
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       1.35,
+       1.52,
+       0.98
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       1.16,
+       1.04,
+       0.93
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       1.16,
+       1.04,
+       1.28
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       1.06,
+       0.99,
+       0.99
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       1.01,
+       1.22,
+       0.95
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       0.97,
+       0.97,
+       1.09
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       1.03,
+       1.01,
+       1.78
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       1.12,
+       1.16,
+       1.16
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       1.13,
+       0.97,
+       1.45
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       1.33,
+       0.88,
+       0.96
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp explore": {
+     "update": {
+      "ms": [
+       5.12,
+       2.57,
+       2.18
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       6.1,
+       2.49,
+       2.23
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       2.86,
+       1.56,
+       1.42
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       4.57,
+       1.65,
+       1.7
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       2.56,
+       1.55,
+       1.52
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       3.13,
+       1.79,
+       1.6
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       2.64,
+       1.91,
+       1.94
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       2.43,
+       1.65,
+       1.73
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       3.6,
+       2.12,
+       2.07
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       1.71,
+       1.49,
+       1.25
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       3.2,
+       1.73,
+       1.9
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       2.18,
+       1.58,
+       1.51
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       6.16,
+       4.37,
+       3.08
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       3.84,
+       2.02,
+       2.11
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       1.9,
+       1.29,
+       1.4
+      ],
+      "hit": true
+     }
+    },
+    "cbm search_graph": {
+     "update": {
+      "ms": [
+       485.34,
+       739.08,
+       738.7
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       738.54,
+       738.3,
+       738.48
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       737.36,
+       738.53,
+       738.46
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       483.36,
+       738.43,
+       736.38
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       734.17,
+       739.44,
+       738.87
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       737.82,
+       738.04,
+       737.08
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       738.6,
+       738.65,
+       738.99
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       735.56,
+       739.99,
+       737.92
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       732.9,
+       739.14,
+       737.38
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       738.32,
+       738.32,
+       738.81
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       736.45,
+       737.34,
+       737.91
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       739.53,
+       739.75,
+       740.23
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       737.84,
+       738.3,
+       739.9
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       737.55,
+       738.26,
+       739.65
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       739.28,
+       737.02,
+       739.35
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph name": {
+     "update": {
+      "ms": [
+       12.19,
+       12.35,
+       12.34
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       11.96,
+       12.05,
+       12.24
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       11.91,
+       12.43,
+       12.52
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       12.03,
+       12.37,
+       12.9
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       12.01,
+       12.26,
+       12.65
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       11.97,
+       13.47,
+       12.41
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       11.97,
+       12.81,
+       12.21
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       12.08,
+       12.18,
+       12.15
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       12.17,
+       12.04,
+       12.21
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       12.44,
+       12.68,
+       12.28
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       12.09,
+       13.16,
+       12.45
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       12.24,
+       12.41,
+       13.16
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       12.25,
+       12.15,
+       12.5
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       12.07,
+       12.04,
+       12.14
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       11.94,
+       12.58,
+       12.02
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph query": {
+     "update": {
+      "ms": [
+       12.85,
+       12.38,
+       12.32
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       12.29,
+       12.39,
+       12.66
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       12.71,
+       12.79,
+       12.86
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       12.38,
+       12.86,
+       12.81
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       12.44,
+       12.9,
+       12.6
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       12.28,
+       12.69,
+       13.38
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       12.23,
+       12.67,
+       12.89
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       12.66,
+       13.76,
+       12.87
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       12.56,
+       12.9,
+       12.7
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       12.67,
+       13.07,
+       12.71
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       12.68,
+       12.65,
+       12.5
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       12.66,
+       12.53,
+       12.77
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       13.4,
+       13.51,
+       12.64
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       12.46,
+       12.78,
+       12.79
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       12.7,
+       12.68,
+       12.62
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_code": {
+     "update": {
+      "ms": [
+       14.3,
+       14.48,
+       14.75
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       13.93,
+       13.7,
+       14.04
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       12.8,
+       12.91,
+       14.19
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       12.77,
+       13.49,
+       13.35
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       13.38,
+       13.88,
+       16.16
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       12.77,
+       13.08,
+       13.6
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       12.79,
+       13.37,
+       13.29
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       12.8,
+       13.49,
+       13.75
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       13.44,
+       14.28,
+       13.85
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       12.94,
+       13.26,
+       12.85
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       12.93,
+       13.11,
+       12.82
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       14.73,
+       14.27,
+       13.8
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       13.94,
+       14.31,
+       14.45
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       13.77,
+       14.6,
+       13.91
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       12.86,
+       13.49,
+       13.11
+      ],
+      "hit": true
+     }
+    },
+    "cbm-daemon search_graph": {
+     "update": {
+      "ms": [
+       495.93,
+       494.75,
+       564.18
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       496.91,
+       495.26,
+       498.8
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       496.24,
+       495.67,
+       496.65
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       497.4,
+       494.78,
+       498.09
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       497.74,
+       494.08,
+       497.31
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       497.9,
+       492.97,
+       498.06
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       497.84,
+       494.26,
+       576.61
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       499.58,
+       498.71,
+       498.82
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       499.5,
+       498.6,
+       496.09
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       501.55,
+       500.99,
+       496.43
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       500.01,
+       500.48,
+       495.64
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       497.24,
+       494.36,
+       502.8
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       498.3,
+       496.03,
+       583.83
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       533.59,
+       494.82,
+       497.95
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       497.1,
+       494.67,
+       496.86
+      ],
+      "hit": true
+     }
+    },
+    "rg": {
+     "update": {
+      "ms": [
+       5.45,
+       5.3,
+       5.88
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       5.21,
+       5.27,
+       5.42
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       5.29,
+       5.22,
+       5.38
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       5.33,
+       5.05,
+       5.31
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       5.01,
+       5.25,
+       5.13
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       5.03,
+       5.31,
+       5.0
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       5.19,
+       5.3,
+       6.32
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       5.08,
+       5.17,
+       5.19
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       5.07,
+       6.29,
+       5.29
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       5.09,
+       5.24,
+       5.1
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       5.09,
+       5.2,
+       5.07
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       4.98,
+       5.17,
+       5.02
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       5.03,
+       5.17,
+       6.04
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       4.98,
+       5.55,
+       5.08
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       4.92,
+       5.34,
+       5.22
+      ],
+      "hit": true
+     }
+    },
+    "git grep": {
+     "update": {
+      "ms": [
+       4.6,
+       3.96,
+       4.66
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       3.86,
+       3.64,
+       3.79
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       3.9,
+       3.73,
+       3.6
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       3.9,
+       3.54,
+       3.48
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       3.89,
+       3.56,
+       3.33
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       3.91,
+       3.42,
+       3.76
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       4.12,
+       3.6,
+       3.25
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       3.5,
+       4.31,
+       3.16
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       3.43,
+       3.56,
+       3.28
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       3.34,
+       3.5,
+       3.09
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       3.85,
+       3.54,
+       3.05
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       3.53,
+       3.41,
+       3.06
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       3.47,
+       3.24,
+       3.0
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       4.97,
+       3.27,
+       3.57
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       3.48,
+       3.42,
+       3.35
+      ],
+      "hit": true
+     }
+    },
+    "ast-grep": {
+     "update": {
+      "ms": [
+       24.89,
+       31.99,
+       25.84
+      ],
+      "hit": true
+     },
+     "HTTPDigestAuth": {
+      "ms": [
+       28.16,
+       25.95,
+       26.86
+      ],
+      "hit": true
+     },
+     "_find_no_duplicates": {
+      "ms": [
+       24.74,
+       26.08,
+       25.68
+      ],
+      "hit": true
+     },
+     "has_read": {
+      "ms": [
+       24.16,
+       26.87,
+       25.74
+      ],
+      "hit": true
+     },
+     "path_url": {
+      "ms": [
+       26.33,
+       26.48,
+       26.75
+      ],
+      "hit": true
+     },
+     "get_proxy": {
+      "ms": [
+       26.02,
+       32.8,
+       26.05
+      ],
+      "hit": true
+     },
+     "prepare_cookies": {
+      "ms": [
+       29.18,
+       26.46,
+       26.81
+      ],
+      "hit": true
+     },
+     "prepare_url": {
+      "ms": [
+       26.1,
+       25.89,
+       24.96
+      ],
+      "hit": true
+     },
+     "CookieConflictError": {
+      "ms": [
+       33.46,
+       26.8,
+       25.54
+      ],
+      "hit": true
+     },
+     "HTTPProxyAuth": {
+      "ms": [
+       28.61,
+       24.66,
+       24.82
+      ],
+      "hit": true
+     },
+     "merge_setting": {
+      "ms": [
+       28.16,
+       24.55,
+       25.65
+      ],
+      "hit": true
+     },
+     "get_adapter": {
+      "ms": [
+       26.06,
+       26.32,
+       25.89
+      ],
+      "hit": true
+     },
+     "HTTPAdapter": {
+      "ms": [
+       25.31,
+       26.21,
+       26.48
+      ],
+      "hit": true
+     },
+     "ProxyError": {
+      "ms": [
+       30.88,
+       25.97,
+       25.0
+      ],
+      "hit": true
+     },
+     "add_headers": {
+      "ms": [
+       25.98,
+       24.62,
+       25.52
+      ],
+      "hit": true
+     }
+    }
+   },
+   "ripgrep": {
+    "truth": {
+     "search_file": [
+      "crates/searcher/src/searcher/mod.rs"
+     ],
+     "Generate": [
+      "crates/core/flags/defs.rs"
+     ],
+     "context_break_multiple_no_heading": [
+      "crates/printer/src/standard.rs"
+     ],
+     "from_entry": [
+      "crates/ignore/src/walk.rs"
+     ],
+     "extract_class_unicode": [
+      "crates/regex/src/literal.rs"
+     ],
+     "default_color_specs": [
+      "crates/printer/src/color.rs"
+     ],
+     "is_only_dir": [
+      "crates/ignore/src/gitignore.rs"
+     ],
+     "inexact": [
+      "crates/regex/src/literal.rs"
+     ],
+     "update": [
+      "crates/core/flags/defs.rs",
+      "crates/core/flags/lowargs.rs",
+      "crates/core/flags/mod.rs"
+     ],
+     "always_begin_end": [
+      "crates/printer/src/json.rs"
+     ],
+     "test_count": [
+      "crates/core/flags/defs.rs"
+     ],
+     "test_files": [
+      "crates/core/flags/defs.rs"
+     ],
+     "SearchZip": [
+      "crates/core/flags/defs.rs"
+     ],
+     "add_def": [
+      "crates/ignore/src/types.rs"
+     ],
+     "Hidden": [
+      "crates/core/flags/defs.rs"
+     ]
+    },
+    "codaris search": {
+     "search_file": {
+      "ms": [
+       8.38,
+       8.25,
+       8.52
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       8.89,
+       8.96,
+       9.67
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       9.24,
+       8.7,
+       9.31
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       7.92,
+       8.09,
+       8.37
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       7.68,
+       8.85,
+       8.17
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       8.1,
+       9.54,
+       8.57
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       8.8,
+       7.97,
+       8.37
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       7.52,
+       8.83,
+       7.78
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       8.35,
+       9.57,
+       8.62
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       7.98,
+       7.79,
+       8.38
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       9.09,
+       8.12,
+       9.03
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       8.46,
+       8.49,
+       9.12
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       10.62,
+       11.63,
+       11.48
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       9.21,
+       9.6,
+       9.43
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       10.28,
+       10.02,
+       11.13
+      ],
+      "hit": true
+     }
+    },
+    "codaris find-symbol": {
+     "search_file": {
+      "ms": [
+       5.93,
+       6.02,
+       6.05
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       6.1,
+       6.08,
+       6.45
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       5.9,
+       5.9,
+       6.12
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       5.79,
+       6.2,
+       6.05
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       5.8,
+       6.72,
+       6.17
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       5.56,
+       6.04,
+       6.74
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       5.62,
+       5.99,
+       6.07
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       5.66,
+       6.4,
+       5.94
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       7.06,
+       6.01,
+       5.97
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       5.76,
+       6.96,
+       6.24
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       5.61,
+       5.69,
+       6.67
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       5.93,
+       7.34,
+       6.46
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       5.89,
+       6.45,
+       6.26
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       5.91,
+       5.95,
+       5.95
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       6.15,
+       6.25,
+       7.62
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp find_symbol": {
+     "search_file": {
+      "ms": [
+       0.29,
+       0.24,
+       0.23
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       0.48,
+       0.48,
+       0.44
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       0.25,
+       0.28,
+       0.25
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       0.25,
+       0.27,
+       0.22
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       0.2,
+       0.37,
+       0.19
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       0.17,
+       0.25,
+       0.18
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       0.2,
+       0.2,
+       0.2
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       0.18,
+       0.2,
+       0.2
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       0.48,
+       0.39,
+       0.38
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       0.27,
+       0.25,
+       0.32
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       0.24,
+       0.26,
+       0.24
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       0.26,
+       0.27,
+       0.24
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       0.3,
+       0.24,
+       0.25
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       0.2,
+       0.2,
+       0.45
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       0.39,
+       0.41,
+       0.38
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp search": {
+     "search_file": {
+      "ms": [
+       0.72,
+       0.74,
+       0.64
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       1.31,
+       1.28,
+       1.33
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       0.85,
+       0.84,
+       0.81
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       0.41,
+       0.42,
+       0.4
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       0.42,
+       0.52,
+       0.4
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       0.61,
+       0.64,
+       0.58
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       0.39,
+       0.43,
+       0.39
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       0.32,
+       0.32,
+       0.27
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       1.04,
+       0.99,
+       1.01
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       0.58,
+       0.56,
+       0.58
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       0.67,
+       0.6,
+       0.62
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       0.81,
+       0.72,
+       0.77
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       3.21,
+       3.16,
+       3.19
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       1.4,
+       1.41,
+       1.52
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       1.85,
+       1.82,
+       1.95
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp rank": {
+     "search_file": {
+      "ms": [
+       7.5,
+       6.82,
+       6.78
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       3.92,
+       3.81,
+       3.79
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       7.7,
+       7.62,
+       7.45
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       4.41,
+       4.3,
+       4.32
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       3.97,
+       4.02,
+       3.86
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       5.32,
+       5.27,
+       5.14
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       6.1,
+       6.1,
+       6.03
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       0.56,
+       0.54,
+       0.54
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       4.46,
+       4.47,
+       4.47
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       5.28,
+       5.13,
+       5.19
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       7.04,
+       7.02,
+       6.97
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       7.13,
+       7.11,
+       7.04
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       5.97,
+       5.8,
+       5.82
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       7.21,
+       7.09,
+       7.23
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       4.93,
+       5.01,
+       5.04
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp context": {
+     "search_file": {
+      "ms": [
+       1.68,
+       1.77,
+       1.57
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       10.24,
+       10.23,
+       10.07
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       2.83,
+       2.83,
+       2.68
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       2.2,
+       2.18,
+       2.08
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       1.36,
+       1.37,
+       1.32
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       2.06,
+       1.96,
+       1.91
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       1.56,
+       1.5,
+       1.52
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       1.99,
+       1.9,
+       2.0
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       18.31,
+       18.09,
+       18.23
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       2.25,
+       2.2,
+       2.23
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       4.09,
+       4.0,
+       3.97
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       4.29,
+       4.1,
+       4.08
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       4.55,
+       4.42,
+       4.3
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       5.06,
+       5.07,
+       5.05
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       12.18,
+       12.2,
+       12.09
+      ],
+      "hit": true
+     }
+    },
+    "codegraph query": {
+     "search_file": {
+      "ms": [
+       89.71,
+       85.67,
+       90.52
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       97.95,
+       91.6,
+       94.44
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       91.83,
+       88.7,
+       93.06
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       90.53,
+       91.16,
+       91.24
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       90.97,
+       88.2,
+       100.29
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       91.81,
+       92.11,
+       91.45
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       95.36,
+       90.88,
+       93.84
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       91.5,
+       89.96,
+       91.05
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       90.44,
+       88.74,
+       93.02
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       86.22,
+       92.88,
+       90.76
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       91.84,
+       90.86,
+       95.28
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       89.55,
+       88.41,
+       95.64
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       90.81,
+       89.55,
+       95.39
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       89.03,
+       87.63,
+       92.76
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       91.43,
+       94.13,
+       97.64
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp search": {
+     "search_file": {
+      "ms": [
+       2.67,
+       2.6,
+       1.23
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       2.96,
+       1.58,
+       1.84
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       2.16,
+       1.21,
+       1.21
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       1.56,
+       1.15,
+       1.29
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       1.43,
+       1.08,
+       1.06
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       2.03,
+       1.24,
+       1.32
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       1.38,
+       1.36,
+       1.23
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       1.36,
+       1.36,
+       1.7
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       2.23,
+       2.02,
+       2.19
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       1.61,
+       1.31,
+       2.3
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       1.51,
+       1.41,
+       1.87
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       1.41,
+       1.39,
+       1.31
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       1.34,
+       1.27,
+       1.55
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       1.19,
+       1.19,
+       1.53
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       1.58,
+       1.41,
+       1.5
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp explore": {
+     "search_file": {
+      "ms": [
+       4.5,
+       2.65,
+       2.33
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       38.49,
+       11.18,
+       11.2
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       4.02,
+       2.56,
+       2.66
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       7.21,
+       5.17,
+       5.8
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       9.89,
+       4.83,
+       5.95
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       8.68,
+       4.73,
+       4.83
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       11.24,
+       7.27,
+       7.15
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       8.51,
+       4.16,
+       4.88
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       157.63,
+       29.98,
+       30.36
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       5.58,
+       4.62,
+       4.71
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       3.7,
+       3.21,
+       3.43
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       3.48,
+       3.17,
+       3.15
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       3.5,
+       3.1,
+       3.57
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       4.81,
+       3.89,
+       3.99
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       3.88,
+       3.34,
+       3.51
+      ],
+      "hit": true
+     }
+    },
+    "cbm search_graph": {
+     "search_file": {
+      "ms": [
+       743.61,
+       745.48,
+       741.24
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       743.85,
+       746.77,
+       745.24
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       746.07,
+       810.35,
+       745.46
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       840.19,
+       743.49,
+       743.22
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       744.17,
+       742.85,
+       742.38
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       742.54,
+       743.64,
+       742.93
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       742.77,
+       744.63,
+       743.98
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       744.67,
+       749.65,
+       746.57
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       743.9,
+       742.82,
+       744.14
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       742.5,
+       744.12,
+       743.25
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       742.25,
+       744.3,
+       745.34
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       743.22,
+       741.15,
+       741.03
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       742.7,
+       743.17,
+       741.9
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       746.0,
+       744.99,
+       741.72
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       745.6,
+       747.06,
+       741.1
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph name": {
+     "search_file": {
+      "ms": [
+       12.05,
+       12.18,
+       12.14
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       12.17,
+       12.41,
+       12.23
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       12.06,
+       11.92,
+       11.8
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       12.21,
+       11.96,
+       12.22
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       12.07,
+       11.88,
+       12.24
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       11.98,
+       11.86,
+       12.16
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       12.14,
+       11.82,
+       11.97
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       11.94,
+       12.01,
+       12.12
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       12.39,
+       12.65,
+       12.82
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       11.98,
+       12.22,
+       12.32
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       12.05,
+       12.24,
+       12.24
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       12.19,
+       12.28,
+       12.55
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       12.48,
+       12.06,
+       11.96
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       12.12,
+       12.02,
+       12.08
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       12.18,
+       12.24,
+       11.84
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph query": {
+     "search_file": {
+      "ms": [
+       13.68,
+       13.73,
+       13.76
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       13.67,
+       14.0,
+       14.31
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       13.55,
+       13.71,
+       14.42
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       13.54,
+       13.26,
+       13.94
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       13.94,
+       13.56,
+       14.52
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       13.76,
+       13.54,
+       14.19
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       14.15,
+       13.53,
+       14.16
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       14.05,
+       13.53,
+       14.05
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       14.35,
+       13.71,
+       14.33
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       13.73,
+       13.64,
+       13.73
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       13.92,
+       13.78,
+       13.74
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       13.86,
+       13.93,
+       13.57
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       14.3,
+       14.08,
+       13.72
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       14.19,
+       13.83,
+       13.78
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       14.03,
+       14.02,
+       13.92
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_code": {
+     "search_file": {
+      "ms": [
+       14.28,
+       14.45,
+       14.55
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       16.3,
+       15.81,
+       16.19
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       14.97,
+       14.18,
+       14.71
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       14.97,
+       14.35,
+       14.95
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       14.32,
+       14.01,
+       14.35
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       14.6,
+       14.34,
+       14.8
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       14.85,
+       14.58,
+       14.43
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       14.63,
+       14.82,
+       14.85
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       17.32,
+       16.46,
+       16.84
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       14.63,
+       14.78,
+       14.9
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       15.3,
+       15.24,
+       15.2
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       15.81,
+       15.38,
+       15.42
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       15.29,
+       15.62,
+       15.43
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       15.2,
+       14.86,
+       14.78
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       15.91,
+       15.98,
+       15.5
+      ],
+      "hit": true
+     }
+    },
+    "cbm-daemon search_graph": {
+     "search_file": {
+      "ms": [
+       493.19,
+       493.03,
+       491.04
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       494.38,
+       493.06,
+       491.24
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       494.88,
+       491.4,
+       491.5
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       492.31,
+       492.41,
+       491.32
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       492.53,
+       492.14,
+       495.53
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       491.82,
+       490.41,
+       490.29
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       492.7,
+       492.55,
+       490.73
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       492.37,
+       494.63,
+       491.53
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       491.87,
+       491.95,
+       494.46
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       491.58,
+       489.81,
+       494.86
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       492.94,
+       492.39,
+       494.73
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       491.6,
+       490.4,
+       493.78
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       494.52,
+       492.93,
+       492.59
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       492.39,
+       491.6,
+       494.02
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       497.23,
+       492.91,
+       493.66
+      ],
+      "hit": true
+     }
+    },
+    "rg": {
+     "search_file": {
+      "ms": [
+       6.08,
+       5.58,
+       5.71
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       5.43,
+       5.45,
+       5.5
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       5.9,
+       5.93,
+       5.52
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       5.36,
+       5.4,
+       5.4
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       5.74,
+       5.6,
+       7.16
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       5.84,
+       5.49,
+       5.32
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       5.35,
+       5.32,
+       5.11
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       5.38,
+       6.33,
+       6.16
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       5.16,
+       6.61,
+       5.09
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       5.22,
+       5.56,
+       5.03
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       5.26,
+       5.54,
+       5.11
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       5.22,
+       5.2,
+       6.29
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       5.06,
+       5.21,
+       6.12
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       5.01,
+       5.3,
+       4.91
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       5.04,
+       6.31,
+       5.23
+      ],
+      "hit": true
+     }
+    },
+    "git grep": {
+     "search_file": {
+      "ms": [
+       3.22,
+       2.78,
+       2.71
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       2.75,
+       2.75,
+       2.86
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       2.78,
+       2.63,
+       2.74
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       2.73,
+       2.67,
+       2.82
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       3.27,
+       2.46,
+       2.4
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       2.9,
+       3.19,
+       2.6
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       2.65,
+       3.02,
+       2.92
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       2.86,
+       2.88,
+       2.52
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       2.91,
+       2.8,
+       3.14
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       2.63,
+       2.52,
+       2.6
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       2.68,
+       2.61,
+       2.63
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       2.65,
+       2.73,
+       2.63
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       2.55,
+       2.49,
+       2.8
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       2.63,
+       2.57,
+       2.41
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       2.86,
+       2.35,
+       2.85
+      ],
+      "hit": true
+     }
+    },
+    "ast-grep": {
+     "search_file": {
+      "ms": [
+       81.15,
+       78.74,
+       82.03
+      ],
+      "hit": true
+     },
+     "Generate": {
+      "ms": [
+       79.19,
+       79.03,
+       82.61
+      ],
+      "hit": true
+     },
+     "context_break_multiple_no_heading": {
+      "ms": [
+       81.62,
+       79.81,
+       79.42
+      ],
+      "hit": true
+     },
+     "from_entry": {
+      "ms": [
+       80.34,
+       79.86,
+       85.98
+      ],
+      "hit": true
+     },
+     "extract_class_unicode": {
+      "ms": [
+       79.74,
+       80.03,
+       79.93
+      ],
+      "hit": true
+     },
+     "default_color_specs": {
+      "ms": [
+       79.31,
+       82.83,
+       79.52
+      ],
+      "hit": true
+     },
+     "is_only_dir": {
+      "ms": [
+       77.3,
+       81.35,
+       80.16
+      ],
+      "hit": true
+     },
+     "inexact": {
+      "ms": [
+       79.1,
+       80.99,
+       78.6
+      ],
+      "hit": true
+     },
+     "update": {
+      "ms": [
+       78.82,
+       83.47,
+       79.91
+      ],
+      "hit": true
+     },
+     "always_begin_end": {
+      "ms": [
+       78.86,
+       78.99,
+       79.95
+      ],
+      "hit": true
+     },
+     "test_count": {
+      "ms": [
+       79.95,
+       81.52,
+       80.56
+      ],
+      "hit": true
+     },
+     "test_files": {
+      "ms": [
+       81.07,
+       79.22,
+       81.33
+      ],
+      "hit": true
+     },
+     "SearchZip": {
+      "ms": [
+       82.31,
+       91.05,
+       81.68
+      ],
+      "hit": true
+     },
+     "add_def": {
+      "ms": [
+       79.16,
+       80.0,
+       80.25
+      ],
+      "hit": true
+     },
+     "Hidden": {
+      "ms": [
+       81.11,
+       79.52,
+       79.55
+      ],
+      "hit": true
+     }
+    }
+   },
+   "hono": {
+    "truth": {
+     "StreamingApi": [
+      "src/utils/stream.ts"
+     ],
+     "ApplyParam": [
+      "src/client/types.ts"
+     ],
+     "SignalChild": [
+      "src/jsx/base.ts"
+     ],
+     "WheelEvent": [
+      "src/jsx/types.ts"
+     ],
+     "ExtractParams": [
+      "src/types.ts"
+     ],
+     "SecFetchSite": [
+      "src/middleware/csrf/index.ts"
+     ],
+     "ApiGatewayRequestContextV2": [
+      "adapters/aws-lambda/src/types.ts"
+     ],
+     "unauthorizedResponse": [
+      "src/middleware/jwk/jwk.ts",
+      "src/middleware/jwt/jwt.ts"
+     ],
+     "ContentTypeFilter": [
+      "src/middleware/compress/index.ts"
+     ],
+     "DetailsHTMLAttributes": [
+      "src/jsx/intrinsic-elements.ts"
+     ],
+     "setHeaders": [
+      "src/middleware/secure-headers/secure-headers.ts"
+     ],
+     "proxyCallback": [
+      "src/client/client.ts"
+     ],
+     "TdHTMLAttributes": [
+      "src/jsx/intrinsic-elements.ts"
+     ],
+     "CacheKeyRequest": [
+      "src/middleware/cache/index.ts"
+     ],
+     "APIGatewayProxyResult": [
+      "adapters/aws-lambda/src/handler.ts"
+     ]
+    },
+    "codaris search": {
+     "StreamingApi": {
+      "ms": [
+       14.01,
+       13.07,
+       12.82
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       14.7,
+       13.79,
+       14.11
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       12.96,
+       13.21,
+       12.11
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       12.55,
+       12.17,
+       12.17
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       12.2,
+       12.4,
+       12.16
+      ],
+      "hit": true
+     },
+     "SecFetchSite": {
+      "ms": [
+       15.78,
+       15.61,
+       15.55
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       16.96,
+       17.0,
+       17.36
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       12.85,
+       13.45,
+       14.35
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       16.22,
+       16.63,
+       16.76
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       14.16,
+       13.71,
+       15.06
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       15.09,
+       13.35,
+       14.0
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       12.98,
+       11.84,
+       11.84
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       14.86,
+       15.38,
+       15.05
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       14.74,
+       15.04,
+       14.85
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       17.23,
+       17.29,
+       16.3
+      ],
+      "hit": true
+     }
+    },
+    "codaris find-symbol": {
+     "StreamingApi": {
+      "ms": [
+       8.38,
+       8.06,
+       7.82
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       8.37,
+       8.09,
+       8.05
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       9.01,
+       8.1,
+       8.07
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       9.46,
+       7.84,
+       7.86
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       8.6,
+       8.04,
+       7.77
+      ],
+      "hit": false,
+      "answer": "0 definitions; 0 stale discarded\n"
+     },
+     "SecFetchSite": {
+      "ms": [
+       8.37,
+       9.43,
+       8.03
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       7.55,
+       9.16,
+       8.12
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       7.79,
+       8.38,
+       8.06
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       8.11,
+       9.02,
+       7.53
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       8.25,
+       7.33,
+       8.22
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       7.93,
+       7.73,
+       7.68
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       7.43,
+       7.85,
+       7.74
+      ],
+      "hit": false,
+      "answer": "0 definitions; 0 stale discarded\n"
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       7.7,
+       7.55,
+       7.6
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       7.71,
+       7.69,
+       7.83
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       7.8,
+       7.53,
+       7.92
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp find_symbol": {
+     "StreamingApi": {
+      "ms": [
+       0.24,
+       0.2,
+       0.18
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       0.23,
+       0.22,
+       0.17
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       0.18,
+       0.2,
+       0.16
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       0.18,
+       0.19,
+       0.2
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       0.18,
+       0.13,
+       0.13
+      ],
+      "hit": false,
+      "answer": "{\"hits\":[],\"retrieval\":\"sqlite-symbol-exact-hash-native-watch\",\"stale_results_discarded\":0,\"sync\":{\"cloud_only\":0,\"examined\":0,\"indexed\":0,\"removed\":0,\"skipped\":0,\"symbols_parsed\":0,\"symbols_reused\":0,\"unchanged\":0},\"truncated\":false}"
+     },
+     "SecFetchSite": {
+      "ms": [
+       0.26,
+       0.21,
+       0.21
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       0.23,
+       0.17,
+       0.17
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       0.33,
+       0.21,
+       0.2
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       0.21,
+       0.24,
+       0.17
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       0.21,
+       0.2,
+       0.22
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       0.23,
+       0.26,
+       0.22
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       0.18,
+       0.16,
+       0.13
+      ],
+      "hit": false,
+      "answer": "{\"hits\":[],\"retrieval\":\"sqlite-symbol-exact-hash-native-watch\",\"stale_results_discarded\":0,\"sync\":{\"cloud_only\":0,\"examined\":0,\"indexed\":0,\"removed\":0,\"skipped\":0,\"symbols_parsed\":0,\"symbols_reused\":0,\"unchanged\":0},\"truncated\":false}"
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       0.27,
+       0.18,
+       0.19
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       0.2,
+       0.17,
+       0.2
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       0.2,
+       0.17,
+       0.17
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp search": {
+     "StreamingApi": {
+      "ms": [
+       3.49,
+       3.3,
+       3.11
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       3.81,
+       3.82,
+       3.69
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       2.42,
+       2.6,
+       2.63
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       2.27,
+       2.37,
+       2.3
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       2.68,
+       2.62,
+       2.59
+      ],
+      "hit": true
+     },
+     "SecFetchSite": {
+      "ms": [
+       5.59,
+       5.37,
+       5.28
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       6.19,
+       6.21,
+       6.16
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       3.46,
+       3.5,
+       3.37
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       6.65,
+       6.72,
+       6.66
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       4.31,
+       4.15,
+       4.18
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       4.0,
+       4.12,
+       4.08
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       2.61,
+       2.47,
+       2.41
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       5.55,
+       5.31,
+       5.24
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       5.58,
+       5.47,
+       5.46
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       6.69,
+       6.44,
+       6.47
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp rank": {
+     "StreamingApi": {
+      "ms": [
+       2.8,
+       2.85,
+       2.72
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       4.86,
+       4.85,
+       4.7
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       2.72,
+       2.76,
+       2.75
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       2.59,
+       2.75,
+       2.71
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       3.6,
+       3.49,
+       3.47
+      ],
+      "hit": true
+     },
+     "SecFetchSite": {
+      "ms": [
+       3.38,
+       3.37,
+       3.4
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       4.39,
+       4.31,
+       4.28
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       3.23,
+       3.23,
+       3.13
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       5.54,
+       5.69,
+       5.61
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       3.25,
+       3.32,
+       3.3
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       3.89,
+       3.87,
+       3.89
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       2.37,
+       2.43,
+       2.35
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       3.45,
+       3.3,
+       3.22
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       4.5,
+       4.42,
+       4.35
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       3.6,
+       3.44,
+       3.48
+      ],
+      "hit": true
+     }
+    },
+    "codaris mcp context": {
+     "StreamingApi": {
+      "ms": [
+       11.1,
+       2.02,
+       2.03
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       3.33,
+       0.81,
+       0.82
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       5.36,
+       0.83,
+       0.87
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       6.61,
+       0.98,
+       1.01
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       1.96,
+       1.63,
+       1.66
+      ],
+      "hit": true
+     },
+     "SecFetchSite": {
+      "ms": [
+       5.08,
+       1.06,
+       1.07
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       17.5,
+       2.45,
+       2.55
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       3.26,
+       0.96,
+       0.99
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       2.12,
+       0.95,
+       0.95
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       1.01,
+       0.94,
+       0.95
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       3.43,
+       1.22,
+       1.09
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       20.51,
+       1.74,
+       1.71
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       1.11,
+       1.0,
+       0.96
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       2.84,
+       0.76,
+       0.71
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       1.34,
+       1.18,
+       1.21
+      ],
+      "hit": true
+     }
+    },
+    "codegraph query": {
+     "StreamingApi": {
+      "ms": [
+       89.55,
+       90.67,
+       85.13
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       85.56,
+       89.02,
+       87.5
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       89.93,
+       89.39,
+       94.84
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       88.89,
+       89.59,
+       88.86
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       101.39,
+       102.17,
+       99.75
+      ],
+      "hit": false,
+      "answer": "[i] No results found for \"ExtractParams\"\n"
+     },
+     "SecFetchSite": {
+      "ms": [
+       86.04,
+       91.57,
+       90.34
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       87.24,
+       88.83,
+       90.21
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       88.88,
+       86.25,
+       88.33
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       87.93,
+       85.75,
+       86.62
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       88.37,
+       89.76,
+       85.5
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       87.24,
+       88.52,
+       86.87
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       91.42,
+       89.26,
+       86.51
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       89.6,
+       89.93,
+       86.21
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       86.38,
+       91.01,
+       84.96
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       94.45,
+       91.28,
+       90.44
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp search": {
+     "StreamingApi": {
+      "ms": [
+       2.52,
+       1.57,
+       1.25
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       1.43,
+       1.08,
+       1.67
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       1.31,
+       1.06,
+       1.09
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       3.93,
+       1.15,
+       1.15
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       11.69,
+       1.37,
+       1.31
+      ],
+      "hit": false,
+      "answer": "No results found for \"ExtractParams\""
+     },
+     "SecFetchSite": {
+      "ms": [
+       1.81,
+       1.19,
+       1.55
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       1.55,
+       1.24,
+       1.46
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       1.21,
+       1.1,
+       1.21
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       1.51,
+       1.01,
+       1.14
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       1.15,
+       1.09,
+       1.5
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       1.68,
+       1.13,
+       1.27
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       1.22,
+       0.96,
+       1.16
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       1.3,
+       1.06,
+       1.24
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       1.12,
+       1.46,
+       1.14
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       1.37,
+       1.7,
+       1.22
+      ],
+      "hit": true
+     }
+    },
+    "codegraph mcp explore": {
+     "StreamingApi": {
+      "ms": [
+       13.71,
+       4.71,
+       3.09
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       4.43,
+       3.15,
+       3.01
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       5.18,
+       3.38,
+       2.77
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       4.78,
+       3.63,
+       2.54
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       147.99,
+       29.5,
+       29.03
+      ],
+      "hit": false,
+      "answer": "**Exploration: ExtractParams**\n\nFound 78 symbols across 4 files.\n\n> **Not in the index:** `ExtractParams`. No indexed symbol, file, signature or comment uses this name, so the code below matches the query's other words, not it. If it is defined in this project, the file defining it is not indexed: `"
+     },
+     "SecFetchSite": {
+      "ms": [
+       5.65,
+       2.7,
+       3.13
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       7.13,
+       3.51,
+       3.88
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       4.91,
+       2.78,
+       2.81
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       4.36,
+       2.79,
+       2.74
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       5.55,
+       3.85,
+       3.86
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       3.95,
+       2.24,
+       2.44
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       3.14,
+       2.41,
+       2.6
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       5.6,
+       4.07,
+       3.84
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       3.93,
+       2.37,
+       2.38
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       4.6,
+       2.87,
+       2.96
+      ],
+      "hit": true
+     }
+    },
+    "cbm search_graph": {
+     "StreamingApi": {
+      "ms": [
+       744.61,
+       742.93,
+       742.85
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       743.56,
+       743.9,
+       743.65
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       743.91,
+       745.76,
+       742.66
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       745.92,
+       804.58,
+       746.64
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       745.12,
+       745.87,
+       743.65
+      ],
+      "hit": false,
+      "answer": "results: 0  (cols: qn label file lines in out)\nhint: \"No results match the current filters; broaden or remove filters and retry.\"\ntotal: 0\nreturned: 0\nhas_more: false\ntruncated: false\n\n"
+     },
+     "SecFetchSite": {
+      "ms": [
+       745.05,
+       748.15,
+       748.16
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       745.18,
+       745.15,
+       743.71
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       744.99,
+       747.09,
+       745.12
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       744.43,
+       744.58,
+       744.87
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       747.48,
+       745.44,
+       745.58
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       746.8,
+       745.19,
+       744.86
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       744.67,
+       745.3,
+       748.02
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       747.42,
+       743.5,
+       746.1
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       750.71,
+       744.54,
+       746.47
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       749.09,
+       744.05,
+       746.56
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph name": {
+     "StreamingApi": {
+      "ms": [
+       12.84,
+       12.32,
+       12.2
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       12.66,
+       12.7,
+       12.19
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       12.45,
+       13.04,
+       12.1
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       12.4,
+       12.5,
+       12.22
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       13.69,
+       12.05,
+       12.14
+      ],
+      "hit": false,
+      "answer": "results: 0  (cols: qn label file lines in out)\nhint: \"No results match the current filters; broaden or remove filters and retry.\"\ntotal: 0\nreturned: 0\nhas_more: false\ntruncated: false\n"
+     },
+     "SecFetchSite": {
+      "ms": [
+       12.41,
+       12.54,
+       11.92
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       13.08,
+       12.62,
+       12.52
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       12.39,
+       13.38,
+       12.22
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       12.93,
+       12.63,
+       12.83
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       12.38,
+       13.14,
+       12.29
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       12.72,
+       15.01,
+       12.43
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       12.14,
+       12.56,
+       12.29
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       12.54,
+       12.3,
+       12.56
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       12.78,
+       12.13,
+       11.89
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       12.39,
+       12.18,
+       12.57
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_graph query": {
+     "StreamingApi": {
+      "ms": [
+       14.37,
+       14.16,
+       13.9
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       14.46,
+       14.09,
+       14.15
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       14.28,
+       14.73,
+       13.73
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       14.57,
+       14.79,
+       13.66
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       14.07,
+       16.22,
+       13.83
+      ],
+      "hit": false,
+      "answer": "results: 0  (cols: qn label file lines rank)\ntotal: 0\ntotal_relation: eq\nsearch_mode: bm25\nreturned: 0\nhas_more: false\ntruncated: false\n"
+     },
+     "SecFetchSite": {
+      "ms": [
+       14.04,
+       14.29,
+       14.23
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       14.17,
+       15.52,
+       14.56
+      ],
+      "hit": true
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       13.77,
+       15.39,
+       13.88
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       14.32,
+       14.35,
+       14.17
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       14.16,
+       14.12,
+       13.97
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       14.23,
+       14.28,
+       13.95
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       14.07,
+       14.22,
+       14.0
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       14.26,
+       14.16,
+       13.97
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       14.07,
+       13.97,
+       13.93
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       14.24,
+       13.7,
+       14.25
+      ],
+      "hit": true
+     }
+    },
+    "cbm mcp search_code": {
+     "StreamingApi": {
+      "ms": [
+       17.32,
+       16.73,
+       16.16
+      ],
+      "hit": true
+     },
+     "ApplyParam": {
+      "ms": [
+       17.51,
+       16.37,
+       15.94
+      ],
+      "hit": true
+     },
+     "SignalChild": {
+      "ms": [
+       18.47,
+       17.11,
+       15.92
+      ],
+      "hit": true
+     },
+     "WheelEvent": {
+      "ms": [
+       16.64,
+       16.54,
+       16.65
+      ],
+      "hit": true
+     },
+     "ExtractParams": {
+      "ms": [
+       16.39,
+       16.64,
+       15.69
+      ],
+      "hit": true
+     },
+     "SecFetchSite": {
+      "ms": [
+       17.26,
+       16.87,
+       16.36
+      ],
+      "hit": true
+     },
+     "ApiGatewayRequestContextV2": {
+      "ms": [
+       15.93,
+       17.19,
+       16.27
+      ],
+      "hit": false,
+      "answer": "results_refs: 4  (cols: id prefix)\n  0 bench_hono.adapters.aws-lambda.src.\n  1 adapters/aws-lambda/src/\n  2 bench_hono.adapters.aws-lambda.src.handler.\n  3 adapters/aws-lambda/src/handler.ts\nresults_ref_rule: @N+suffix=prefix+suffix\nresults: 10  (cols: qn label file lines matches matches_omitted in "
+     },
+     "unauthorizedResponse": {
+      "ms": [
+       16.34,
+       17.63,
+       15.82
+      ],
+      "hit": true
+     },
+     "ContentTypeFilter": {
+      "ms": [
+       15.91,
+       17.02,
+       15.8
+      ],
+      "hit": true
+     },
+     "DetailsHTMLAttributes": {
+      "ms": [
+       16.46,
+       16.28,
+       15.9
+      ],
+      "hit": true
+     },
+     "setHeaders": {
+      "ms": [
+       16.34,
+       16.45,
+       16.03
+      ],
+      "hit": true
+     },
+     "proxyCallback": {
+      "ms": [
+       15.96,
+       16.16,
+       16.1
+      ],
+      "hit": true
+     },
+     "TdHTMLAttributes": {
+      "ms": [
+       16.16,
+       15.94,
+       15.72
+      ],
+      "hit": true
+     },
+     "CacheKeyRequest": {
+      "ms": [
+       17.29,
+       16.06,
+       15.9
+      ],
+      "hit": true
+     },
+     "APIGatewayProxyResult": {
+      "ms": [
+       18.27,
+       15.84,
+       15.9
+      ],
+      "hit": true
+     }
+    }
+   }
+  }
+ },
+ "unavailable": {
+  "semble": "its two models are not available here (host blocked); add later with `run --tools semble --hf-home DIR`"
+ }
+}
