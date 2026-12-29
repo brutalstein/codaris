@@ -162,6 +162,18 @@ impl Rust {
         match (&**of, name) {
             ("mem", "take" | "replace") | ("Rc" | "Arc" | "Clone", "clone") => first(),
             ("Default", "default") => wanted.clone(),
+            ("tempfile", "tempdir") => result(ext("TempDir"), ext("Error")),
+            ("env", "current_dir") => result(ext("PathBuf"), ext("Error")),
+            ("env", "var") => result(ext("String"), ext("VarError")),
+            ("env", "var_os") => option(ext("OsString")),
+            ("env", "args") => items(ext("String")),
+            ("fs", "read_to_string") => result(ext("String"), ext("Error")),
+            ("fs", "canonicalize") => result(ext("PathBuf"), ext("Error")),
+            ("fs", "read_dir") => {
+                let entry = result(ext("DirEntry"), ext("Error"));
+                result(items(entry), ext("Error"))
+            }
+            ("dirs", _) => option(ext("PathBuf")),
             ("iter", "once" | "repeat") => items(first()),
             ("iter", "empty") => items(Ty::Unknown),
             ("Option", "Some") => option(first()),
@@ -205,7 +217,10 @@ impl Walk<'_> {
         );
         if keeps {
             self.arguments(list, &[]);
-            return on.clone();
+            return match &*of {
+                "str" if name == "to_owned" => ext("String"),
+                _ => on.clone(),
+            };
         }
         let lends = matches!(
             name,
@@ -388,6 +403,21 @@ impl Walk<'_> {
                 "key" => on.arg(0),
                 _ => on.arg(1),
             },
+            // `http::Response<Body>`
+            "Response" | "Request" if matches!(name, "body" | "body_mut" | "into_body") => {
+                on.arg(0)
+            }
+            "Arena" if name == "alloc" => on.arg(0),
+            "DirEntry" | "TempDir" if name == "path" => ext("PathBuf"),
+            "Utf8Path" | "Utf8PathBuf" => match name {
+                "join" | "with_extension" | "with_file_name" | "to_path_buf" => ext("Utf8PathBuf"),
+                "parent" => option(ext("Utf8Path")),
+                "file_name" | "extension" | "file_stem" => option(ext("str")),
+                "as_std_path" => ext("Path"),
+                "as_str" | "to_string" => ext("str"),
+                "into" => asked.wanted.clone(),
+                _ => Ty::Unknown,
+            },
             "str" | "String" | "Path" | "PathBuf" | "OsStr" | "OsString" => match name {
                 "to_string" | "trim" | "trim_start" | "trim_end" | "to_lowercase"
                 | "to_uppercase" | "replace" | "as_str" | "to_ascii_lowercase" => ext("str"),
@@ -401,12 +431,29 @@ impl Walk<'_> {
                 "strip_prefix" | "strip_suffix" | "to_str" => option(ext("str")),
                 "parse" => {
                     let into = asked.explicit.first().cloned().unwrap_or(Ty::Unknown);
-                    result(into.or(|| asked.wanted.arg(0)), Ty::Unknown)
+                    let into = into.or(|| asked.wanted.arg(0));
+                    let bad = self.rust.assoc(&into, None, "Err", 0);
+                    result(into, bad)
                 }
                 "into" => asked.wanted.clone(),
                 _ => Ty::Unknown,
             },
             _ => match name {
+                // `T: Into<Value>`
+                "into" | "as_ref" | "borrow" | "as_mut" if matches!(on, Ty::Param(..)) => {
+                    let Ty::Param(_, bounds) = on else {
+                        return Ty::Unknown;
+                    };
+                    let mut held = bounds.iter().filter_map(|b| match b {
+                        Ty::Ext(of, args)
+                            if matches!(&**of, "Into" | "AsRef" | "Borrow" | "AsMut") =>
+                        {
+                            args.first().cloned()
+                        }
+                        _ => None,
+                    });
+                    held.next().unwrap_or_else(|| asked.wanted.clone())
+                }
                 "to_string" => ext("String"),
                 "into" | "try_into" => asked.wanted.clone(),
                 "cmp" | "partial_cmp" => ext("Ordering"),

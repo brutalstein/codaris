@@ -12,3 +12,8 @@ Development repositories: requests, ripgrep, hono, zod, xstate, fastapi, bat, mu
 
 Not measured: Semble, whose models could not be downloaded there, and every cell named partial above. No claim is made from those cells.
 Intervals over two or three repositories are weak evidence.
+
+
+## Subsequent branch results (historical, not a consolidated-engine result)
+
+See [NOTE-rust-macro-followup.md](NOTE-rust-macro-followup.md), [systems_callgraph-rust-go-macros.json](systems_callgraph-rust-go-macros.json) and [retrieval-v0.4.0.json](retrieval-v0.4.0.json), preserved from `074a3dcd85843dd0c70341d8c25b27b5be209d8a`. The original trace result above is unchanged. The exact build provenance of those historical binaries is incomplete. Do not attribute either benchmark to the new consolidated candidate.

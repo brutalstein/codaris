@@ -38,6 +38,7 @@ def main() -> None:
         root = Path(tmp)
         repo = root / "Project with spaces"
         repo.mkdir()
+        (repo / ".git").mkdir()  # isolate this fixture from a parent checkout
         (repo / "fixture.rs").write_text("pub fn codex_plugin_fixture() {}\n", encoding="utf-8")
         env = dict(os.environ, CODEX_HOME=str(args.codex_home.resolve()), LOCALAPPDATA=str(root / "state"))
         messages: queue.Queue = queue.Queue()
@@ -115,7 +116,7 @@ def main() -> None:
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_text("".join(errors), encoding="utf-8")
     write_json(args.out, report)
-    print("PASS: native Codex loaded the plugin, discovered 12 tools, and retrieved fixture source; zero model calls")
+    print("PASS: native Codex loaded the plugin, discovered all expected tools, and retrieved fixture source; zero model calls")
 
 
 if __name__ == "__main__":

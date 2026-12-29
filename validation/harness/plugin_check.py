@@ -113,6 +113,10 @@ def main() -> None:
     runtime = args.binary.resolve(strict=True)
     report = validate_files(plugin, args.marketplace.resolve(strict=True))
     is_win = os.name == "nt"
+    if is_win:
+        from pe_imports import require_system_only
+        require_system_only(runtime)
+        report["direct_system_dll_imports"] = "PASS"
     bin_name = "codaris.exe" if is_win else "codaris"
     script_name = "start-mcp.ps1" if is_win else "start-mcp.sh"
 

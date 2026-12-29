@@ -228,6 +228,12 @@ Harness: `validation/harness/bench_linux_systems_callgraph.py`; results: `valida
 
 ---
 
+### Historical follow-up: Rust macro inference and Linux commit retrieval
+
+The separate resolver branch [`074a3dc`](https://github.com/brutalstein/codaris/commit/074a3dcd85843dd0c70341d8c25b27b5be209d8a) reports Rust/Go trace caller F1 0.956, Rust-only F1 0.914, Go-only F1 0.994, callee F1 0.976 and 54/60 valid paths on four evaluation repositories. The earlier raw trace result is retained separately. The follow-up scored the same held-out repositories multiple times, and the recorded executable version does not establish a cryptographic source-to-binary link. These figures are historical branch observations, not results for the consolidated candidate; the full independent reproduction remains outstanding.
+
+A separate v0.4.0 Linux commit-retrieval campaign reports 799 historical commits (396 evaluation commits) and MRR@10 0.709 versus 0.591 for Repowise on the evaluation subset. It is not a benchmark of the new resolver or combined engine. Semble was unavailable. See [raw follow-up trace results](../validation/results/20261229-linux-independent/systems_callgraph-rust-go-macros.json), [retrieval results](../validation/results/20261229-linux-independent/retrieval-v0.4.0.json), and the [follow-up note](../validation/results/20261229-linux-independent/NOTE-rust-macro-followup.md). Preserve the original result files and their limitations.
+
 ## Remaining Honest Weak Spots (Next Benchmark Cycle Targets)
 
 1. **Single-query `codaris_trace(callers)` p99 spikes on ultra-high-fan-in methods** (`xstate` `types.ts:2631` `3,848 ms`; `fastapi` `routing.py:3178` `1,136 ms`) vs. pre-materialized graph stores (`Repowise` `0.4 ms`, `codebase-memory-mcp` `31 ms`).
