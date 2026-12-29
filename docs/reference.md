@@ -21,9 +21,25 @@ Measured claims and their verdicts: [EVIDENCE.md](EVIDENCE.md).
 
 Live LSP orchestration, complete cross-language/type/call graph, a general adaptive search planner, verified project memory, full source-code secret scanning (only excerpt redaction of common credential shapes exists) and token telemetry inside the CLI. Retrieval, performance, security, real Claude Code integration and a small matched Claude Code A/B study are measured by the [validation suite](../validation/README.md); see its report for what was and was not shown. Codaris is still experimental. CLI searches reconcile before each query; warm MCP lexical and symbol lookups use a native watcher with safe fallbacks.
 
+### Language support by capability
+
+All admitted UTF-8 files receive lexical indexing. Syntax extraction, source binding, and imported evidence are separate capabilities; no compiler or language server runs by default.
+
+| Language | Syntax definitions | Imports in architecture | Native source binding | Native callers/callees | Native multi-hop | Native impact | Compiler/LSP evidence |
+|---|---|---|---|---|---|---|---|
+| TypeScript/TSX, JavaScript/JSX | Yes | Yes | Partial static scopes, imports, types | Yes, with uncertainty | Yes, bounded | Yes | Optional imported SCIP/LSP |
+| Python | Yes | Yes | Partial static scopes, imports, types | Yes, with uncertainty | Yes, bounded | Yes | Optional imported SCIP/LSP |
+| Rust | Yes | Yes | Partial static modules, impls, receiver types; macros and `cfg` incomplete | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
+| Go | Yes | No; folder parts only | Partial static packages, interfaces, receiver types | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
+| C, C++, Java, C# | Yes | No; folder parts only | No | No | No | No | Optional imported SCIP/LSP |
+| Vue, Svelte, Astro | No general syntax adapter | Embedded script imports only | No | No | No | No | Optional imported SCIP/LSP |
+| PHP, Kotlin, Swift, Ruby, Dart, Lua, SQL, shell, PowerShell, HTML/CSS, other text | No general syntax adapter | No; folder parts only | No | No | No | No | Optional imported SCIP/LSP |
+
+Imported evidence is only as trustworthy as the supplied snapshot and its source hashes. Native Rust/Go binding is a candidate capability; the authored regression suite passes, while independent candidate accuracy across real repositories remains unverified. A missing edge never proves two definitions are independent.
+
 ## Claude Code & Codex native plugin (no `codaris claude` required)
 
-Codaris runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static TS/JS/Python relationships, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Codaris evidence is missing or incomplete.
+Codaris runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static TS/JS/Python relationships, candidate Rust/Go relationships, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Codaris evidence is missing or incomplete.
 
 **Recommended evaluation:** obtain the SHA-256-verified `codaris-claude-plugin.zip` artifact from a successful Windows CI run, extract its `codaris-plugin` directory, then run the official `claude --plugin-dir "C:\\Tools\\codaris-plugin"` in any repository. This artifact includes `bin/codaris.exe`; it does **not** download or install binaries at runtime.
 
