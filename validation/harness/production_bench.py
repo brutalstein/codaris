@@ -23,7 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from common import REPO, environment, isolated_env, percentiles, write_json
+from common import REPO, environment, isolated_env, percentiles, sha256_file, write_json
 from mcp_client import McpProcess
 
 try:
@@ -1000,6 +1000,7 @@ def main() -> int:
 
     report = {
         "binary_version": binary_version,
+        "binary_sha256": sha256_file(exe),
         "environment": environment(),
         "cold_indexing": cold_results,
         "warm_mcp_real_codaris": mcp_real,

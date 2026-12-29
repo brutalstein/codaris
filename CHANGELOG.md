@@ -16,7 +16,7 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 - `codaris trace`, `codaris_trace` and file impact answer for Rust and Go. Calls are bound from modules, packages, impls, interfaces and local types in the
   current source; a call on an unknown receiver is `unresolved`, never matched by name. On four repositories kept apart, against rust-analyzer and gopls:
   callers F1 0.955 at precision 1.000 (0 before), level with the best of six other tools; callees and Rust alone are still behind the best one
-  ([numbers](docs/BENCHMARKS.md)). `codaris investigate` and `codaris context` do not use it yet.
+  ([numbers](docs/BENCHMARKS.md)). The initial benchmarked change did not integrate `codaris investigate` or `codaris context`; the unbenchmarked follow-up above adds limited support.
 
 ## [0.4.0] — 2026-12-29
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import collections
+import hashlib
 import json
 import os
 import queue
@@ -882,7 +883,13 @@ def cmd_codaris(repo, binary, label, fresh=True):
             invest.append({"found": bool(d.get("from") and d.get("to")), "chain": got, "notes": d.get("notes"), "error": d.get("error"),
                            "broken": bool(hops) and got is None})
         version = m.info.get("serverInfo", {}).get("version")
-    meta = {"status": "ok", "version": version, "errors": dict(errors), "unsupported": dict(unsupported)}
+    meta = {
+        "status": "ok", "version": version,
+        "binary_sha256": hashlib.sha256(Path(binary).read_bytes()).hexdigest(),
+        "corpus_sha": subprocess.run(["git", "-C", str(corpus(repo)), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip(),
+        "oracle_sha256": hashlib.sha256(truth_path(repo).read_bytes()).hexdigest(),
+        "errors": dict(errors), "unsupported": dict(unsupported),
+    }
     save(answers_path(repo, f"codaris-{label}"), dict(trace, **meta))
     save(answers_path(repo, f"codaris-{label}.investigate"), {"callers": None, "callees": None, "paths": invest, **meta})
     save(answers_path(repo, f"codaris-{label}.context"), {"callers": ctx, "callees": None, "paths": None, **meta})
@@ -996,7 +1003,7 @@ def cmd_score(label, out, repos):
         for v, (src, only) in variants.items():
             fp = answers_path(repo, src)
             a = json.loads(fp.read_text()) if fp.exists() else {"status": "missing"}
-            st = {"status": a["status"], "errors": a.get("errors"), "unsupported": a.get("unsupported"), "version": a.get("version")}
+            st = {"status": a["status"], "errors": a.get("errors"), "unsupported": a.get("unsupported"), "version": a.get("version"), "binary_sha256": a.get("binary_sha256"), "corpus_sha": a.get("corpus_sha"), "oracle_sha256": a.get("oracle_sha256")}
             report["tool_status"].setdefault(v, {})[repo] = {k: x for k, x in st.items() if x}
             if a["status"] != "ok":
                 continue

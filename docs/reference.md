@@ -331,6 +331,8 @@ Accuracy: [validation/results/20261226-architecture](../validation/results/20261
 
 ## Investigating: how is A connected to B
 
+Rust and Go support explicit endpoints for static call paths and possible dispatch. The answer remains marked incomplete; plain-word endpoint discovery and other step kinds are not supported by the Rust/Go resolver. Manifest-backed caller context uses the source binder where a target can be identified; unbound matches remain uncertain.
+
 ```powershell
 codaris investigate --from handle_request --to Store.save
 codaris investigate --from Command --to BaseCommand --follow extends
