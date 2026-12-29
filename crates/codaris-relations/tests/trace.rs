@@ -528,3 +528,31 @@ fn a_name_in_two_languages_is_answered_for_both() {
     assert_eq!(callers(root, "tool.py:run"), ["tool.py:5 inferred"]);
     assert_eq!(callers(root, "src/lib.rs:run"), ["src/lib.rs:2 inferred"]);
 }
+
+
+#[test]
+fn systems_investigate_checks_every_step_and_honors_call_only_filter() {
+    use codaris_relations::{investigate, Inquiry};
+    use codaris_semantics::walk::Via;
+    let dir = tempdir().expect("project");
+    let root = dir.path();
+    rust_sample(root);
+    let mut inquiry = Inquiry {
+        question: String::new(),
+        from: Some("show".to_owned()),
+        to: Some("Dot.draw".to_owned()),
+        follow: Vec::new(),
+        depth: 8,
+        budget: 8000,
+    };
+    let report = investigate(root, &inquiry).expect("investigate");
+    assert_eq!(report.paths.len(), 1, "{report:?}");
+    assert_eq!(report.paths[0].hops.len(), 1);
+    assert_eq!(report.paths[0].hops[0].kind, Via::Dispatch);
+    assert!(!report.searched_every_known_step);
+    assert!(report.digests.contains_key("src/main.rs"));
+    inquiry.follow = vec![Via::Call];
+    let report = investigate(root, &inquiry).expect("call-only");
+    assert!(report.paths.is_empty(), "{report:?}");
+    assert!(!report.searched_every_known_step);
+}

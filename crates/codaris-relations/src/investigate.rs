@@ -221,6 +221,16 @@ pub fn investigate_in_db(
     inquiry: &Inquiry,
 ) -> Result<Investigation> {
     let guessed = inquiry.from.is_none() || inquiry.to.is_none();
+    let is_system_path = |s: &str| {
+        s.rsplit_once(':').is_some_and(|(path, _)| {
+            codaris_semantics::systems::supported(path.trim_end_matches(':'))
+        })
+    };
+    let explicit_system = !guessed
+        && [&inquiry.from, &inquiry.to]
+            .into_iter()
+            .flatten()
+            .any(|s| is_system_path(s));
     let mut likely = Vec::new();
     if guessed && !inquiry.question.trim().is_empty() {
         for part in parts(&inquiry.question) {
@@ -228,9 +238,19 @@ pub fn investigate_in_db(
         }
     }
     let asked = inquiry.clone();
-    let mut out = ask(project, index, None, move |program| {
-        run(program, &asked, &likely)
-    })?;
+    let mut out = if explicit_system {
+        crate::systems::investigate(project, index, inquiry)?
+    } else {
+        ask(project, index, None, move |program| {
+            run(program, &asked, &likely)
+        })?
+    };
+    if !explicit_system && !guessed && (out.from.is_empty() || out.to.is_empty()) {
+        let systems = crate::systems::investigate(project, index, inquiry)?;
+        if !systems.from.is_empty() && !systems.to.is_empty() {
+            out = systems;
+        }
+    }
     let paths = out.files();
     let (digests, changed) = live(project, index, paths)?;
     out.digests = digests;
@@ -241,8 +261,8 @@ pub fn investigate_in_db(
     Ok(out)
 }
 
-fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Investigation {
-    let mut out = Investigation {
+pub(crate) fn empty(inquiry: &Inquiry) -> Investigation {
+    Investigation {
         from: Vec::new(),
         to: Vec::new(),
         paths: Vec::new(),
@@ -255,7 +275,11 @@ fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Inve
         digests: BTreeMap::new(),
         notes: Vec::new(),
         budget: inquiry.budget.clamp(100, MAX_BUDGET),
-    };
+    }
+}
+
+fn run(program: &mut Program, inquiry: &Inquiry, likely: &[Vec<Likely>]) -> Investigation {
+    let mut out = empty(inquiry);
     let mut ends: [Vec<At>; 2] = [Vec::new(), Vec::new()];
     for (end, symbol) in [&inquiry.from, &inquiry.to].into_iter().enumerate() {
         let Some(symbol) = symbol else { continue };
@@ -549,7 +573,8 @@ impl Investigation {
                 .any(|h| old(&h.path) || old(&h.from.path) || old(&h.to.path))
         });
         self.evidence.retain(|e| !old(&e.entity.path));
-        self.unresolved.retain(|u| !old(&u.path));
+        self.unresolved
+            .retain(|u| !old(&u.path) && !old(&u.from.path));
         for all in [&mut self.from, &mut self.to, &mut self.candidates] {
             all.retain(|e| !old(&e.path));
         }

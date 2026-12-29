@@ -206,10 +206,25 @@ pub fn context_in_db(
                     .collect();
                 let all = scope.is_none();
                 // A resolver that cannot answer leaves the name matches as they are.
-                bound = semantic::bindings(&root, database, &identifier, &places, all)
-                    .unwrap_or_default();
-                if bound.is_some() {
+                bound = semantic::bindings(
+                    &root,
+                    database,
+                    &identifier,
+                    &places,
+                    all,
+                    requested_owner.map(|(_, owner)| owner.as_str()),
+                )
+                .unwrap_or_default();
+                if let Some(binding) = &bound {
                     report.scope = BOUND_SCOPE;
+                    if requested_owner.is_some() && !binding.system_targets.is_empty() {
+                        found.retain(|d| {
+                            !codaris_semantics::systems::supported(&d.path)
+                                || binding.system_targets.iter().any(|(p, a, b)| {
+                                    *p == d.path && *a <= d.end_line && d.line <= *b
+                                })
+                        });
+                    }
                 }
             }
             if report.intent != "definition" || found.is_empty() {
@@ -228,7 +243,7 @@ pub fn context_in_db(
             }
             if requested_owner.is_some() && scope.is_none() {
                 for site in &mut sites {
-                    if site.kind == "call" {
+                    if site.kind == "call" && site.tier.is_none() {
                         site.kind = "possible call";
                     }
                 }
@@ -496,7 +511,7 @@ fn owner_scope(
     }))
 }
 
-const BOUND_SCOPE: &str = "admitted indexed files; BLAKE3 verified when read; TypeScript, JavaScript and Python uses are bound by static analysis of imports, scopes and types (`possible`: not decided); other languages are name matches";
+const BOUND_SCOPE: &str = "admitted indexed files; BLAKE3 verified when read; supported TypeScript, JavaScript, Python, Rust and Go uses are bound by static analysis where available (`possible`: not decided); other evidence is name matching";
 
 /// How a Rust code line relates to `scope.owner`'s `identifier`, best
 /// occurrence first.
@@ -1040,7 +1055,7 @@ fn sites_of(
         // Owner rules follow Rust call syntax; other languages keep every line.
         let unresolved_owner = scope.is_some() && !path.ends_with(".rs");
         let scope = scope.filter(|_| path.ends_with(".rs"));
-        let bound = bound.filter(|_| codaris_semantics::supported(&path));
+        let bound = bound.filter(|b| b.supports(&path));
         let owner_visible =
             scope.is_some_and(|s| s.files.contains(&path) || contains_word(&text, &s.owner));
         let other_only = !owner_visible
@@ -1082,12 +1097,13 @@ fn sites_of(
             }
             // A line inside a listed definition is covered by it, not excluded.
             let covered = inside_definition(&path, number);
-            if rust && foreign(&code, identifier, &external, imported) {
+            let verdict = bound.and_then(|b| b.at(&path, number));
+            let resolved = matches!(verdict, Some(Bound::To(..) | Bound::Maybe(_)));
+            if rust && !resolved && foreign(&code, identifier, &external, imported) {
                 foreign_lines += usize::from(!covered);
                 continue;
             }
             let spans = containing(conn, &path, &hash, number)?;
-            let verdict = bound.and_then(|b| b.at(&path, number));
             if matches!(verdict, Some(Bound::Elsewhere)) {
                 elsewhere += usize::from(!covered);
                 continue;
@@ -1128,7 +1144,7 @@ fn sites_of(
                     }
                 }
             }
-            if reached == Reach::No {
+            if reached == Reach::No && !resolved {
                 excluded += usize::from(!covered);
                 continue;
             }
@@ -1741,6 +1757,24 @@ mod tests {
     const LIB: &str = "pub fn poll_proceed(cx: u32) -> u32 {\n    cx + 1\n}\n\npub fn other() {}\n";
     const USER: &str = "use crate::lib::poll_proceed;\n\nfn poll_read() -> u32 {\n    // poll_proceed is cheap\n    let v = poll_proceed(3);\n    v\n}\n\nfn register() {\n    let f = poll_proceed;\n    let _ = f;\n}\n";
     const TEST: &str = "#[cfg(test)]\nmod tests {\n    #[test]\n    fn proceeds() {\n        assert_eq!(crate::lib::poll_proceed(1), 2);\n    }\n}\n";
+
+    #[test]
+    fn system_context_binds_real_receivers_in_a_manifest_project() {
+        let (root, _state, db) = project(&[
+            ("Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\n"),
+            (
+                "src/lib.rs",
+                "struct A;\nstruct B;\nimpl A { fn flush(&self) {} }\nimpl B { fn flush(&self) {} }\nfn yes(a: A) { a.flush(); }\nfn no(b: B) { b.flush(); }\n",
+            ),
+        ]);
+        let report = ask(&root, &db, "callers of `A::flush`", 8000);
+        assert!(report.evidence.iter().any(|e| {
+            e.line == 5 && e.kind == "call" && e.tier == Some("inferred")
+        }), "{report:?}");
+        assert!(!report.evidence.iter().any(|e| {
+            e.line == 6 && e.kind == "call" && e.tier == Some("inferred")
+        }), "{report:?}");
+    }
 
     #[test]
     fn qualified_java_context_preserves_uncertain_receiver_calls() {

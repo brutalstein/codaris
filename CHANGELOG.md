@@ -8,6 +8,11 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [Unreleased]
 
+- Extend manifest-backed Rust/Go caller context to use the source binder; unknown matches remain possible.
+- Extend explicit-endpoint investigations to bounded Rust/Go call paths, with incomplete results clearly marked.
+- Verify trace endpoints and discard a stale path as a whole. Disable timestamp-only scan skipping on platforms without a reliable change time (including Windows); this trades speed for freshness.
+- These changes require a new cross-platform CI run and benchmark evidence before publication. Old benchmark results are historical, not proof of this candidate.
+
 - `codaris trace`, `codaris_trace` and file impact answer for Rust and Go. Calls are bound from modules, packages, impls, interfaces and local types in the
   current source; a call on an unknown receiver is `unresolved`, never matched by name. On four repositories kept apart, against rust-analyzer and gopls:
   callers F1 0.955 at precision 1.000 (0 before), level with the best of six other tools; callees and Rust alone are still behind the best one

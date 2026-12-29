@@ -233,13 +233,28 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
     let paths: BTreeSet<String> = answer
         .rows
         .iter()
-        .map(|r| r.path.clone())
+        .flat_map(|r| {
+            std::iter::once(r.path.clone())
+                .chain(r.from.iter().map(|d| d.path.clone()))
+                .chain(r.to.iter().map(|d| d.path.clone()))
+                .chain(r.bound_to.iter().map(|d| d.path.clone()))
+        })
         .chain(answer.definitions.iter().map(|d| d.path.clone()))
         .collect();
     let (digests, changed) = live(project, index, paths)?;
     answer.digests = digests;
     if !changed.is_empty() {
-        answer.rows.retain(|r| !changed.contains(&r.path));
+        let fresh = |r: &Row| {
+            !changed.contains(&r.path)
+                && r.from.iter().chain(&r.to).chain(&r.bound_to).all(|d| {
+                    !changed.contains(&d.path)
+                })
+        };
+        if question.relationship == Relationship::Path && !answer.rows.iter().all(fresh) {
+            answer.rows.clear();
+        } else {
+            answer.rows.retain(fresh);
+        }
         answer.definitions.retain(|d| !changed.contains(&d.path));
         answer.note_unread(changed.len());
     }

@@ -397,6 +397,9 @@ pub(crate) struct Bindings {
     /// Files that parsed in full: what they do not list is not a use.
     sound: BTreeSet<String>,
     pub capped: bool,
+    typed: bool,
+    systems: bool,
+    pub(crate) system_targets: BTreeSet<(String, usize, usize)>,
 }
 
 impl Bindings {
@@ -406,6 +409,10 @@ impl Bindings {
 
     pub fn is_sound(&self, path: &str) -> bool {
         self.sound.contains(path)
+    }
+
+    pub(crate) fn supports(&self, path: &str) -> bool {
+        (self.typed && supported(path)) || (self.systems && systems::supported(path))
     }
 }
 
@@ -433,6 +440,31 @@ pub(crate) fn bindings(
     name: &str,
     definitions: &[(String, usize, usize)],
     all: bool,
+    owner: Option<&str>,
+) -> Result<Option<Bindings>> {
+    let mut typed = typed_bindings(project, database, name, definitions, all)?;
+    if definitions.iter().any(|(path, ..)| systems::supported(path)) {
+        if let Some(other) = system_bindings(project, database, name, definitions, owner)? {
+            let out = typed.get_or_insert_with(Bindings::default);
+            out.lines.extend(other.lines);
+            out.renamed.extend(other.renamed);
+            out.names.extend(other.names);
+            out.names.sort();
+            out.names.dedup();
+            out.systems = true;
+            out.system_targets = other.system_targets;
+            out.capped |= other.capped;
+        }
+    }
+    Ok(typed)
+}
+
+fn typed_bindings(
+    project: &Path,
+    database: &Path,
+    name: &str,
+    definitions: &[(String, usize, usize)],
+    all: bool,
 ) -> Result<Option<Bindings>> {
     let (name, definitions) = (name.to_owned(), definitions.to_vec());
     ask(project, database, None, move |program| {
@@ -454,6 +486,7 @@ pub(crate) fn bindings(
         let found = program.uses(&wanted);
         let mut out = Bindings {
             capped: found.capped,
+            typed: true,
             ..Bindings::default()
         };
         let mut renamed = BTreeSet::new();
@@ -510,6 +543,85 @@ pub(crate) fn bindings(
                 out.sound.insert(path);
             }
         }
+        Some(out)
+    })
+}
+
+
+/// Bind system-language call sites using the same resolver as trace. A
+/// manifest anchors package/module resolution; loose snippets retain lexical
+/// evidence instead of claiming that an incomplete module graph is authoritative.
+fn system_bindings(
+    project: &Path,
+    database: &Path,
+    name: &str,
+    definitions: &[(String, usize, usize)],
+    owner: Option<&str>,
+) -> Result<Option<Bindings>> {
+    let name = name.to_owned();
+    let definitions = definitions.to_vec();
+    let owner = owner.map(str::to_owned);
+    ask_systems(project, database, move |systems, source| {
+        let paths = source.paths();
+        let rust = paths.iter().any(|p| p.rsplit('/').next() == Some("Cargo.toml"));
+        let go = paths.iter().any(|p| p.rsplit('/').next() == Some("go.mod"));
+        let mut wanted = systems.named(&name, owner.as_deref(), None);
+        wanted.retain(|def| {
+            let (path, first, last) = systems.place(*def);
+            let anchored = (rust && path.ends_with(".rs")) || (go && path.ends_with(".go"));
+            anchored
+                && definitions.iter().any(|(p, a, b)| {
+                    *p == path && *a <= last as usize && first as usize <= *b
+                })
+        });
+        if wanted.is_empty() {
+            return None;
+        }
+        let mut out = Bindings {
+            systems: true,
+            ..Bindings::default()
+        };
+        let rank = |b: &Bound| match b {
+            Bound::To("call", _) => 0,
+            Bound::To(..) => 1,
+            Bound::Maybe(_) => 2,
+            Bound::Unknown => 3,
+            Bound::Elsewhere => 4,
+        };
+        let mut aliases = BTreeSet::new();
+        for def in wanted {
+            let (path, first, last) = systems.place(def);
+            let target = format!("{path}:{first}");
+            out.system_targets
+                .insert((path, first as usize, last as usize));
+            for usage in systems.name_uses(def, source) {
+                let known = match (usage.bound, usage.through, usage.to.contains(&def)) {
+                    (systems::Bound::Unknown, _, _) => Bound::Unknown,
+                    (_, Some(_), _) => Bound::Maybe(target.clone()),
+                    (systems::Bound::Known, _, true) => {
+                        let kind = if usage.kind == systems::Use::Call {
+                            "call"
+                        } else {
+                            "reference"
+                        };
+                        Bound::To(kind, target.clone())
+                    }
+                    _ => Bound::Elsewhere,
+                };
+                let key = (usage.path, usage.line as usize);
+                if usage.name.as_ref() != name.as_str()
+                    && matches!(known, Bound::To(..) | Bound::Maybe(_))
+                {
+                    aliases.insert(key.clone());
+                    out.names.push(usage.name.to_string());
+                }
+                if out.lines.get(&key).is_none_or(|b| rank(&known) < rank(b)) {
+                    out.lines.insert(key, known);
+                }
+            }
+        }
+        out.renamed = aliases.into_iter().collect();
+        out.capped = systems.capped() || systems.unread() > 0;
         Some(out)
     })
 }

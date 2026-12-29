@@ -622,6 +622,15 @@ impl Systems {
 
     /// Everything that uses a definition, and places that write its name without a known target.
     pub fn uses(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
+        self.uses_matching(def, source, false)
+    }
+
+    /// Includes known uses of other definitions with the same name, for disambiguation.
+    pub fn name_uses(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
+        self.uses_matching(def, source, true)
+    }
+
+    fn uses_matching(&mut self, def: Def, source: &dyn Source, others: bool) -> Vec<Usage> {
         let tongue = def.tongue;
         let id = (def.file, def.index);
         let Some(name) = self.info(def).map(|i| i.name.clone()) else {
@@ -640,7 +649,7 @@ impl Systems {
                     let bound = site.to.contains(&id);
                     let via = site.to.iter().find(|t| through.contains(t)).filter(|_| !bound);
                     let unknown = site.bound == Bound::Unknown && names.contains(&site.name);
-                    if bound || via.is_some() || unknown {
+                    if bound || via.is_some() || unknown || (others && names.contains(&site.name)) {
                         found.push(Self::usage(held, tongue, *file, site, via.copied()));
                     }
                 }
@@ -709,8 +718,22 @@ impl Systems {
         most: usize,
         source: &dyn Source,
     ) -> (Option<Vec<Step>>, bool) {
+        self.way_filtered(from, to, depth, most, source, &[false, true])
+    }
+
+    /// First search direct calls, then optionally runtime dispatch. When only
+    /// dispatch is requested, callers filter the returned steps conservatively.
+    pub fn way_filtered(
+        &mut self,
+        from: Def,
+        to: &[Def],
+        depth: usize,
+        most: usize,
+        source: &dyn Source,
+        modes: &[bool],
+    ) -> (Option<Vec<Step>>, bool) {
         let mut capped = false;
-        for dispatch in [false, true] {
+        for &dispatch in modes {
             let mut came: HashMap<Def, (Def, Usage)> = HashMap::new();
             let mut seen = HashSet::from([from]);
             let mut queue = VecDeque::from([(from, 0usize)]);

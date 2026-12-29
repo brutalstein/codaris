@@ -1030,7 +1030,9 @@ fn synchronize_once(project: &Path, conn: &mut Connection) -> Result<(SyncStats,
         let rel_path = Path::new(&cand.rel_string);
         let supports_syntax = codaris_syntax::supports_path(rel_path);
         if let Some(old) = existing.get(&cand.rel_string) {
-            if old.size_bytes == cand.len as i64
+            if cfg!(unix)
+                && cand.stamp.ctime_sec != 0
+                && old.size_bytes == cand.len as i64
                 && old.stamp == cand.stamp
                 && cand.stamp.mtime_sec != 0
                 && cand.stamp.mtime_sec < racy_cutoff
