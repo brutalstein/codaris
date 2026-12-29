@@ -232,6 +232,12 @@ impl<'a> Walk<'a> {
             self.bind("self", this);
         }
         for one in field(node, "parameters").map(kids).unwrap_or_default() {
+            // `self: Pin<&mut Self>`
+            let named = field(one, "pattern").is_some_and(|p| p.kind() == "self");
+            if let Some(ty) = field(one, "type").filter(|_| named) {
+                let ty = self.type_at(Some(ty));
+                self.bind("self", ty);
+            }
             if let Some(pattern) = field(one, "pattern").filter(|p| p.kind() != "self") {
                 let ty = self.type_at(field(one, "type"));
                 self.pattern(pattern, &ty);
@@ -695,6 +701,13 @@ impl<'a> Walk<'a> {
                 inner.map_or(Ty::Unknown, |n| self.value(n))
             }
             "block" => self.block(node, wanted),
+            // `name!(…);` The value is not used, so only what it is given counts.
+            "expression_statement" if self.is_macro(node) => {
+                let call = node.named_child(0);
+                let list = call.and_then(|c| field(c, "arguments")).map(kids);
+                self.arguments(&list.unwrap_or_default(), &[]);
+                Ty::Unknown
+            }
             "unsafe_block"
             | "async_block"
             | "const_block"
@@ -781,7 +794,10 @@ impl<'a> Walk<'a> {
                     _ => Ty::Unknown,
                 }
             }
-            "await_expression" => node.named_child(0).map_or(Ty::Unknown, |n| self.go(n)),
+            "await_expression" => {
+                let ty = node.named_child(0).map_or(Ty::Unknown, |n| self.go(n));
+                self.rust.awaited(ty)
+            }
             "reference_expression" => {
                 let value = field(node, "value");
                 value.map_or(Ty::Unknown, |v| self.wanted(v, wanted))
@@ -869,6 +885,17 @@ impl<'a> Walk<'a> {
                 Ty::Unknown
             }
         }
+    }
+
+    fn is_macro(&self, statement: Node) -> bool {
+        self.text(statement).ends_with(';')
+            && statement.named_child(0).is_some_and(|n| match n.kind() {
+                "macro_invocation" => true,
+                "call_expression" => field(n, "function").is_some_and(|f| {
+                    f.kind() != "field_expression" && self.macros.contains(&f.start_byte())
+                }),
+                _ => false,
+            })
     }
 
     fn index(&mut self, node: Node) -> Ty {

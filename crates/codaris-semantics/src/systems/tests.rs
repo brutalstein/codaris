@@ -482,7 +482,9 @@ fn text(s: &String) { s.called(); both(|| ()); }
     let files = files(&[CARGO, ("src/lib.rs", lib)]);
     let mut systems = Systems::default().renew(&files);
     let mut at = |line| {
-        let def = systems.at("src/lib.rs", line).expect("a definition");
+        let Some(def) = systems.at("src/lib.rs", line) else {
+            panic!("no definition in line {line}")
+        };
         let all = systems.uses(def, &files).into_iter();
         all.filter(|u| u.bound == Bound::Known && u.through.is_none())
             .map(|u| u.line)
@@ -523,4 +525,38 @@ fn outer() {
     check(&all, "Path.hit", &["src/lib.rs:10"]);
     check(&all, "low", &["src/lib.rs:12", "src/lib.rs:13"]);
     check(&all, "shared", &["build.rs:2"]);
+}
+
+#[test]
+fn rust_an_impl_of_a_library_trait_says_nothing_about_other_arguments() {
+    let lib = "\
+use bytes::Bytes;
+pub struct Text;
+impl From<Text> for Bytes { fn from(t: Text) -> Self { t.0 } }
+fn f(v: Vec<u8>) { Bytes::from(Text); Bytes::from(v); Bytes::from(other::thing()); }
+trait Go { fn go(&self); }
+impl Go for () { fn go(&self) {} }
+impl Go for (Text, u8) { fn go(&self) {} }
+struct Ask;
+struct Answer;
+impl std::future::IntoFuture for Ask { type Output = Answer; }
+impl Ask { fn text(&self) {} }
+impl Answer { fn text(&self) {} }
+async fn g() {
+    ().go(); (Text, 1u8).go();
+    Ask.text(); Ask.await.text();
+    let v = vec![Text, serde_json::json!({ \"a\": 1 })]; print!(\"{}\", f(vec![]));
+}
+";
+    let files = files(&[CARGO, ("src/lib.rs", lib)]);
+    let mut systems = Systems::default().renew(&files);
+    let mut at = |line| {
+        let Some(def) = systems.at("src/lib.rs", line) else {
+            panic!("no definition in line {line}")
+        };
+        let all = systems.uses(def, &files).into_iter();
+        all.filter(|u| u.bound == Bound::Known).count()
+    };
+    let counts = [3, 4, 6, 7, 11, 12].map(&mut at);
+    assert_eq!(counts, [1; 6]);
 }

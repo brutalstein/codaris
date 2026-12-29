@@ -614,7 +614,17 @@ impl Rust {
                 }
             }
         }
-        let impls = self.impls_for(ty);
+        let mut impls = self.impls_for(ty);
+        let same: Vec<ImplId>;
+        if matches!(ty, Ty::Tuple(_)) {
+            // `()` and `(A, B)` are kept together.
+            let fits = |id: &&ImplId| {
+                let of = self.around_impl(**id, None).this;
+                of.is_none_or(|of| may_be(&of, ty))
+            };
+            same = impls.iter().filter(fits).copied().collect();
+            impls = &same;
+        }
         let (mut own, mut others) = (Vec::new(), Vec::new());
         for id in impls {
             if of.is_some() && self.trait_of.get(id) != of.as_ref() {
@@ -642,6 +652,13 @@ impl Rust {
             found.retain(|f| self.fits(*f, ty, args));
             if found.len() != 1 {
                 return Some(Method::Unknown);
+            }
+        }
+        if let [only] = found.as_slice() {
+            match self.takes(*only, ty, args) {
+                Some(true) => {}
+                Some(false) => return None,
+                None => return Some(Method::Unknown),
             }
         }
         if !found.is_empty() {
@@ -749,6 +766,35 @@ impl Rust {
         found.windows(2).all(|w| shape(&w[0]) == shape(&w[1]))
     }
 
+    /// `impl From<A> for T` says nothing about `T::from(b)`: a library, or a macro, can have written that one.
+    /// `None` where the types of the arguments are needed to tell.
+    fn takes(&self, id: Id, this: &Ty, args: &[Ty]) -> Option<bool> {
+        let Some((func, Home::Impl(at))) = self.func(id).map(|f| (f, f.home)) else {
+            return Some(true);
+        };
+        let of = self.an_impl((id.0, at)).and_then(|i| i.of.as_ref());
+        let many = matches!(of, Some(Written::Path(_, args)) if !args.is_empty());
+        if !many || func.params.is_empty() || self.trait_of.contains_key(&(id.0, at)) {
+            return Some(true);
+        }
+        if args.is_empty() {
+            return None;
+        }
+        let around = self.around(id, None);
+        let skip = usize::from(func.has_self && args.len() > func.params.len());
+        let args = args.get(skip..).unwrap_or(args);
+        let mut both = func.params.iter().zip(args);
+        let own = matches!(this, Ty::Own(..));
+        both.all(|(wanted, given)| match self.resolve(wanted, &around, 0) {
+            Ty::Unknown | Ty::Param(..) => true,
+            // Of a type of this project most impls are in sight.
+            _ if !given.is_known() => own,
+            wanted => !clash(&wanted, given),
+        })
+        .then_some(true)
+        .or(if own { None } else { Some(false) })
+    }
+
     fn fits(&self, id: Id, this: &Ty, args: &[Ty]) -> bool {
         let Some(func) = self.func(id) else {
             return false;
@@ -782,6 +828,20 @@ impl Rust {
                 target.is_known().then_some(target)
             }
             _ => None,
+        }
+    }
+
+    /// What `value.await` gives where the type says so itself. An `async fn` is taken for what it makes.
+    pub(super) fn awaited(&self, ty: Ty) -> Ty {
+        let future = self.impls_for(&ty).iter().find_map(|id| {
+            let one = self.an_impl(*id)?;
+            let of = one.of.as_ref().and_then(last_name)?;
+            let output = one.assoc.iter().find(|a| &*a.0 == "Output")?;
+            matches!(&*of, "Future" | "IntoFuture").then_some((id, &output.1))
+        });
+        match future {
+            Some((id, output)) => self.resolve(output, &self.around_impl(*id, Some(&ty)), 1),
+            None => ty,
         }
     }
 
@@ -893,6 +953,15 @@ fn may_be(wanted: &Ty, given: &Ty) -> bool {
         | (Ty::Own(..) | Ty::Ext(..), Ty::Tuple(_)) => false,
         _ => true,
     }
+}
+
+/// Are these surely different types? Numbers, texts and what looks through to something else are not told apart.
+fn clash(wanted: &Ty, given: &Ty) -> bool {
+    let loose = |ty: &Ty| {
+        matches!(ty, Ty::Ext(name, _) if is_primitive(name) || is_holder(name)
+            || matches!(&**name, "String" | "Path" | "PathBuf" | "OsStr" | "OsString"))
+    };
+    !may_be(wanted, given) && !(loose(wanted) && loose(given))
 }
 
 impl Index for Rust {

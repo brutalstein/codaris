@@ -519,7 +519,8 @@ impl<'a> Reader<'a> {
                 self.decl.impls[at].assoc = assoc;
             }
             "const_item" | "static_item" => {
-                if let Some((name, ty)) = name.zip(field(node, "type")) {
+                // One inside a function is known only there.
+                if let Some((name, ty)) = name.zip(field(node, "type")).filter(|_| !inner) {
                     let ty = written(ty, self.source);
                     self.decl.consts.push((self.module, arc(name), ty));
                 }

@@ -217,7 +217,10 @@ impl Walk<'_> {
         );
         if keeps {
             self.arguments(list, &[]);
-            return on.clone();
+            return match &*of {
+                "str" if name == "to_owned" => ext("String"),
+                _ => on.clone(),
+            };
         }
         let lends = matches!(
             name,
@@ -400,6 +403,11 @@ impl Walk<'_> {
                 "key" => on.arg(0),
                 _ => on.arg(1),
             },
+            // `http::Response<Body>`
+            "Response" | "Request" if matches!(name, "body" | "body_mut" | "into_body") => {
+                on.arg(0)
+            }
+            "Arena" if name == "alloc" => on.arg(0),
             "DirEntry" | "TempDir" if name == "path" => ext("PathBuf"),
             "Utf8Path" | "Utf8PathBuf" => match name {
                 "join" | "with_extension" | "with_file_name" | "to_path_buf" => ext("Utf8PathBuf"),

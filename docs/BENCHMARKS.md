@@ -213,17 +213,27 @@ development set (`ripgrep`, `bat`, `mux`, `urfave/cli`): its misses were read an
 
 | Tool | Callers P / R / F1 | Rust F1 | Go F1 | Callees F1 | Valid paths | Development F1 |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
-| **`codaris trace`, this change** | 1.000 / 0.914 / 0.955 | 0.913 | 0.994 | 0.953 | 54/60 | 1.000 |
+| **`codaris trace`, this change** | 1.000 / 0.915 / 0.956 | 0.914 | 0.994 | 0.976 | 54/60 | 1.000 |
 | `codegraph` 1.6.7 | 0.962 / 0.937 / 0.949 | 0.899 | 0.998 | 0.978 | 54/60 | 0.950 |
 | `repowise` 0.66.0 | 0.999 / 0.900 / 0.947 | 0.935 | 0.957 | 0.939 | 51/60 | 0.914 |
 | `codebase-memory-mcp` 0.13.0 | 0.961 / 0.843 / 0.898 | 0.810 | 0.978 | 0.844 | 46/60 | 0.864 |
 | `graphify` 0.9.137 | 0.964 / 0.638 / 0.768 | 0.694 | 0.836 | 0.724 | 30/60 | 0.659 |
 | `ast-grep` 0.51.4, by name | 0.246 / 0.952 / 0.391 | 0.317 | 0.493 | 0.328 | 45/60 | 0.198 |
 
-Against the best other tool, with paired 95% intervals: callers `+0.006` [-0.0222, 0.0471] (a tie), callees
-`-0.025` [-0.0551, -0.0019] (**a loss** to `codegraph`), paths `+0.000` [-0.0833, 0.0667] (a tie). On Rust alone callers
-**lose** to `repowise` (`-0.023`): calls on receivers whose type is not found out stay `unresolved`. Dispatch through traits and interfaces, functions handed over as
-values and code under inactive `cfg` were not judged. `codaris_context` still matches Rust and Go callers by name (F1 `0.536` here).
+Against the best other tool, with paired 95% intervals: callers `+0.007` [-0.0219, 0.0477], callees `-0.003` [-0.0283, 0.016] and paths
+`+0.000` [-0.0833, 0.0667] are ties. On Rust alone callers are `-0.021` [-0.0632, 0.0014] behind `repowise`: lower, though the interval reaches zero. Which
+calls are missing there was not looked at, to keep these repositories apart. These four repositories were scored three times during the work, only as
+totals: the first version had callees F1 `0.953` and Rust callers `0.913`. The changes in between came from eight other repositories (`toml`, `just`,
+`hyperfine`, `bpaf`, `axum`, `indicatif`, `ureq`, `comrak`), whose misses were read; there Rust callers went from recall `0.930` to `0.984` and from `0.970` to
+`0.977`. Dispatch through traits and interfaces, functions handed over as values and code under inactive `cfg` were not judged. `codaris_context` still
+matches Rust and Go callers by name (F1 `0.536` here).
+
+### Files a commit changed, by its message (Linux, `v0.4.0`, 18 repositories)
+
+799 commits, 396 of them on repositories kept apart. There `codaris_context` has MRR@10 `0.709` against `0.591` of the best other tool (`repowise`, without a
+model). Much of that comes from ranking tests and documents lower: with those taken out of every list the lead over plain BM25 is `+0.046` [0.009, 0.084], and
+Hit@1 is a tie. It loses on `click` (`0.732` against `0.849` of `codegraph`), `fd` and `zustand`. Semble was not measured: its models could not be downloaded.
+
 Harness: `validation/harness/bench_linux_systems_callgraph.py`; results: `validation/results/20261229-linux-independent/`.
 
 ---
