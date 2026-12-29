@@ -8,6 +8,11 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [Unreleased]
 
+- **Milestone 1 — Verified Windows filesystem freshness fast path (`codaris-core`, `codaris-index`, `codaris-watch`):**
+  - Added a narrow audited `kernel32.dll` wrapper (`crates/codaris-core/src/win_meta.rs`) that gates local fixed NTFS/ReFS volumes and queries live handle-based `ChangeTime`, `LastWriteTime`, `FileSize`, `VolumeSerialNumber`, `FileId`, `FileAttributes`, and `NumberOfLinks == 1` (`FileBasicInfo` + `GetFileInformationByHandle` on NTFS; `FileStandardInfo` + `FileIdInfo` on ReFS), keeping `#![forbid(unsafe_code)]` on all other crates and falling back to full BLAKE3 hashing on SMB/UNC, FAT32/exFAT, removable/remote drives, hard links, and racy/unreliable metadata.
+  - Added additive schema-compatible `file_identity` storage (keeping `LEXICAL_SCHEMA = 5`), pipelined unchanged verification in the parallel walk, `ReconcileMode::{Auto, AlwaysHash}` differential testing, comprehensive deterministic freshness regression tests (`freshness_regression.rs`, `freshness_relations.rs`, `codaris-watch`), and a portable black-box freshness validator (`validation/harness/verify_freshness.py`).
+  - Measured on a Windows 11 NTFS host across 3 clean pinned builds (`v0.4.0` `7ef9e9b`, conservative `baseline` `04aa12e`, `candidate` `83de4f8`) and 30 counterbalanced pairs on the primary 10,000-file workload: unchanged reconciliation dropped from **434.4 ms** to **275.9 ms** (**`-158.5 ms` / `-36.49%`**, bootstrap 95% CI **`[-162.8, -154.3] ms`**, `0` files read / `0` bytes hashed; `v0.4.0` fails the restored-mtime probe while `candidate` passes 8/8 checks; see [`validation/results/20261229-milestone1-windows-freshness/REPORT.md`](validation/results/20261229-milestone1-windows-freshness/REPORT.md)).
+
 - Consolidate the later Rust resolver branch: bounded local macro value-type inference, recovery around malformed macro arguments, generic conversion discrimination, tuple arity, and await/IntoFuture inference. The exact combined candidate still requires its own CI and independent benchmark run.
 - Preserve the later Linux retrieval and Rust/Go trace results as separate historical artifacts, not as measurements of this combined engine.
 - Port the Windows package import-table check and isolated Codex test fixture from the older portability branch.

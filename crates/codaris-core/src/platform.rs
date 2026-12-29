@@ -198,6 +198,11 @@ pub fn is_cloud_only_metadata(metadata: &fs::Metadata) -> bool {
 /// Detect cloud-sync stub filenames (such as macOS Finder `.name.icloud` stubs)
 /// before opening or reading them.
 pub fn is_cloud_placeholder_name(name: &std::ffi::OsStr) -> bool {
+    if let Some(s) = name.to_str() {
+        return s.starts_with('.')
+            && s.len() > ".icloud".len()
+            && s[s.len() - ".icloud".len()..].eq_ignore_ascii_case(".icloud");
+    }
     let lower = name.to_string_lossy().to_ascii_lowercase();
     lower.starts_with('.') && lower.ends_with(".icloud")
 }

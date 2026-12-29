@@ -1,0 +1,85 @@
+{
+  "suite": "codaris-freshness-regression-v1",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "os": "nt",
+  "binary": "%LOCALAPPDATA%\\Temp\\codaris-m1-bench-0d8ccx6h\\checkout-candidate\\target\\release\\codaris.exe",
+  "binary_sha256": "c74e392a6b631dc573abcb93ced287ea4016609cb9903967e28629b9d00c87ae",
+  "checks": [
+    {
+      "name": "restored_mtime_same_size_after_guard",
+      "passed": true,
+      "fast_path_zero_reads_confirmed": true,
+      "detail": {
+        "passed": true,
+        "detected_change": true,
+        "found_new": true,
+        "old_absent": true,
+        "warm_stdout": "Indexed 0 changed, 1 unchanged, 0 removed, 0 skipped (examined 1)",
+        "warm_metrics": {
+          "bytes_hashed": 0,
+          "examined": 1,
+          "files_read": 0,
+          "indexed": 0,
+          "removed": 0,
+          "skipped": 0,
+          "unchanged": 1
+        },
+        "resync_stdout": "Indexed 1 changed, 0 unchanged, 0 removed, 0 skipped (examined 1)",
+        "resync_metrics": {
+          "bytes_hashed": 23,
+          "examined": 1,
+          "files_read": 1,
+          "indexed": 1,
+          "removed": 0,
+          "skipped": 0,
+          "unchanged": 0
+        }
+      }
+    },
+    {
+      "name": "rapid_same_interval_edits",
+      "passed": true
+    },
+    {
+      "name": "atomic_replace_identical_size_and_mtime",
+      "passed": true
+    },
+    {
+      "name": "delete_and_recreate_identical_size_and_mtime",
+      "passed": true
+    },
+    {
+      "name": "file_and_directory_renames",
+      "passed": true
+    },
+    {
+      "name": "git_branch_switching",
+      "passed": true
+    },
+    {
+      "name": "manifest_edit_updates_semantic_impact",
+      "passed": true
+    },
+    {
+      "name": "interrupted_index_recovery",
+      "passed": true,
+      "killed_mid_run": true
+    }
+  ],
+  "vulnerable_binary": {
+    "path": "%LOCALAPPDATA%\\Temp\\codaris-m1-bench-0d8ccx6h\\checkout-v040\\target\\release\\codaris.exe",
+    "sha256": "cccdf5709b44bb5a18ced89fcad0cecf6b2e83be9e37b490c176e7afbcfd1bad",
+    "restored_mtime_probe": {
+      "passed": false,
+      "detected_change": false,
+      "found_new": false,
+      "old_absent": true,
+      "warm_stdout": "Indexed 0 changed, 1 unchanged, 0 removed, 0 skipped (examined 1)",
+      "warm_metrics": null,
+      "resync_stdout": "Indexed 0 changed, 1 unchanged, 0 removed, 0 skipped (examined 1)",
+      "resync_metrics": null
+    },
+    "failed_as_expected": true
+  },
+  "status": "PASS"
+}

@@ -3,7 +3,7 @@
 //! No relationship is stored. Parsed files stay in memory while their hash is the same; answers are worked out again
 //! whenever anything in the index changed.
 
-use crate::{connect, live_source, Result};
+use crate::{connect, db_identity, live_source, write_epoch, DbIdentity, Result};
 use codaris_semantics::query::Tier;
 use codaris_semantics::systems::{self, Systems};
 use codaris_semantics::{supported, LinkKind, Program, Source};
@@ -133,6 +133,10 @@ struct Engine {
     conn: Rc<Connection>,
     /// Changes whenever another connection commits.
     version: i64,
+    /// Process-wide write epoch; catches same-process updates and invalidations.
+    epoch: u64,
+    /// On-disk database file identity; catches deleted/recreated SQLite caches.
+    db_id: Option<DbIdentity>,
     source: Rc<Indexed>,
     program: Program,
     /// Rust and Go. Read with the first question about them; `None` in `current` until they fit the index again.
@@ -329,19 +333,31 @@ fn run<T>(
     question: impl FnOnce(&mut Engine) -> Result<T>,
 ) -> Result<T> {
     let compiled = compiled.map(|open| open()).transpose()?;
+    let current_db_id = db_identity(database);
+    let current_epoch = write_epoch();
     let old = pool.take(database);
-    let conn = match &old {
-        Some(engine) => engine.conn.clone(),
-        None => {
+    let same_file = old
+        .as_ref()
+        .is_some_and(|e| current_db_id.is_some() && e.db_id == current_db_id);
+    let (conn, old) = match old {
+        Some(engine) if same_file => (engine.conn.clone(), Some(engine)),
+        _ => {
             let conn = connect(database)?;
             let _ = conn.execute_batch("PRAGMA mmap_size=268435456; PRAGMA temp_store=MEMORY;");
-            Rc::new(conn)
+            (Rc::new(conn), None)
         }
     };
+    let db_id = db_identity(database);
     let version: i64 = conn.query_row("PRAGMA data_version", [], |row| row.get(0))?;
     let assisted = compiled.is_some();
-    let same =
-        |e: &Engine| e.version == version && !e.source.missed.get() && !assisted && !e.assisted;
+    let same = |e: &Engine| {
+        e.version == version
+            && e.epoch == current_epoch
+            && e.db_id == db_id
+            && !e.source.missed.get()
+            && !assisted
+            && !e.assisted
+    };
     let mut engine = match old {
         Some(engine) if same(&engine) => engine,
         old => {
@@ -360,6 +376,8 @@ fn run<T>(
             Engine {
                 conn,
                 version,
+                epoch: current_epoch,
+                db_id,
                 source,
                 program,
                 systems,

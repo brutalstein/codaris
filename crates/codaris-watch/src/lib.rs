@@ -3,6 +3,7 @@
 //! Events are hints, never a source of truth. Overflow and uncertain events
 //! trigger full reconciliation; retrieved code is still verified by its hash.
 
+#![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
@@ -711,5 +712,55 @@ mod tests {
         }
         assert!(receiver.try_recv().is_err());
         assert!(!overflow.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn watcher_overflow_recovers_restored_mtime_edit_and_missed_event_never_cites_stale() {
+        let project = tempfile::tempdir().expect("workspace");
+        let file = project.path().join("app.rs");
+        std::fs::write(&file, "pub fn watch_v1() {}\n").expect("write");
+        let old = std::time::SystemTime::now() - Duration::from_secs(120);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&file)
+            .expect("open")
+            .set_modified(old)
+            .expect("old mtime");
+
+        let mut watched = WatchedIndex::new(project.path()).expect("watcher");
+        // Detach live watcher overflow/channel to deterministically simulate a missed event + overflow.
+        let (_hold_tx, silent_rx) = mpsc::sync_channel::<notify::Result<Event>>(4);
+        watched.changes = silent_rx;
+        watched.overflow = Arc::new(AtomicBool::new(false));
+
+        // Age past 2s racy guard and run an overflow-triggered sync to populate verified fast-path state.
+        std::thread::sleep(Duration::from_millis(3100));
+        watched.overflow.store(true, Ordering::Release);
+        let warm = watched.search("watch_v1", 5).expect("warm");
+        assert_eq!(warm.hits.len(), 1);
+
+        // Perform same-size edit with restored mtime WITHOUT delivering any watcher event (missed event!).
+        let prev_mtime = std::fs::metadata(&file)
+            .expect("meta")
+            .modified()
+            .expect("mtime");
+        std::fs::write(&file, "pub fn watch_v2() {}\n").expect("same-size edit");
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&file)
+            .expect("open")
+            .set_modified(prev_mtime)
+            .expect("restore mtime");
+
+        // Missed event: search for old symbol MUST NOT return a stale citation.
+        let missed = watched.search("watch_v1", 5).expect("missed search");
+        assert!(missed.hits.is_empty(), "{:?}", missed.hits);
+        assert!(missed.stale_results_discarded >= 1);
+
+        // Now signal watcher overflow: next query forces full verified reconciliation and finds watch_v2!
+        watched.overflow.store(true, Ordering::Release);
+        let recovered = watched.search("watch_v2", 5).expect("recovered search");
+        assert_eq!(recovered.hits.len(), 1);
+        assert_eq!(recovered.sync.indexed, 1);
     }
 }

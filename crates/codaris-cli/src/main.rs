@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
@@ -62,6 +63,18 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 "Indexed {} changed, {} unchanged, {} removed, {} skipped (examined {})",
                 stats.indexed, stats.unchanged, stats.removed, stats.skipped, stats.examined
             );
+            if env::var_os("CODARIS_SYNC_METRICS").is_some() {
+                let metrics = serde_json::json!({
+                    "examined": stats.examined,
+                    "indexed": stats.indexed,
+                    "unchanged": stats.unchanged,
+                    "removed": stats.removed,
+                    "skipped": stats.skipped,
+                    "files_read": stats.files_read,
+                    "bytes_hashed": stats.bytes_hashed,
+                });
+                eprintln!("CODARIS_SYNC_METRICS:{metrics}");
+            }
             if stats.cloud_only > 0 {
                 println!(
                     "{} cloud-only files were not downloaded or indexed; make them available offline to include them",

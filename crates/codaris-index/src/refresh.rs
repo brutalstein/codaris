@@ -44,6 +44,9 @@ pub fn refresh_known_paths_into(
     }
 
     let project = project.canonicalize()?;
+    #[cfg(windows)]
+    let fs_kind = codaris_core::win_meta::probe_verified_volume(&project)
+        .map_or(codaris_core::win_meta::WindowsFsKind::Refs, |v| v.fs_kind);
     let mut conn = connect(database)?;
     // IMMEDIATE takes the write lock up front: a deferred read-then-write
     // transaction fails with SQLITE_BUSY at once when another writer committed.
@@ -67,21 +70,22 @@ pub fn refresh_known_paths_into(
             continue;
         }
 
-        let old: Option<String> = tx
+        let old: Option<(i64, String)> = tx
             .query_row(
-                "SELECT hash FROM files WHERE path = ?1",
+                "SELECT id, hash FROM files WHERE path = ?1",
                 params![key],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
 
-        let Some(old_hash) = old else {
+        let Some((old_id, old_hash)) = old else {
             report.unknown_paths += 1;
             continue;
         };
         report.sync.examined += 1;
 
         let absolute = project.join(relative);
+        let mut read_buf = Vec::new();
         let verified = if is_disallowed_project_path(relative) {
             None
         } else {
@@ -102,7 +106,6 @@ pub fn refresh_known_paths_into(
                     None
                 }
                 Some(meta) if meta.file_type().is_file() && meta.len() <= MAX_SOURCE_BYTES => {
-                    let stamp = super::file_stamp(&meta);
                     let inside = match absolute.canonicalize() {
                         Ok(resolved) => resolved
                             .strip_prefix(&project)
@@ -115,14 +118,26 @@ pub fn refresh_known_paths_into(
                         }
                     };
                     if inside {
-                        match super::source_reads::read_one(&absolute) {
-                            Ok(bytes) => Some(bytes)
-                                .filter(|bytes| {
-                                    (bytes.len() as u64) <= MAX_SOURCE_BYTES
-                                        && !bytes.contains(&0)
-                                        && std::str::from_utf8(bytes).is_ok()
-                                })
-                                .map(|bytes| (bytes, stamp)),
+                        #[cfg(windows)]
+                        let read_res = super::source_reads::read_one_into_with_meta(
+                            &absolute,
+                            fs_kind,
+                            &mut read_buf,
+                        );
+                        #[cfg(not(windows))]
+                        let read_res =
+                            super::source_reads::read_one_into_with_meta(&absolute, &mut read_buf);
+                        match read_res {
+                            Ok((stamp, identity)) => {
+                                if (read_buf.len() as u64) <= MAX_SOURCE_BYTES
+                                    && !read_buf.contains(&0)
+                                    && std::str::from_utf8(&read_buf).is_ok()
+                                {
+                                    Some((stamp, identity))
+                                } else {
+                                    None
+                                }
+                            }
                             Err(err) if !super::keeps_entry(&err) => None,
                             Err(_) => {
                                 report.unreadable += 1;
@@ -137,10 +152,23 @@ pub fn refresh_known_paths_into(
             }
         };
 
-        if let Some((bytes, stamp)) = verified {
-            let digest = blake3::hash(&bytes).to_hex().to_string();
-            let contents = std::str::from_utf8(&bytes)?;
+        if let Some((stamp, identity)) = verified {
+            report.sync.files_read += 1;
+            report.sync.bytes_hashed += read_buf.len() as u64;
+            let digest = blake3::hash(&read_buf).to_hex().to_string();
+            let contents = std::str::from_utf8(&read_buf)?;
             if digest == old_hash {
+                tx.prepare_cached(
+                    "UPDATE files SET mtime_sec = ?1, mtime_nsec = ?2, ctime_sec = ?3, ctime_nsec = ?4 WHERE id = ?5",
+                )?
+                .execute(params![
+                    stamp.mtime_sec,
+                    stamp.mtime_nsec,
+                    stamp.ctime_sec,
+                    stamp.ctime_nsec,
+                    old_id
+                ])?;
+                super::store_file_identity(&tx, old_id, identity)?;
                 if symbols::upsert(&tx, &key, &digest, contents)? {
                     report.sync.symbols_parsed += 1;
                 } else if codaris_syntax::supports_path(relative) {
@@ -164,8 +192,9 @@ pub fn refresh_known_paths_into(
                 &key,
                 contents,
                 &digest,
-                bytes.len() as i64,
+                read_buf.len() as i64,
                 stamp,
+                identity,
             )?;
             let names = super::names_for_summary(&key, contents, analysis.as_ref());
             let summary = super::summary::summarize_owned(contents, &names, &mut known);

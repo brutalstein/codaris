@@ -1,4 +1,5 @@
 //! Bounded native file I/O; SQLite writes and result ordering stay on the caller.
+use crate::{FileIdentity, FileStamp};
 use codaris_core::MAX_SOURCE_BYTES;
 use std::io::{self, Read};
 use std::path::Path;
@@ -9,26 +10,141 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 #[cfg(test)]
 use std::thread::{self, JoinHandle};
 
+#[cfg(test)]
 type ReadResult = io::Result<Vec<u8>>;
 #[cfg(test)]
 type Job = (usize, PathBuf);
 
-pub(super) fn read_one(path: &Path) -> ReadResult {
-    // Recheck immediately before opening: queued paths can change after walking.
-    let metadata = std::fs::symlink_metadata(path)?;
-    if !metadata.file_type().is_file()
-        || codaris_core::is_cloud_only(&metadata)
-        || metadata.len() > MAX_SOURCE_BYTES
+/// Read a single regular in-root file into `buf` (reusing its allocation) and
+/// return its live metadata stamp and file/volume identity.
+///
+/// On Windows, opens the file once with `FILE_FLAG_OPEN_REPARSE_POINT |
+/// FILE_FLAG_OPEN_NO_RECALL | FILE_FLAG_SEQUENTIAL_SCAN` and verifies handle
+/// metadata before and after reading so concurrent writers cannot poison the
+/// stat cache.
+#[cfg(windows)]
+pub(super) fn read_one_into_with_meta(
+    path: &Path,
+    fs_kind: codaris_core::win_meta::WindowsFsKind,
+    buf: &mut Vec<u8>,
+) -> io::Result<(FileStamp, FileIdentity)> {
+    let mut file = codaris_core::win_meta::open_for_verified_read(path)?;
+    let pre = codaris_core::win_meta::query_handle_meta_from_file_for_fs(&file, fs_kind)?;
+    if pre.is_directory
+        || pre.delete_pending
+        || pre.is_reparse_point()
+        || pre.is_cloud_only()
+        || pre.size_bytes > MAX_SOURCE_BYTES
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             "source no longer eligible",
         ));
     }
-    let mut bytes = Vec::with_capacity(metadata.len() as usize + 1);
-    std::fs::File::open(path)?
-        .take(MAX_SOURCE_BYTES + 1)
-        .read_to_end(&mut bytes)?;
+    buf.clear();
+    let expected_len = pre.size_bytes as usize;
+    let needed = expected_len.saturating_add(1);
+    if buf.capacity() < needed {
+        buf.reserve(needed - buf.len());
+    }
+    (&mut file).take(MAX_SOURCE_BYTES + 1).read_to_end(buf)?;
+    if (buf.len() as u64) > MAX_SOURCE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "source no longer eligible",
+        ));
+    }
+    let post = codaris_core::win_meta::query_handle_meta_from_file_for_fs(&file, fs_kind)?;
+    let stable = (buf.len() as u64) == pre.size_bytes
+        && pre.size_bytes == post.size_bytes
+        && pre.mtime_sec == post.mtime_sec
+        && pre.mtime_nsec == post.mtime_nsec
+        && pre.ctime_sec == post.ctime_sec
+        && pre.ctime_nsec == post.ctime_nsec
+        && pre.volume_serial == post.volume_serial
+        && pre.file_id_lo == post.file_id_lo
+        && pre.file_id_hi == post.file_id_hi
+        && pre.freshness_attributes() == post.freshness_attributes()
+        && !post.delete_pending
+        && !post.is_reparse_point()
+        && !post.is_cloud_only();
+    if stable {
+        Ok((
+            FileStamp::from_windows(&post),
+            FileIdentity::from_windows(&post),
+        ))
+    } else {
+        Ok((FileStamp::default(), FileIdentity::default()))
+    }
+}
+
+#[cfg(not(windows))]
+pub(super) fn read_one_into_with_meta(
+    path: &Path,
+    buf: &mut Vec<u8>,
+) -> io::Result<(FileStamp, FileIdentity)> {
+    // Recheck immediately before opening: queued paths can change after walking.
+    let lmeta = std::fs::symlink_metadata(path)?;
+    if !lmeta.file_type().is_file()
+        || codaris_core::is_cloud_only(&lmeta)
+        || lmeta.len() > MAX_SOURCE_BYTES
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "source no longer eligible",
+        ));
+    }
+    let mut file = std::fs::File::open(path)?;
+    let pre = file.metadata()?;
+    if !pre.file_type().is_file()
+        || codaris_core::is_cloud_only(&pre)
+        || pre.len() > MAX_SOURCE_BYTES
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "source no longer eligible",
+        ));
+    }
+    let pre_stamp = crate::file_stamp(&pre);
+    let pre_id = crate::file_identity(&pre);
+    buf.clear();
+    let needed = (pre.len() as usize).saturating_add(1);
+    if buf.capacity() < needed {
+        buf.reserve(needed - buf.len());
+    }
+    (&mut file).take(MAX_SOURCE_BYTES + 1).read_to_end(buf)?;
+    if (buf.len() as u64) > MAX_SOURCE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "source no longer eligible",
+        ));
+    }
+    let post = file.metadata()?;
+    let post_stamp = crate::file_stamp(&post);
+    let post_id = crate::file_identity(&post);
+    let stable = (buf.len() as u64) == pre.len()
+        && pre.len() == post.len()
+        && pre_stamp == post_stamp
+        && pre_id == post_id
+        && crate::file_identity(&lmeta) == pre_id;
+    if stable {
+        Ok((post_stamp, post_id))
+    } else {
+        Ok((FileStamp::default(), FileIdentity::default()))
+    }
+}
+
+#[cfg(test)]
+pub(super) fn read_one(path: &Path) -> ReadResult {
+    let mut bytes = Vec::new();
+    #[cfg(windows)]
+    read_one_into_with_meta(
+        path,
+        codaris_core::win_meta::WindowsFsKind::Ntfs,
+        &mut bytes,
+    )?;
+    #[cfg(not(windows))]
+    read_one_into_with_meta(path, &mut bytes)?;
     Ok(bytes)
 }
 
