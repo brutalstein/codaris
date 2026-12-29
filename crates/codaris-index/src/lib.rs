@@ -2691,6 +2691,17 @@ mod tests {
     fn same_size_edit_with_restored_mtime_is_reindexed() {
         let (project, _state, db) = indexed(&[("src/lib.rs", "fn first() {}\n")]);
         let source = project.path().join("src/lib.rs");
+        // Establish a baseline stamp older than the old two-second guard.
+        // Otherwise a timestamp restored immediately after indexing would
+        // exercise the old guard rather than the vulnerable fast path.
+        let old_mtime = SystemTime::now() - Duration::from_secs(10);
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&source)
+            .expect("open")
+            .set_modified(old_mtime)
+            .expect("set old mtime");
+        synchronize_into(project.path(), &db).expect("index old stamp");
         let before = fs::metadata(&source).expect("metadata");
         std::thread::sleep(Duration::from_millis(20));
         fs::write(&source, "fn other() {}\n").expect("same-size edit");

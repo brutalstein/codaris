@@ -7,9 +7,17 @@ use tree_sitter::Node;
 /// Bytes to blank.
 type Edit = (usize, usize);
 
+/// One macro that was opened: where it is written, and which edits are its own.
+struct Unit {
+    from: usize,
+    to: usize,
+    edits: std::ops::Range<usize>,
+}
+
 #[derive(Default)]
 struct Opened {
     edits: Vec<Edit>,
+    units: Vec<Unit>,
     /// Where the names of macros start.
     names: HashSet<usize>,
 }
@@ -17,6 +25,19 @@ struct Opened {
 impl Opened {
     /// Name, `!`, arguments. Says whether the arguments are now an expression.
     fn open(&mut self, source: &str, name: Node, tokens: Node) -> bool {
+        let first = self.edits.len();
+        let opened = self.edit(source, name, tokens);
+        if opened {
+            self.units.push(Unit {
+                from: name.start_byte(),
+                to: tokens.end_byte(),
+                edits: first..self.edits.len(),
+            });
+        }
+        opened
+    }
+
+    fn edit(&mut self, source: &str, name: Node, tokens: Node) -> bool {
         let gap = source.get(name.end_byte()..tokens.start_byte());
         let Some(mark) = gap.and_then(|g| g.find('!')) else {
             return false;
@@ -24,6 +45,14 @@ impl Opened {
         let mark = name.end_byte() + mark;
         match source.as_bytes().get(tokens.start_byte()) {
             Some(b'(') => {
+                // `assert_snapshot!(value, @"…")`
+                for (at, _) in text(tokens, source).match_indices("@") {
+                    let at = tokens.start_byte() + at;
+                    let rest = source[at + 1..].trim_start_matches(['r', '#']);
+                    if source[..at].trim_end().ends_with(',') && rest.starts_with('"') {
+                        self.edits.push((at, at + 1));
+                    }
+                }
                 self.edits.push((mark, mark + 1));
                 self.names.insert(name.start_byte());
                 if text(name, source) == "matches" {
@@ -73,7 +102,6 @@ fn blank<'e>(source: &str, edits: impl Iterator<Item = &'e Edit>) -> Option<Stri
 /// Returns the text and where the names of macros start; `None` when there is nothing to open.
 pub(super) fn open(source: &str, root: Node) -> Option<(String, HashSet<usize>)> {
     let mut opened = Opened::default();
-    let mut found: Vec<Edit> = Vec::new();
     let mut pending = vec![(root, 0u32)];
     while let Some((node, depth)) = pending.pop() {
         if depth > MAX_DEPTH * 2 || node.kind() == "macro_definition" {
@@ -88,7 +116,6 @@ pub(super) fn open(source: &str, root: Node) -> Option<(String, HashSet<usize>)>
             let tokens = kids(node).into_iter().find(|c| c.kind() == "token_tree");
             if let Some((name, tokens)) = field(node, "macro").zip(tokens) {
                 if opened.open(source, name, tokens) {
-                    found.push((node.start_byte(), node.end_byte()));
                     pending.push((tokens, depth + 1));
                 }
             }
@@ -113,28 +140,37 @@ pub(super) fn open(source: &str, root: Node) -> Option<(String, HashSet<usize>)>
             pending.extend(named.map(|c| (c, depth + 1)));
         }
     }
-    let Opened { edits, mut names } = opened;
+    let Opened {
+        edits,
+        units,
+        mut names,
+    } = opened;
     if edits.is_empty() {
         return None;
     }
     let body = blank(source, edits.iter())?;
-    let again = tree(&body)?;
-    if !again.root_node().has_error() {
+    if !tree(&body)?.root_node().has_error() {
         return Some((body, names));
     }
-    let mut broken = Vec::new();
-    let mut pending = vec![again.root_node()];
-    while let Some(node) = pending.pop() {
-        if node.is_error() || node.is_missing() {
-            broken.push((node.start_byte(), node.end_byte()));
-        } else if node.has_error() {
-            let mut cursor = node.walk();
-            pending.extend(node.children(&mut cursor));
+    // Some arguments are no expressions: `json!({"a": 1})`. Each macro is tried by itself, those inside others first,
+    // so that one that stays closed does not close those around it.
+    let mut body = source.as_bytes().to_vec();
+    for unit in units.iter().rev() {
+        let own = &edits[unit.edits.clone()];
+        let before = body.get(unit.from..unit.to)?.to_vec();
+        for (from, to) in own {
+            for byte in body.get_mut(*from..*to)? {
+                if *byte != b'\n' {
+                    *byte = b' ';
+                }
+            }
+        }
+        let text = String::from_utf8_lossy(&body[unit.from..unit.to]);
+        let alone = tree(&format!("fn _of() {{ {text}; }}"))?;
+        if alone.root_node().has_error() {
+            body[unit.from..unit.to].copy_from_slice(&before);
+            names.remove(&unit.from);
         }
     }
-    found.retain(|(from, to)| broken.iter().any(|(a, b)| a < to && from <= b));
-    let left = |at: usize| found.iter().any(|(from, to)| *from <= at && at < *to);
-    names.retain(|at| !left(*at));
-    let body = blank(source, edits.iter().filter(|e| !left(e.0)))?;
-    Some((body, names))
+    Some((String::from_utf8(body).ok()?, names))
 }

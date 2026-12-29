@@ -8,6 +8,11 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [Unreleased]
 
+- Consolidate the later Rust resolver branch: bounded local macro value-type inference, recovery around malformed macro arguments, generic conversion discrimination, tuple arity, and await/IntoFuture inference. The exact combined candidate still requires its own CI and independent benchmark run.
+- Preserve the later Linux retrieval and Rust/Go trace results as separate historical artifacts, not as measurements of this combined engine.
+- Port the Windows package import-table check and isolated Codex test fixture from the older portability branch.
+- Make the restored-mtime regression exercise timestamps outside the old two-second guard.
+
 - Extend manifest-backed Rust/Go caller context to use the source binder; unknown matches remain possible.
 - Extend explicit-endpoint investigations to bounded Rust/Go call paths, with incomplete results clearly marked.
 - Verify trace endpoints and discard a stale path as a whole. Disable timestamp-only scan skipping on platforms without a reliable change time (including Windows); this trades speed for freshness.

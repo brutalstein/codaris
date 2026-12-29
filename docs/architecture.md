@@ -179,7 +179,7 @@ types, worked out on demand and within a budget. It knows files only through its
 
 - `systems` does the same for Rust and Go. It reads what each file declares once and keeps it by content hash, joins modules, crates, packages, impls
   and interfaces, and binds the calls of a file when a question needs them. A call whose receiver is not known stays `unresolved`; it is never
-  matched by name. Macros' arguments are read as expressions, macro definitions are not expanded, and `cfg` is not evaluated.
+  matched by name. Macro arguments are read as expressions; bounded expansion of project-local `macro_rules!` is used only to infer a value's type, not to report calls inside macro definitions. `cfg` is not evaluated.
 - `codaris-index/src/semantic.rs` connects it to the text index: which files hold a name, their hash-checked text, and a worker thread that keeps
   parsed files by content hash. A change in the index discards every answer but no unchanged parse.
 - `context.rs` uses it to label call sites `inferred` or `possible`, and leaves out lines bound to a namesake. It counts them.

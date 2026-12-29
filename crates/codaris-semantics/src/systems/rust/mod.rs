@@ -1,5 +1,6 @@
 //! Rust: the module tree, `use`, impls and traits, and types of locals, fields, results and closures.
 
+mod expand;
 mod library;
 mod macros;
 mod names;
@@ -97,6 +98,10 @@ pub(super) struct Decl {
     types: Vec<Type>,
     impls: Vec<Impl>,
     consts: Vec<(u32, Arc<str>, Written)>,
+    /// `macro_rules!` by name, as they are written.
+    macros: Vec<(Arc<str>, Arc<str>)>,
+    /// `include!("path")` between items: the module, and the path from this file.
+    includes: Vec<(u32, Arc<str>)>,
 }
 
 struct Reader<'a> {
@@ -514,7 +519,8 @@ impl<'a> Reader<'a> {
                 self.decl.impls[at].assoc = assoc;
             }
             "const_item" | "static_item" => {
-                if let Some((name, ty)) = name.zip(field(node, "type")) {
+                // One inside a function is known only there.
+                if let Some((name, ty)) = name.zip(field(node, "type")).filter(|_| !inner) {
                     let ty = written(ty, self.source);
                     self.decl.consts.push((self.module, arc(name), ty));
                 }
@@ -522,7 +528,21 @@ impl<'a> Reader<'a> {
                     self.items(value, true);
                 }
             }
-            "macro_definition" | "macro_invocation" | "line_comment" | "block_comment" => {}
+            "macro_definition" => {
+                if let Some(name) = name {
+                    let whole = arc(self.text(node));
+                    self.decl.macros.push((arc(name), whole));
+                }
+            }
+            "macro_invocation" | "expression_statement" if !inner => {
+                let text = self.text(node);
+                if let Some(rest) = text.strip_prefix("include!") {
+                    if let Some(path) = rest.split('"').nth(1).filter(|p| p.ends_with(".rs")) {
+                        self.decl.includes.push((self.module, arc(path)));
+                    }
+                }
+            }
+            "macro_invocation" | "line_comment" | "block_comment" => {}
             // Items can stand in any block of a function.
             _ if inner && node.named_child_count() > 0 => self.items(node, true),
             _ => {}
