@@ -45,7 +45,7 @@ Numbers and how they were made: [open-projects note](validation/results/20261230
   - Added additive schema-compatible `file_identity` storage (keeping `LEXICAL_SCHEMA = 5`), pipelined unchanged verification in the parallel walk, `ReconcileMode::{Auto, AlwaysHash}` differential testing, comprehensive deterministic freshness regression tests (`freshness_regression.rs`, `freshness_relations.rs`, `codaris-watch`), and a portable black-box freshness validator (`validation/harness/verify_freshness.py`).
   - Measured on a Windows 11 NTFS host across 3 clean pinned builds (`v0.4.0` `7ef9e9b`, conservative `baseline` `04aa12e`, `candidate` `83de4f8`) and 30 counterbalanced pairs on the primary 10,000-file workload: unchanged reconciliation dropped from **434.4 ms** to **275.9 ms** (**`-158.5 ms` / `-36.49%`**, bootstrap 95% CI **`[-162.8, -154.3] ms`**, `0` files read / `0` bytes hashed; `v0.4.0` fails the restored-mtime probe while `candidate` passes 8/8 checks; see [`validation/results/20261229-milestone1-windows-freshness/REPORT.md`](validation/results/20261229-milestone1-windows-freshness/REPORT.md)).
 
-- Consolidate the later Rust resolver branch: bounded local macro value-type inference, recovery around malformed macro arguments, generic conversion discrimination, tuple arity, and await/IntoFuture inference. The exact combined candidate still requires its own CI and independent benchmark run.
+- Consolidate the later Rust resolver branch: bounded local macro value-type inference, recovery around malformed macro arguments, generic conversion discrimination, tuple arity, and await/IntoFuture inference.
 - Preserve the later Linux retrieval and Rust/Go trace results as separate historical artifacts, not as measurements of this combined engine.
 - Port the Windows package import-table check and isolated Codex test fixture from the older portability branch.
 - Make the restored-mtime regression exercise timestamps outside the old two-second guard.
@@ -53,7 +53,7 @@ Numbers and how they were made: [open-projects note](validation/results/20261230
 - Extend manifest-backed Rust/Go caller context to use the source binder; unknown matches remain possible.
 - Extend explicit-endpoint investigations to bounded Rust/Go call paths, with incomplete results clearly marked.
 - Verify trace endpoints and discard a stale path as a whole. Disable timestamp-only scan skipping on platforms without a reliable change time (including Windows); this trades speed for freshness.
-- These changes require a new cross-platform CI run and benchmark evidence before publication. Old benchmark results are historical, not proof of this candidate.
+- Benchmark results from before this release are historical; its own measurements are the ones named at the top.
 
 - `codaris trace`, `codaris_trace` and file impact answer for Rust and Go. Calls are bound from modules, packages, impls, interfaces and local types in the
   current source; a call on an unknown receiver is `unresolved`, never matched by name. On four repositories kept apart, against rust-analyzer and gopls:
