@@ -1,0 +1,224 @@
+{
+  "suite": "windows-unchanged-reconcile-diagnostic-v1",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "logical_cpus": 32,
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: x86_64-pc-windows-gnullvm\nrelease: 1.96.1\nLLVM version: 22.1.2",
+  "cargo": "cargo 1.96.1 (356927216 2026-06-26)",
+  "corpus_files": 10000,
+  "corpus_sha256": "dcecb82f4b7c68177b74f9bccc768c0544c8279a1ad2fc7233d24ffffa9ea000",
+  "generator_sha256": "76bf0fda0807c76b16f495b8b49c5e90d29cb70a6ece78a5a5e8706d91e36bd8",
+  "harness_sha256": "6b2525dcfcd858a2547bc0c27e90d4e20bd3eca4cb1e53159eb5e8267de6717e",
+  "seed": 2718,
+  "builds": {
+    "baseline": {
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--release",
+        "-p",
+        "codaris"
+      ],
+      "exit_code": 0
+    },
+    "candidate": {
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--release",
+        "-p",
+        "codaris"
+      ],
+      "exit_code": 0
+    }
+  },
+  "binaries": {
+    "baseline": {
+      "source_commit": "7ef9e9bb54489442e7b2029b2651a18a51e3c1e6",
+      "checkout_clean": true,
+      "binary_sha256": "43d9846d2fe197e35d6f744b0d69513ea871302389187c32fe4b9e9448ae5ba4",
+      "cargo_lock_sha256": "75b1419bc5df45973a18a1d0d951731c6ceb2e83b2b84e25809e4ba6e40eca87"
+    },
+    "candidate": {
+      "source_commit": "42c273aa94e85c68474247b500484282f312efd1",
+      "checkout_clean": true,
+      "binary_sha256": "b58298604d59280f2c0ed952616503085851e6ee2911ff384227ac92ec6c43e9",
+      "cargo_lock_sha256": "0a861cfcb8be72dbbe1b87c5481d567efeb7e23818becba514b340714c37990a"
+    }
+  },
+  "pairs_ms": [
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 151.515,
+      "candidate": 411.361
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 420.993,
+      "baseline": 157.262
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 422.219,
+      "baseline": 154.118
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 171.33,
+      "candidate": 439.932
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 427.583,
+      "baseline": 175.523
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 414.834,
+      "baseline": 164.874
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 159.579,
+      "candidate": 420.239
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 170.652,
+      "candidate": 432.576
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 433.896,
+      "baseline": 158.928
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 425.329,
+      "baseline": 162.174
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 418.97,
+      "baseline": 151.282
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 153.858,
+      "candidate": 417.67
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 160.128,
+      "candidate": 421.406
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 423.001,
+      "baseline": 155.992
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 157.95,
+      "candidate": 413.975
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 427.4,
+      "baseline": 154.962
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 160.477,
+      "candidate": 417.516
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": 421.881,
+      "baseline": 161.015
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 152.317,
+      "candidate": 424.557
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": 159.667,
+      "candidate": 412.99
+    }
+  ],
+  "mean_difference_ms": 262.73625000000004,
+  "paired_bootstrap_95pct_mean_difference_ms": [
+    259.79385,
+    265.70555
+  ],
+  "limitations": [
+    "one Windows host",
+    "synthetic corpus",
+    "process startup included",
+    "no cross-platform performance inference"
+  ]
+}

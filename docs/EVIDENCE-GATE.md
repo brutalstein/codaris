@@ -17,3 +17,15 @@ This branch is a candidate, not a verified release. Previous benchmark results r
     python validation/harness/evidence_gate.py --binary target/release/codaris --out /tmp/codaris-evidence.json
 
 On Windows, use target/release/codaris.exe and a suitable temporary output path. CI checks out the exact PR head and uploads the results; the source commit and clean tracked checkout are verified by the harness.
+
+## Windows freshness cost, diagnostic only
+
+The candidate disables the metadata-only unchanged-file fast path on Windows because a same-size edit with a restored modification time can otherwise retain stale index rows. `same_size_edit_with_restored_mtime_is_reindexed` checks that the next reconciliation finds the new source and that a stale search cannot cite the old source.
+
+The [raw paired result](../validation/results/20261229-windows-pr51/reconcile-paired.json) compares clean `v0.4.0` (`7ef9e9b`) with candidate `42c273a` on one Windows x64 host and the same synthetic 10,000-file corpus. Across 20 counterbalanced pairs, unchanged `codaris index` averaged **159.7 ms** for the baseline and **422.4 ms** for the candidate. The paired mean cost was **262.7 ms** (bootstrap 95% interval **259.8–265.7 ms**). Process startup is included. The material regression buys freshness correctness; whether to accept it for a release remains an explicit decision. The measurement does not establish a cross-platform cost or generalize to other repository shapes.
+
+From two clean checkouts on Windows, reproduce this diagnostic with one command (the harness builds both binaries with `cargo build --locked --release -p codaris`):
+
+    python validation/harness/bench_windows_reconcile.py --baseline-checkout <v0.4.0-checkout> --candidate-checkout <42c273a-checkout> --out reconcile-paired.json
+
+The JSON records both source commits, clean states, binary and lockfile hashes, compiler, build commands, corpus and harness hashes, seed, all 20 paired timings, and the interval. It is an authored synthetic diagnostic, not an independent language or competitor benchmark.
