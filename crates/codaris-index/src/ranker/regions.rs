@@ -8,7 +8,7 @@
 //! The weights are fitted offline (`validation/harness/fit_regions.py`) on the development
 //! issues of `validation/golden/explore_split.json`, from the signals computed here.
 
-use super::{best_line, line_masks, squashed, Ranking};
+use super::{best_line, line_masks, squashed, Ranked, Ranking};
 use std::cell::OnceCell;
 use std::collections::HashSet;
 
@@ -20,13 +20,25 @@ const PIECE: usize = 24;
 pub(crate) const OPENING: usize = 3;
 /// Source lines a cut may add at the end of the budget; fewer are not worth reading.
 const SMALLEST_CUT: usize = 3;
-/// Below this chance to be needed a further line is noise, whatever the budget.
+/// Below this chance to be needed a further line is noise, whatever the budget; where functions tell the lines of a file
+/// apart, a low chance says more.
 const FLOOR: f32 = 0.10;
+const FLOOR_LED: f32 = 0.02;
+/// Regions of one file at most.
+pub(crate) const PLACES: usize = 4;
 /// Files whose scores a file is weighed against.
 const RIVALS: usize = 12;
 
-pub const REGION_SIGNALS: [&str; 5] =
-    ["local", "around", "container", "defines_name", "named_line"];
+pub const REGION_SIGNALS: [&str; 7] = [
+    "local",
+    "around",
+    "container",
+    "defines_name",
+    "named_line",
+    // What the likeliest function on these lines says, against the best of the file and the best of all.
+    "function",
+    "best_function",
+];
 pub type RegionSignals = [f32; REGION_SIGNALS.len()];
 pub const FILE_SIGNALS: [&str; 4] = ["log_place", "share", "first_test", "later_test"];
 pub type FileSignals = [f32; FILE_SIGNALS.len()];
@@ -70,11 +82,16 @@ pub struct Segment {
     pub first: usize,
     pub last: usize,
     pub signals: RegionSignals,
+    /// Functions of its file got a closer look: they say which lines matter.
+    pub led: bool,
 }
 
 impl Segment {
     /// Chance that its lines are needed when its file is.
     fn chance(&self) -> f32 {
+        if self.led {
+            return chance(&self.signals, &LED_WEIGHTS, LED_BIAS);
+        }
         chance(&self.signals, &REGION_WEIGHTS, REGION_BIAS)
     }
 }
@@ -93,6 +110,8 @@ pub(crate) struct Subject {
     pub lines: Vec<String>,
     /// The line of each segment that covers the task best.
     pub centres: Vec<usize>,
+    /// The segments by their chance, the likeliest first.
+    pub likeliest: Vec<usize>,
 }
 
 /// One region of a file while it grows: segments `low..=high`, lines `first..=last`.
@@ -102,6 +121,14 @@ struct Open {
     high: usize,
     first: usize,
     last: usize,
+}
+
+/// Places of the segments of a file, the likeliest first.
+pub(crate) fn likeliest(segments: &[Segment]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..segments.len()).collect();
+    let chance = |i: &usize| segments[*i].chance();
+    order.sort_by(|a, b| chance(b).total_cmp(&chance(a)).then(a.cmp(b)));
+    order
 }
 
 impl Subject {
@@ -127,11 +154,7 @@ impl Subject {
             let holds = |s: &Segment| (s.first..=s.last).contains(&line);
             self.segments.iter().position(holds)?
         } else {
-            let mut order: Vec<usize> = (0..self.segments.len()).collect();
-            order.sort_by(|a, b| {
-                let chance = |i: &usize| self.segments[*i].chance();
-                chance(b).total_cmp(&chance(a)).then(a.cmp(b))
-            });
+            let order = &self.likeliest;
             let new = order.iter().find(|i| {
                 let segment = &self.segments[**i];
                 !shown.contains(&self.text(segment.first, segment.last))
@@ -203,16 +226,17 @@ impl Subject {
     }
 }
 
-/// Chooses at most one region per file, in the order of `files`. The first `certain` files are
-/// opened in order as long as the budget lasts; the others, and every further line, compete by
-/// expected value per token. `discovery` is what opening a needed file is worth, in lines.
+/// Chooses the regions of every file to show, at most `places` in one, in the order of `files`. The first `certain` files
+/// are opened in order as long as the budget lasts; the others, and every further line, compete by expected value per
+/// token. `discovery` is what opening a needed file is worth, in lines.
 pub(crate) fn allocate(
     files: &[Subject],
     budget: usize,
     certain: usize,
     discovery: f32,
-) -> Vec<Option<(usize, usize)>> {
-    let mut open: Vec<Option<Open>> = vec![None; files.len()];
+    places: usize,
+) -> Vec<Vec<(usize, usize)>> {
+    let mut open: Vec<Vec<Open>> = vec![Vec::new(); files.len()];
     let mut shown = HashSet::new();
     let mut left = budget;
     let whole = |file: &Subject, region: Open| {
@@ -245,19 +269,20 @@ pub(crate) fn allocate(
         };
         if price(file, region) <= left {
             left -= price(file, region);
-            open[file] = Some(region);
+            open[file].push(region);
             show(file, &mut openings);
         }
     }
     loop {
-        let mut best: Option<(f32, usize, Open, usize)> = None;
-        let mut offer = |value: f32, file: usize, region: Open, cost: usize| {
+        // Value, file, which of its regions, the region, its cost.
+        let mut best: Option<(f32, usize, usize, Open, usize)> = None;
+        let mut offer = |value: f32, file: usize, at: usize, region: Open, cost: usize| {
             if best.is_none_or(|(known, ..)| value > known) {
-                best = Some((value, file, region, cost));
+                best = Some((value, file, at, region, cost));
             }
         };
         for (index, file) in files.iter().enumerate() {
-            let Some(region) = open[index] else {
+            if open[index].is_empty() {
                 let Some((region, _)) = openings[index].as_ref().filter(|_| index >= certain)
                 else {
                     continue;
@@ -267,47 +292,87 @@ pub(crate) fn allocate(
                 if cost <= left {
                     let lines = (region.last + 1 - region.first) as f32;
                     let worth = discovery + lines * file.segments[region.low].chance();
-                    offer(file.chance * worth / cost as f32, index, region, cost);
+                    offer(file.chance * worth / cost as f32, index, 0, region, cost);
                 }
                 continue;
-            };
-            let growths = file.growths(region).into_iter();
-            for (grown, chance) in growths.filter(|(_, chance)| file.chance * chance >= FLOOR) {
-                let spent = file.cost(region.first, region.last);
-                let mut grown = grown;
-                if file.cost(grown.first, grown.last) - spent > left {
-                    let Some(part) = file.cut(region, grown, left) else {
-                        continue;
-                    };
-                    grown = Open {
-                        low: region.low,
-                        high: region.high,
-                        ..part
-                    };
+            }
+            let led = file.segments.iter().any(|s| s.led);
+            let floor = if led { FLOOR_LED } else { FLOOR };
+            for (at, region) in open[index].iter().enumerate() {
+                let region = *region;
+                let growths = file.growths(region).into_iter();
+                let fits = |grown: &Open| {
+                    let mut others = open[index].iter().enumerate().filter(|(i, _)| *i != at);
+                    others.all(|(_, o)| grown.high < o.low || grown.low > o.high)
+                };
+                let worth = |chance: f32| file.chance * chance >= floor;
+                for (grown, chance) in growths.filter(|(g, chance)| worth(*chance) && fits(g)) {
+                    let spent = file.cost(region.first, region.last);
+                    let mut grown = grown;
+                    if file.cost(grown.first, grown.last) - spent > left {
+                        let Some(part) = file.cut(region, grown, left) else {
+                            continue;
+                        };
+                        grown = Open {
+                            low: region.low,
+                            high: region.high,
+                            ..part
+                        };
+                    }
+                    let cost = (file.cost(grown.first, grown.last) - spent).max(1);
+                    let lines = (grown.last - region.last) + (region.first - grown.first);
+                    let value = file.chance * chance * lines as f32 / cost as f32;
+                    offer(value, index, at, grown, cost);
                 }
-                let cost = (file.cost(grown.first, grown.last) - spent).max(1);
-                let lines = (grown.last - region.last) + (region.first - grown.first);
-                offer(
-                    file.chance * chance * lines as f32 / cost as f32,
-                    index,
-                    grown,
-                    cost,
-                );
+            }
+            if open[index].len() < places {
+                let taken = |at: usize| open[index].iter().any(|o| (o.low..=o.high).contains(&at));
+                let next = file.likeliest.iter().find(|at| !taken(**at));
+                let Some((at, segment)) = next.map(|at| (*at, &file.segments[*at])) else {
+                    continue;
+                };
+                let chance = segment.chance();
+                let cost = file.heading + file.cost(segment.first, segment.last);
+                if cost <= left && file.chance * chance >= floor {
+                    let region = Open {
+                        low: at,
+                        high: at,
+                        first: segment.first,
+                        last: segment.last,
+                    };
+                    let lines = (segment.last + 1 - segment.first) as f32;
+                    let value = file.chance * chance * lines / cost as f32;
+                    offer(value, index, open[index].len(), region, cost);
+                }
             }
         }
-        let Some((_, file, region, cost)) = best else {
+        let Some((_, file, at, region, cost)) = best else {
             break;
         };
-        let new = open[file].is_none();
-        open[file] = Some(region);
+        let new = open[file].is_empty();
+        match open[file].get_mut(at) {
+            Some(known) => *known = region,
+            None => open[file].push(region),
+        }
         left = left.saturating_sub(cost);
         if new {
             show(file, &mut openings);
         }
     }
-    open.into_iter()
-        .map(|region| region.map(|r| (r.first, r.last)))
-        .collect()
+    open.into_iter().map(joined).collect()
+}
+
+/// The lines of regions in their order in the file, those that touch as one.
+fn joined(mut regions: Vec<Open>) -> Vec<(usize, usize)> {
+    regions.sort_by_key(|r| r.first);
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for region in regions {
+        match out.last_mut() {
+            Some((_, last)) if region.first <= *last + 2 => *last = region.last.max(*last),
+            _ => out.push((region.first, region.last)),
+        }
+    }
+    out
 }
 
 /// A definition of the file: 1-based inclusive lines and its name.
@@ -409,9 +474,12 @@ impl Ranking {
         &self,
         text: &str,
         spans: &[Span],
-        named: &[usize],
+        file: &Ranked,
     ) -> (Vec<Segment>, Vec<usize>) {
-        let query = &self.query;
+        let (query, named) = (&self.query, &file.lines);
+        let likely = self.likely.get(&file.path).map_or(&[][..], Vec::as_slice);
+        // They stand in their order, the likeliest first.
+        let most = likely.first().map_or(0.0, |(.., score)| *score);
         let lines: Vec<&str> = text.lines().collect();
         let masks = line_masks(text, query);
         let total: f32 = query.terms.iter().map(|t| t.weight).sum::<f32>().max(1e-6);
@@ -453,18 +521,24 @@ impl Ranking {
                     .zip(&answers)
                     .filter(|(s, _)| s.first < first && s.last >= last)
                     .fold(0, |all, (_, mask)| all | mask);
+                let likeliest = likely
+                    .iter()
+                    .find(|(from, to, _)| *from <= last && *to >= first);
                 let trace = (first..=last).find(is_named);
                 let covering = first - 1 + best_line(inside, query);
                 centres.push(trace.unwrap_or(covering));
                 Segment {
                     first,
                     last,
+                    led: !likely.is_empty(),
                     signals: [
                         local / (1.0 + length / 30.0).sqrt(),
                         0.0,
                         query.weight(outer) / total,
                         f32::from(u8::from(defines)),
                         f32::from(u8::from(trace.is_some())),
+                        likeliest.map_or(0.0, |(.., score)| (score - most).exp()),
+                        likeliest.map_or(0.0, |(.., score)| score.exp()),
                     ],
                 }
             })
@@ -500,11 +574,14 @@ mod tests {
         let segment = |(first, last, local): &(usize, usize, f32)| Segment {
             first: *first,
             last: *last,
-            signals: [*local, 0.0, 0.0, 0.0, 0.0],
+            led: false,
+            signals: [*local, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
+        let known: Vec<Segment> = segments.iter().map(segment).collect();
         Subject {
             chance,
-            segments: segments.iter().map(segment).collect(),
+            likeliest: likeliest(&known),
+            segments: known,
             opening: None,
             costs: vec![OnceCell::from(10); total],
             heading: 10,
@@ -552,11 +629,11 @@ mod tests {
     #[test]
     fn a_sure_file_gets_the_budget_and_unsure_ones_share_it() {
         let file = |chance| subject(chance, &[(1, 20, 1.0), (21, 60, 0.0)], "line");
-        let sure = allocate(&[file(0.95), file(0.05), file(0.05)], 300, 0, 10.0);
-        assert!(sure[0].is_some_and(|(first, last)| first == 1 && last >= 20));
-        assert_eq!(sure[1..], [None, None]);
-        let unsure = allocate(&[file(0.3), file(0.3), file(0.3)], 130, 0, 10.0);
-        assert!(unsure.iter().all(Option::is_some), "{unsure:?}");
+        let sure = allocate(&[file(0.95), file(0.05), file(0.05)], 300, 0, 10.0, 1);
+        assert!(sure[0].len() == 1 && sure[0][0].0 == 1 && sure[0][0].1 >= 20);
+        assert!(sure[1..].iter().all(Vec::is_empty));
+        let unsure = allocate(&[file(0.3), file(0.3), file(0.3)], 130, 0, 10.0, 1);
+        assert!(unsure.iter().all(|r| r.len() == 1), "{unsure:?}");
     }
 
     #[test]
@@ -572,14 +649,14 @@ mod tests {
             .into_iter()
             .collect();
         let price = |(first, last): (usize, usize)| 10 + 10 * (last + 1 - first);
-        for certain in [0, files.len()] {
+        for (certain, places) in [(0, 1), (files.len(), 1), (0, 4), (files.len(), 4)] {
             for budget in [0, 39, 40, 95, 400, 1000, 100_000] {
-                let shown = allocate(&files, budget, certain, 10.0);
+                let shown = allocate(&files, budget, certain, 10.0, places);
                 let spent: usize = shown.iter().flatten().copied().map(price).sum();
                 assert!(spent <= budget, "{spent} > {budget}");
                 if budget == 100_000 {
-                    assert_eq!(shown[0], Some((1, 90)));
-                    assert!(shown[3].is_some_and(|(a, b)| b + 1 - a == OPENING));
+                    assert_eq!(shown[0], [(1, 90)]);
+                    assert!(shown[3].iter().any(|(a, b)| b + 1 - a == OPENING));
                 }
             }
         }
@@ -588,8 +665,31 @@ mod tests {
     #[test]
     fn a_copy_opens_at_something_not_yet_shown() {
         let file = || subject(0.5, &[(1, 5, 1.0), (6, 10, 0.5)], "same");
-        let shown = allocate(&[file(), file()], 80, 2, 0.0);
-        assert_eq!(shown, [Some((1, 3)), Some((6, 8))]);
+        let shown = allocate(&[file(), file()], 80, 2, 0.0, 1);
+        assert_eq!(shown, [[(1, 3)], [(6, 8)]]);
+    }
+
+    /// Segments whose function is so much below the best of all.
+    fn led(chance: f32, segments: &[(usize, usize, f32)]) -> Subject {
+        let mut file = subject(chance, segments, "line");
+        for (segment, (.., below)) in file.segments.iter_mut().zip(segments) {
+            segment.led = true;
+            segment.signals = [0.0, 0.0, 0.0, 0.0, 0.0, below.exp(), below.exp()];
+        }
+        file.likeliest = likeliest(&file.segments);
+        file
+    }
+
+    #[test]
+    fn two_likely_functions_far_apart_are_shown_without_what_is_between() {
+        let segments = [(1, 10, 0.0), (11, 60, -9.0), (61, 70, -0.1), (71, 90, -9.0)];
+        let shown = allocate(&[led(0.9, &segments)], 230, 0, 10.0, PLACES);
+        assert_eq!(shown, [[(1, 10), (61, 70)]]);
+        let one = allocate(&[led(0.9, &segments)], 230, 0, 10.0, 1);
+        assert_eq!((one[0].len(), one[0][0].0), (1, 1));
+        // With room for all of it nothing is left out, and nothing is said twice.
+        let all = allocate(&[led(0.9, &segments)], 100_000, 0, 10.0, PLACES);
+        assert_eq!(all, [[(1, 90)]]);
     }
 
     #[test]

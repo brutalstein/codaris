@@ -5,10 +5,11 @@
 //! fitted offline (`validation/harness/fit_files.py`) on real issues in eleven languages.
 
 use super::file_weights::{LEAVES, NODES, ROOTS, SCALE};
-use super::functions::Verdict;
+use super::functions::{self, Verdict};
 use super::trees::Trees;
-use super::{Ranking, SIGNALS};
-use crate::context;
+use super::{rank_files, rank_report, Ranked, Ranking, SIGNALS};
+use crate::{context, request, Result};
+use rusqlite::Connection;
 use std::collections::HashMap;
 
 /// What the functions of a file say, after the signals of the file itself.
@@ -111,13 +112,62 @@ pub(crate) fn signals(ranking: &Ranking, verdict: &Verdict) -> Vec<(usize, FileS
     out
 }
 
+/// How much the functions weigh in the order of files for a question in plain words, where nobody says whether it reports a
+/// problem or asks how something works. The trees learned from problems alone.
+const FUNCTIONS_OF_A_QUESTION: f32 = 0.5;
+/// A file whose functions were not looked at counts as this far below the best.
+const UNSEEN: f32 = 8.0;
+
+/// The files that a question in plain words is about.
+pub(crate) fn of_question(conn: &Connection, task: &str) -> Result<Ranking> {
+    let mut ranking = rank_files(conn, task, false)?;
+    let mut by_functions = rank_report(conn, &request::subject(task))?;
+    if ranking.files.is_empty() || by_functions.files.is_empty() {
+        return Ok(ranking);
+    }
+    let verdict = functions::ranked(conn, &by_functions, task)?;
+    settle(&mut by_functions, &verdict);
+    let first = |files: &[Ranked]| files.first().map_or(0.0, |f| f.score);
+    let (top, best) = (first(&ranking.files), first(&by_functions.files));
+    let said: HashMap<&str, f32> = by_functions
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.score - best))
+        .collect();
+    for file in &mut ranking.files {
+        let functions = said.get(file.path.as_str()).copied().unwrap_or(-UNSEEN);
+        file.score = (1.0 - FUNCTIONS_OF_A_QUESTION) * (file.score - top)
+            + FUNCTIONS_OF_A_QUESTION * functions;
+    }
+    likeliest_first(&mut ranking.files);
+    ranking.likely = by_functions.likely;
+    Ok(ranking)
+}
+
 /// Puts the source files of a report in the order that they and their functions speak for. Other files stay behind them.
 pub(crate) fn settle(ranking: &mut Ranking, verdict: &Verdict) {
     for (index, signals) in signals(ranking, verdict) {
         ranking.files[index].score = SCALE * TREES.sum(|signal| signals[signal]);
     }
-    ranking.files.sort_by(|a, b| {
-        let prose = |f: &super::Ranked| !context::is_code_path(&f.path);
+    likeliest_first(&mut ranking.files);
+    ranking.likely = likely(verdict);
+}
+
+/// The functions that got a closer look, by file.
+fn likely(verdict: &Verdict) -> HashMap<String, Vec<(usize, usize, f32)>> {
+    let best = verdict.order.first().map_or(0.0, |i| verdict.scores[*i]);
+    let mut out: HashMap<String, Vec<(usize, usize, f32)>> = HashMap::new();
+    for index in verdict.order.iter().take(verdict.looked) {
+        let function = &verdict.functions[*index];
+        let place = (function.first, function.last, verdict.scores[*index] - best);
+        out.entry(function.path.clone()).or_default().push(place);
+    }
+    out
+}
+
+fn likeliest_first(files: &mut [Ranked]) {
+    files.sort_by(|a, b| {
+        let prose = |f: &Ranked| !context::is_code_path(&f.path);
         let role = prose(a).cmp(&prose(b));
         role.then_with(|| b.score.total_cmp(&a.score))
             .then_with(|| a.path.cmp(&b.path))

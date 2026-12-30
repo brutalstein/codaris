@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Works out what competes for real issues in eleven languages, for `fit_files.py` and `fit_functions.py`.
+"""Works out what competes for real issues in eleven languages, for `fit_files.py` and `fit_lines.py`.
 
     python validation/harness/mine_issues.py plan --parquet FILE --out DIR
     python validation/harness/mine_issues.py run --out DIR [--workers 4] [--first N]
 
 The issues are those of SWE-rebench-V2 (Nebius, CC-BY-4.0): FILE is its table with the columns named below. Repositories of every measuring set
 (`validation/golden/measured_repositories.json`) and the held-out ones of `fault_corpus.json` are left out. Only source is downloaded, at the commit of
-the issue, and indexed; no code of a project runs. Needs `cargo build --release -p codaris` and `cargo build --release -p codaris-index --example report_signals`.
+the issue, and indexed; no code of a project runs. Needs `cargo build --release -p codaris` and `cargo build --release -p codaris-index --example report_signals --example region_signals`.
 """
 
 import argparse
@@ -120,6 +120,7 @@ def mine(job: tuple) -> str:
                 if inside := [(last - first, place) for first, last, place in at.get(path, ()) if first <= line <= last]:
                     fixed[min(inside)[1]] = 1
         led = [place for place, function in enumerate(functions) if function[5]]
+        segments = json.loads(run([str(out / "bin/region_signals"), str(index)], 100, input=(json.dumps(issue["text"][:6000]) + "\n").encode(), env=env))
         texts = {}
 
         def text(path: str) -> list[str]:
@@ -132,6 +133,8 @@ def mine(job: tuple) -> str:
         with gzip.open(source, "wt", compresslevel=6) as held:
             code = ["\n".join(text(functions[at][0])[max(0, functions[at][1] - 1):functions[at][2]])[:6000] for at in led]
             json.dump({"id": issue["id"], "lang": issue["lang"], "names": [f[3] for f in functions], "spans": [f[1:3] for f in functions], "led": led, "code": code,
+                       "repo": issue["repo"], "gold": issue["gold"], "lines": issue["lines"], "segments": segments,
+                       "changed": [functions[at][:3] for at in np.flatnonzero(fixed)],
                        "files": [path for path, _ in files], "heads": ["\n".join(text(path))[:3000] for path, _ in files[:40]]}, held)
         np.savez_compressed(
             signals, F=np.array([s for _, s in files], np.float32), fy=np.array([path in issue["gold"] for path, _ in files], np.int8),
@@ -158,7 +161,7 @@ def main() -> int:
         return 0
     for name in ("x", "t", "tmp", "bin"):
         (args.out / name).mkdir(parents=True, exist_ok=True)
-    for name in ("codaris", "examples/report_signals"):
+    for name in ("codaris", "examples/report_signals", "examples/region_signals"):
         shutil.copy2(ROOT / "target/release" / name, args.out / "bin")
     issues = json.loads((args.out / "plan.json").read_text(encoding="utf-8"))[: args.first]
     with ProcessPoolExecutor(args.workers) as pool:

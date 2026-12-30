@@ -120,7 +120,9 @@ around the best place of a file already open. Nothing is reserved for tests, no 
 growth stops where lines are unlikely to be needed, so an answer may cost less than its budget. A file opens at a
 segment no better file has shown. A question opens its files in rank order first and grows them with what is left; in a report
 files compete with lines from the start. File order is never changed here. `region_weights.rs` is fitted by
-`validation/harness/fit_regions.py` on development issues only; refit after changing a signal.
+`validation/harness/fit_regions.py` on development issues only; refit after changing a signal. Where the functions of a file
+got a closer look, their scores tell its lines apart as well (`fit_lines.py`), and up to four places of one file can be shown.
+A one-line question is ordered half by the plain ranker and half as a report (`ranker/files.rs`).
 
 `map.rs` writes the map behind `codaris look`. A link means one file names something exactly one other file of that
 language family defines outside any class. For JavaScript, TypeScript and Python the import must lead to that file or

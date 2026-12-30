@@ -24,3 +24,15 @@ Every idea that was tried on ranking and binding since 2026-12-30, one at a time
 | 16 | Order of functions pulled towards the order of files | own | function hit@1 / @5 | 43.6 / 71.0 | 43.0 / 67.4 | none | no |
 | 17 | 15, in the program | own | `context`, hit@1 / MRR: 651 tuning issues of 46 projects | 69.3 / 76.4 | 72.0 / 79.0 (+2.8 [+0.6, +4.9]) | 0.01 s a question | yes |
 | | | | the same, 195 issues of 21 other projects | 55.9 / 66.4 | 67.2 / 74.6 (+11.3 [+7.7, +15.6]) | | |
+| 18 | Similarity of a report and the source of a function by a static embedding (`blink-code-16M-int8`, 17.6 MB, MIT) as further signals | Semble | function MRR, 1,932 issues | 55.8 | 56.6 (+0.9 [+0.1, +1.7]); files +0.6 [−0.1, +1.4] | a 17.6 MB model, longer indexing | no: too little for its size |
+| 19 | One-line questions: order of files as for a report (15) | own | `context`, hit@1, 549 titles / NDCG@10, 419 questions of Semble's `dev` | 53.2 / 83.8 | 57.7 / 80.6 | 0.05 s | no: loses on questions how something works |
+| 20 | One-line questions: half the plain order, half 15 | own | same | 53.2 / 83.8 | 56.6 / 83.4 (+3.5 [+0.9, +6.3] / −0.4 [−1.1, +0.3]) | 0.05 s | yes |
+| 21 | 20 with a third instead of a half | own | same | 53.2 / 83.8 | 55.0 / 83.6 | 0.05 s | no |
+| 22 | 20, and all of 15 where a word such as "fails" or "should" tells a change | own | same | 53.2 / 83.8 | 56.6 / 83.5 | 0.05 s | no: a word list for nothing |
+| 23 | Lines to show: the chance of a segment also from the likeliest function on it, fitted on changed functions | own | which lines of a fixed file: AUC, 490 issues | 0.64 | 0.86 | none: already worked out | in 27 |
+| 24 | 23 in the program, one region a file | own | issues with a changed line shown at 1k / 4k / 8k tokens, 195 issues | 39.5 / 63.6 / 71.3 | 44.6 / 56.4 / 59.5 | none | no: starves large budgets |
+| 25 | 24 with a lower floor for a further line | own | same | 39.5 / 63.6 / 71.3 | 44.6 / 59.5 / 65.6 | none | no |
+| 26 | 25 with up to four regions a file | own | same | 39.5 / 63.6 / 71.3 | 45.6 / 63.1 / 69.2 | none | in 27 |
+| 27 | 26 with the mean of the old weights and those of 23 | own | same; share of changed lines 16.4 / 38.4 / 52.0 | 39.5 / 63.6 / 71.3 | 43.4 / 67.0 / 73.6 (+4.4 / +4.4 / +2.7); lines 20.6 / 40.6 / 50.0 | none | yes |
+| 28 | Weights of 27 found by a search over half of the projects | own | other half, simulated, mean of all budgets | 51.8 / 50.0 | 53.4 / 48.3 | none | no: does not carry over |
+| 29 | 27 and 20 for one-line questions | own | same as 24 at 1k / 4k, titles only | 30.3 / 54.9 | 37.4 / 59.0 (+7.2 [+2.4, +13.1] / +4.1 [−0.4, +9.1]) | 0.05 s | yes |

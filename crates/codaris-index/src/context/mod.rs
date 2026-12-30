@@ -1307,7 +1307,7 @@ pub(crate) fn file_segments(
     hit: &ranker::Ranked,
     text: &str,
 ) -> Result<(Vec<Segment>, Vec<usize>)> {
-    Ok(ranking.segments(text, &spans(conn, hit)?, &hit.lines))
+    Ok(ranking.segments(text, &spans(conn, hit)?, hit))
 }
 
 fn spans(conn: &Connection, hit: &ranker::Ranked) -> Result<Vec<Span>> {
@@ -1346,9 +1346,10 @@ fn subjects(
         let raises = acts
             .then(|| throw_site(&hit.path, &source, names))
             .flatten();
-        let (segments, centres) = ranking.segments(&text, spans, &hit.lines);
+        let (segments, centres) = ranking.segments(&text, spans, hit);
         let subject = Subject {
             chance: regions::file_chance(signals),
+            likeliest: regions::likeliest(&segments),
             segments,
             opening: raises.map(|index| index + 1),
             costs: vec![OnceCell::new(); source.len()],
@@ -1417,7 +1418,11 @@ fn concept(
     named: &mut Vec<Evidence>,
 ) -> Result<()> {
     let tests_first = report.intent == "tests";
-    let ranking = ranker::rank_files(conn, task, tests_first)?;
+    let ranking = if tests_first {
+        ranker::rank_files(conn, task, true)?
+    } else {
+        ranker::files::of_question(conn, task)?
+    };
     if ranking.dense {
         report.scope = "admitted indexed files; BLAKE3 verified when read; files ranked by lexical, syntax-name and local-embedding signals, not type-resolved";
     }
@@ -1513,10 +1518,10 @@ fn concept(
     }
     .min(open.len());
     let discovery = (report.budget_tokens as f32 / 180.0).clamp(4.0, 18.0);
-    let shown = regions::allocate(&open, budget, certain, discovery);
-    report.truncated |= shown.iter().any(Option::is_none);
+    let shown = regions::allocate(&open, budget, certain, discovery, regions::PLACES);
+    report.truncated |= shown.iter().any(Vec::is_empty);
     for ((hit, subject), lines) in hits.into_iter().zip(&open).zip(shown) {
-        if let Some(lines) = lines {
+        for lines in lines {
             let mut evidence = region(conn, hit, subject, lines)?;
             evidence.kind = "match";
             // Lines of a definition that is shown anyway tell nothing new.
@@ -1599,20 +1604,22 @@ fn suspects(
     // One more file is worth more once the likeliest one has been shown at some length.
     let discovery = (report.budget_tokens as f32 / 100.0).clamp(10.0, 20.0);
     let budget = report.budget_tokens.saturating_sub(overhead(report));
-    let shown = regions::allocate(&open, budget, 0, discovery);
-    report.truncated |= shown.iter().any(Option::is_none);
+    let shown = regions::allocate(&open, budget, 0, discovery, regions::PLACES);
+    report.truncated |= shown.iter().any(Vec::is_empty);
     let mut found = Vec::new();
     for ((hit, subject), lines) in hits.into_iter().zip(&open).zip(shown) {
-        if let Some((first, last)) = lines {
-            let worth = subject.chance * (discovery + (last + 1 - first) as f32);
-            found.push((worth, region(conn, hit, subject, (first, last))?));
+        if !lines.is_empty() {
+            let count: usize = lines.iter().map(|(first, last)| last + 1 - first).sum();
+            let worth = subject.chance * (discovery + count as f32);
+            let parts = lines.into_iter().map(|l| region(conn, hit, subject, l));
+            found.push((worth, parts.collect::<Result<Vec<_>>>()?));
         }
     }
     // The best ranked file leads, whatever its length; the others follow by worth.
     if let [_, rest @ ..] = found.as_mut_slice() {
         rest.sort_by(|a, b| b.0.total_cmp(&a.0));
     }
-    candidates.extend(found.into_iter().map(|(_, evidence)| evidence));
+    candidates.extend(found.into_iter().flat_map(|(_, evidence)| evidence));
     Ok(())
 }
 

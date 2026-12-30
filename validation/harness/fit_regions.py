@@ -12,11 +12,11 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
 
-import blake3
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss
@@ -41,6 +41,8 @@ def collect(example: Path, model: Path) -> list[dict]:
             shutil.copytree(model, home / "codaris-model", dirs_exist_ok=True)
 
     def one(job: tuple[str, str]) -> list[dict]:
+        import blake3
+
         repo, name = job
         tree = KEPT / explore.digest(name)[:12] / "t"
         database = KEPT / "state" / "Codaris" / "indexes" / blake3.blake3(str(tree).encode()).hexdigest() / "index.sqlite3"
@@ -95,6 +97,8 @@ def main() -> None:
     for name, kind, data in (("REGION", "RegionSignals", regions), ("FILE", "FileSignals", files)):
         weights, bias = fit(*data)
         text += f"const {name}_WEIGHTS: {kind} = [{', '.join(f'{v:.3f}' for v in weights)}];\nconst {name}_BIAS: f32 = {bias:.3f};\n"
+    # The weights of `fit_lines.py` stay.
+    text += "".join(re.findall(r"const LED_.*?;\n", OUT.read_text(encoding="utf-8")))
     print(text)
     if args.write:
         OUT.write_text(text, encoding="utf-8", newline="\n")

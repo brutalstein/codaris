@@ -22,6 +22,9 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 - The files of a report are ordered by what they and their likeliest functions say, learned from real issues in eleven languages. On 846 issues of 66 other
   projects `codaris context` puts a changed file first in 70.9 % (66.2 % before), at the same speed.
+- Questions of one line use half of that order: a changed file first for 56.6 % of 549 issue titles (53.2 % before), Semble's development questions level.
+- An answer can show up to four places of one file, chosen by the likeliest functions. Within 1,000 tokens it shows a line that the fix changed for 43 %
+  of 195 issues (40 % before), and for 37 % when only the title is asked (30 % before).
 - Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
 - Calls inside Java lambdas get the same answer on every run.
 

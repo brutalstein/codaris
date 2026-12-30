@@ -150,6 +150,8 @@ pub struct Ranking {
     pub truncated: bool,
     /// The embedding model took part.
     pub dense: bool,
+    /// Functions that compete, by file: first and last line, and how far below the best of all.
+    pub(crate) likely: HashMap<String, Vec<(usize, usize, f32)>>,
 }
 
 impl Ranking {
@@ -843,6 +845,7 @@ fn rank_subject(
             files: Vec::new(),
             truncated: false,
             dense: false,
+            likely: HashMap::new(),
         });
     }
     if query.report.is_none() {
@@ -938,6 +941,7 @@ fn rank_subject(
         files,
         truncated,
         dense: similar.is_some(),
+        likely: HashMap::new(),
     })
 }
 

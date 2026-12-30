@@ -1966,7 +1966,9 @@ pub type FileSegments = (String, Vec<f32>, Vec<(usize, usize, Vec<f32>)>);
 /// The files that compete for a place in the answer to `task`, segment by segment.
 pub fn region_signals(database: &Path, task: &str) -> Result<Vec<FileSegments>> {
     let conn = connect(database)?;
-    let ranking = ranker::rank_files(&conn, task, false)?;
+    let mut ranking = ranker::rank_report(&conn, task)?;
+    let verdict = ranker::functions::ranked(&conn, &ranking, task)?;
+    ranker::files::settle(&mut ranking, &verdict);
     let mut out = Vec::new();
     for (hit, signals) in context::contenders(&ranking) {
         let text: String = conn.query_row(
