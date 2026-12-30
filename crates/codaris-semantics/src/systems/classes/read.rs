@@ -16,6 +16,8 @@ pub(super) struct Marks {
     pub extends: bool,
     /// Written out here: a method of an interface that has a body is not one to fill in.
     pub body: bool,
+    /// Kotlin: written inside another function, and only to be called there.
+    pub near: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,8 +32,9 @@ pub(super) struct Func {
     pub names: Vec<Arc<str>>,
     /// Arguments that cannot be left out.
     pub least: usize,
-    /// The last parameter takes any number of arguments.
+    /// A parameter takes any number of arguments: the last one, or in Kotlin one with others behind it.
     pub open: bool,
+    pub behind: usize,
     pub result: Written,
     pub marks: Marks,
 }
@@ -45,6 +48,10 @@ pub(super) struct Type {
     pub generics: Vec<(Arc<str>, Vec<Written>)>,
     pub supers: Vec<Written>,
     pub interface: bool,
+    /// Kotlin: its members are also reached through the type it stands in.
+    pub companion: bool,
+    /// Kotlin: stands for a file.
+    pub facade: bool,
     pub fields: Vec<(Arc<str>, Written)>,
     /// Positions among the functions of the file.
     pub funcs: Vec<u32>,
@@ -61,8 +68,21 @@ pub(super) struct Import {
     pub everywhere: bool,
 }
 
+/// Kotlin: `typealias Names = List<String>`.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Alias {
+    pub space: Arc<str>,
+    pub name: Arc<str>,
+    pub generics: Vec<Arc<str>>,
+    pub ty: Written,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in super::super) struct Decl {
+    pub(super) kotlin: bool,
+    /// The package of a Kotlin file, which may declare no class to know it by.
+    pub(super) space: Option<Arc<str>>,
+    pub(super) aliases: Vec<Alias>,
     pub(super) imports: Vec<Import>,
     pub(super) types: Vec<Type>,
     pub(super) funcs: Vec<Func>,
@@ -467,6 +487,8 @@ impl<'a> Reader<'a> {
             generics,
             supers,
             interface,
+            companion: false,
+            facade: false,
             fields: Vec::new(),
             funcs: Vec::new(),
         });
@@ -571,6 +593,7 @@ impl<'a> Reader<'a> {
             generics,
             least: list.iter().filter(|p| !p.optional && !p.receiver).count(),
             open: list.last().is_some_and(|p| p.open),
+            behind: 0,
             params: list.iter().map(|p| p.ty.clone()).collect(),
             names: list.iter().map(|p| arc(p.name.unwrap_or(""))).collect(),
             result,
@@ -621,6 +644,7 @@ impl<'a> Reader<'a> {
             makes,
             extends: false,
             body: field(node, "body").is_some(),
+            near: false,
         };
         let own = generics(node, self.source);
         self.push_func(def, name, owner, own, &list, result, marks);

@@ -119,7 +119,7 @@ macro_rules! engines {
 engines! {
     Rust rust: rust::Rust = ["rust"];
     Go go: go::Go = ["go"];
-    Java java: classes::Java = ["java"];
+    Java java: classes::Java = ["java", "kotlin"];
     Sharp sharp: classes::Sharp = ["csharp"];
     /// C and C++, which share headers.
     Native native: native::Native = ["c", "cpp"];

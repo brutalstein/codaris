@@ -152,6 +152,11 @@ pub(super) fn holds_items(name: &str) -> bool {
         "ReadOnlyMemory",
         "SortedList",
         "BlockingCollection",
+        "Sequence",
+        "Flow",
+        "SharedFlow",
+        "Channel",
+        "ReceiveChannel",
     ];
     HOLDERS.contains(&name)
 }
@@ -248,6 +253,8 @@ pub(super) fn handed(name: &Arc<str>, args: &[Ty]) -> Option<Vec<Ty>> {
         }
         "Func" => args[..args.len().saturating_sub(1)].to_vec(),
         "Action" => args.to_vec(),
+        // A function type of Kotlin; the first of `fun@` is what `this` is in it.
+        "fun" | "fun@" => args[..args.len().saturating_sub(1)].to_vec(),
         "Expression" => match args {
             [Ty::Ext(inner, args)] => return handed(inner, args),
             _ => return None,
@@ -265,7 +272,7 @@ pub(super) fn handed_back(name: &Arc<str>, args: &[Ty]) -> Option<Ty> {
         }
         "Function" => args.get(1).cloned(),
         "BiFunction" => args.get(2).cloned(),
-        "Func" => args.last().cloned(),
+        "Func" | "fun" | "fun@" => args.last().cloned(),
         "Expression" => match args {
             [Ty::Ext(inner, args)] => handed_back(inner, args),
             _ => None,

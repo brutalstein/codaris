@@ -3,6 +3,7 @@
 //!
 //! A call bound to a method that others override is known for that method; `replaced_by` says what can run in its place.
 
+mod kotlin;
 mod library;
 mod read;
 mod walk;
@@ -69,6 +70,7 @@ struct Methods {
 #[derive(Default)]
 pub(super) struct Classes<const SHARP: bool> {
     files: Vec<Arc<Decl>>,
+    paths: Vec<String>,
     /// Position of a type or function among those of its file, by definition.
     types: HashMap<Id, u32>,
     funcs: HashMap<Id, u32>,
@@ -88,6 +90,11 @@ pub(super) struct Classes<const SHARP: bool> {
     extensions: HashMap<Arc<str>, Vec<Id>>,
     replaces: HashMap<Id, Vec<Id>>,
     replaced: HashMap<Id, Vec<Id>>,
+    /// Kotlin: what stands outside all classes, and other names of types, by package.
+    free: HashMap<Arc<str>, HashMap<Arc<str>, Vec<Id>>>,
+    facades: HashMap<Arc<str>, Vec<Id>>,
+    aliases: HashMap<Arc<str>, HashMap<Arc<str>, (u32, u32)>>,
+    companions: HashMap<Id, Id>,
 }
 
 /// C# tells `Token` from `Token<T>` by the number of type parameters.
@@ -279,7 +286,9 @@ impl<const SHARP: bool> Classes<SHARP> {
             return found;
         }
         // The name of a type of the project that is not in reach here is a riddle, not a library's.
-        match path.last().is_some_and(|last| self.known.contains(last)) {
+        // Kotlin says where each name comes from, or it is one that needs no import.
+        let strict = decl.kotlin;
+        match !strict && path.last().is_some_and(|last| self.known.contains(last)) {
             true => Named::Unknown,
             false => Named::Outside,
         }
@@ -293,7 +302,8 @@ impl<const SHARP: bool> Classes<SHARP> {
             .map(|t| t.space.clone());
         let own = own.or_else(|| {
             let decl = self.files.get(at.file as usize)?;
-            decl.types.first().map(|t| t.space.clone())
+            let first = decl.types.first().map(|t| t.space.clone());
+            decl.space.clone().or(first)
         });
         let own = own.unwrap_or_else(|| arc(""));
         if !SHARP {
@@ -323,7 +333,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                     if let Some(known) = names.get(name) {
                         return known.clone();
                     }
-                    if &**name == "[]" || library::is_basic(name) {
+                    if matches!(&**name, "[]" | "fun" | "fun@") || library::is_basic(name) {
                         return Ty::Ext(name.clone(), args.iter().map(one).collect());
                     }
                 }
@@ -336,6 +346,11 @@ impl<const SHARP: bool> Classes<SHARP> {
                     _ => self.find(path, at, 0),
                 };
                 let args = || args.iter().map(one).collect();
+                if !SHARP && !matches!(found, Named::Own(_)) && !self.aliases.is_empty() {
+                    if let Some(ty) = self.other_name(path, args(), at, depth) {
+                        return ty;
+                    }
+                }
                 match found {
                     Named::Own(id) => Ty::Own(id, args()),
                     Named::Outside => match path.last() {
@@ -350,6 +365,10 @@ impl<const SHARP: bool> Classes<SHARP> {
                 Vec::new(),
             ),
             Written::Tuple(all) => Ty::Tuple(all.iter().map(one).collect()),
+            Written::Binding(name, or) if !SHARP => self.named_value(name, or, at, names),
+            Written::Assoc(on, called, name) if !SHARP => {
+                self.member_value(on, name, called.is_some(), at, names)
+            }
             _ => Ty::Unknown,
         }
     }
@@ -462,6 +481,16 @@ impl<const SHARP: bool> Classes<SHARP> {
                 Ty::Unknown => out.unknown = true,
             }
         }
+        if out.found.is_empty() && !self.companions.is_empty() {
+            let (own, beside) = self.beside(ty, |on| {
+                let methods = self.methods(on, name);
+                (!methods.found.is_empty()).then_some(methods)
+            });
+            if let Some(own) = own {
+                return own;
+            }
+            out.outside |= beside;
+        }
         out
     }
 
@@ -490,7 +519,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                 _ => {}
             }
         }
-        None
+        self.beside(ty, |on| self.field(on, name)).0
     }
 
     /// The type of a parameter as it is written.
@@ -508,7 +537,7 @@ impl<const SHARP: bool> Classes<SHARP> {
         let Some(own) = self.func(func) else {
             return Ty::Unknown;
         };
-        let last = own.params.len().saturating_sub(1);
+        let last = own.params.len().saturating_sub(1 + own.behind);
         let ty = self.whole(func, index.min(last), names);
         match (own.open && index >= last, &ty) {
             // Handed over one by one, or as the array itself.
@@ -523,6 +552,9 @@ impl<const SHARP: bool> Classes<SHARP> {
     fn fits(&self, given: &Ty, wanted: &Ty) -> Option<u32> {
         match (given, wanted) {
             (Ty::Unknown, _) | (_, Ty::Unknown) => Some(0),
+            (Ty::Ext(name, args), _) if &**name == kotlin::LAMBDA => {
+                self.stands_for(args.len(), wanted)
+            }
             (Ty::Own(a, _), Ty::Own(b, _)) if self.first(*a) == self.first(*b) => Some(4),
             (_, Ty::Param(_, bounds)) => {
                 let all = bounds.iter().map(|b| self.fits(given, b));
@@ -635,6 +667,8 @@ impl<const SHARP: bool> Classes<SHARP> {
     /// `skip` parameters are filled already: the receiver of a C# extension method.
     fn place(func: &Func, name: Option<&str>, index: usize, skip: usize) -> Option<usize> {
         match name {
+            // Behind the brackets: `each(3) { … }`.
+            Some(kotlin::LAST) => func.params.len().checked_sub(1).filter(|at| *at >= skip),
             Some(name) => func.names.iter().position(|n| &**n == name),
             None => Some(index + skip),
         }
@@ -668,7 +702,11 @@ impl<const SHARP: bool> Classes<SHARP> {
                     score = None;
                     break;
                 };
-                let direct = self.fits(given, &self.param(id, place, &names));
+                let wanted = match called.is_some() && func.behind > 0 {
+                    true => self.whole(id, place, &names),
+                    false => self.param(id, place, &names),
+                };
+                let direct = self.fits(given, &wanted);
                 // `T... rest` given the array whole.
                 let array = matches!(given, Ty::Ext(n, _) if &**n == "[]");
                 let whole = func.open && array && count == room && place + 1 == func.params.len();
@@ -879,7 +917,10 @@ fn outside() -> Ty {
 impl<const SHARP: bool> Index for Classes<SHARP> {
     type Decl = Decl;
 
-    fn read(_path: &str, source: &str) -> (Decl, Vec<DefInfo>, Vec<Span>) {
+    fn read(path: &str, source: &str) -> (Decl, Vec<DefInfo>, Vec<Span>) {
+        if kotlin::is_kotlin(path) {
+            return kotlin::read(path, source);
+        }
         let Some(tree) = tree(SHARP, source) else {
             return (Decl::default(), Vec::new(), Vec::new());
         };
@@ -888,7 +929,7 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         (reader.decl, reader.infos, reader.spans)
     }
 
-    fn link(files: &[Arc<Decl>], _paths: &[String], _: &BTreeMap<String, String>) -> Self {
+    fn link(files: &[Arc<Decl>], paths: &[String], _: &BTreeMap<String, String>) -> Self {
         let mut own = Self {
             files: files.to_vec(),
             ..Self::default()
@@ -945,6 +986,9 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
                 let Some(holder) = own.holder(id) else {
                     continue;
                 };
+                if func.marks.near {
+                    continue;
+                }
                 let methods = own.methods.entry(holder).or_default();
                 methods.entry(func.name.clone()).or_default().push(id);
                 if func.marks.extends {
@@ -955,6 +999,7 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
                 }
             }
         }
+        own.link_kotlin(paths);
         let mut above: Vec<(Id, Vec<Ty>)> = Vec::new();
         let firsts = own.types.keys().filter(|id| own.first(**id) == **id);
         for id in firsts {
@@ -990,6 +1035,9 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
     }
 
     fn sites(&self, file: u32, source: &str) -> Vec<Site> {
+        if self.files.get(file as usize).is_some_and(|f| f.kotlin) {
+            return kotlin::sites(self, file, source);
+        }
         let Some(tree) = tree(SHARP, source) else {
             return Vec::new();
         };
@@ -1031,8 +1079,8 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         out.into_iter().collect()
     }
 
-    fn aliases(&self, _name: &str) -> Vec<Arc<str>> {
-        Vec::new()
+    fn aliases(&self, name: &str) -> Vec<Arc<str>> {
+        self.other_names(name)
     }
 }
 

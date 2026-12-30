@@ -98,7 +98,7 @@ pub const LANGUAGES: &[Language] = &[
     parsed("java", "Java", &["java"], PLAIN, Calls::Bound),
     parsed("csharp", "C#", &["cs"], PLAIN, Calls::Bound),
     parsed("php", "PHP", &["php"], QUOTED, Calls::Bound),
-    parsed("kotlin", "Kotlin", &["kt", "kts"], NESTED, Calls::Imported),
+    parsed("kotlin", "Kotlin", &["kt", "kts"], NESTED, Calls::Bound),
     parsed("ruby", "Ruby", &["rb", "rake"], Comments::Hash, Calls::Imported),
     searched("swift", "Swift", &["swift"], NESTED),
     searched("scala", "Scala", &["scala"], NESTED),

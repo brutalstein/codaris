@@ -17,6 +17,20 @@ const SOFT: &[&str] = &[
     "open", "data", "inner", "value", "abstract", "final", "sealed", "external", "expect",
     "actual", "override", "operator", "infix", "inline", "enum",
 ];
+/// What can stand before the `get` or `set` of a property.
+const MARKS: &[&[u8]] = &[
+    b"private",
+    b"protected",
+    b"internal",
+    b"public",
+    b"inline",
+    b"external",
+    b"override",
+];
+/// Those of them that the grammar takes for nothing else even where they stand as a name.
+const MODIFIERS: &[&str] = &[
+    "open", "abstract", "final", "sealed", "external", "override", "operator", "infix", "inline",
+];
 const DECLARING: &[&str] = &[
     "fun",
     "val",
@@ -48,12 +62,34 @@ fn skip_blank(bytes: &[u8], mut at: usize) -> usize {
     at
 }
 
-/// Just behind the bracket that closes the one at `from`. Strings inside are taken as they come: an annotation or a
-/// condition rarely holds an unmatched bracket.
+/// Just behind the text that starts at `from`, as far as one line or three quotes go.
+fn behind_text(bytes: &[u8], from: usize) -> usize {
+    let long = bytes[from..].starts_with(b"\"\"\"");
+    let mut at = from + if long { 3 } else { 1 };
+    while at < bytes.len() {
+        match bytes[at] {
+            b'"' if !long => return at + 1,
+            b'"' if bytes[at..].starts_with(b"\"\"\"") => {
+                at += 3;
+                while bytes.get(at) == Some(&b'"') {
+                    at += 1;
+                }
+                return at;
+            }
+            b'\n' if !long => return at,
+            b'\\' if !long => at += 2,
+            _ => at += 1,
+        }
+    }
+    at
+}
+
+/// Just behind the bracket that closes the one at `from`.
 fn behind(bytes: &[u8], from: usize) -> Option<usize> {
     let mut depth = 0usize;
-    for (at, b) in bytes.iter().enumerate().skip(from).take(4000) {
-        match b {
+    let mut at = from;
+    while at < bytes.len() && at < from + 8000 {
+        match bytes[at] {
             b'(' => depth += 1,
             b')' => {
                 depth = depth.checked_sub(1)?;
@@ -61,8 +97,20 @@ fn behind(bytes: &[u8], from: usize) -> Option<usize> {
                     return Some(at + 1);
                 }
             }
+            b'"' => {
+                at = behind_text(bytes, at);
+                continue;
+            }
+            b'\'' => {
+                at += if bytes.get(at + 1) == Some(&b'\\') {
+                    3
+                } else {
+                    2
+                }
+            }
             _ => {}
         }
+        at += 1;
     }
     None
 }
@@ -76,7 +124,11 @@ struct Pass<'a> {
 impl Pass<'_> {
     fn put(&mut self, at: usize, with: &[u8]) {
         let out = self.out.get_or_insert_with(|| self.bytes.to_vec());
-        if let Some(place) = out.get_mut(at..at + with.len()) {
+        let Some(place) = out.get_mut(at..at + with.len()) else {
+            return;
+        };
+        // A letter that was taken out with what stands around it stays out.
+        if with.len() > 1 || place != b" " || !with[0].is_ascii_alphabetic() {
             place.copy_from_slice(with);
         }
     }
@@ -88,6 +140,60 @@ impl Pass<'_> {
                 *b = b' ';
             }
         }
+    }
+
+    /// Brings a constructor to the line of its class, and what stands before it or, where that takes more lines, the
+    /// word alone.
+    fn joined(&mut self, from: usize, to: usize, line: usize) {
+        let bytes = self.bytes;
+        let before = bytes[line..from].trim_ascii();
+        let marks = |words: &[u8]| {
+            let mut words = words.iter();
+            words.all(|b| is_word(*b) || b" @\t.()\"".contains(b))
+        };
+        // Lines of annotations between the two.
+        let mut above = line - 1;
+        let head = loop {
+            let head = bytes[..above]
+                .iter()
+                .rposition(|b| *b == b'\n')
+                .map_or(0, |n| n + 1);
+            let words = bytes[head..above].trim_ascii();
+            if head == 0
+                || words.first() != Some(&b'@')
+                || !marks(words)
+                || words.windows(6).any(|w| w == b"class ")
+            {
+                break head;
+            }
+            above = head - 1;
+        };
+        let class = &bytes[head..above];
+        let named = class.last().is_some_and(|b| is_word(*b) || *b == b'>');
+        let indented = matches!(bytes.get(line), Some(b' ' | b'\t'));
+        if !named || !indented || !marks(before) || !class.windows(6).any(|w| w == b"class ") {
+            return;
+        }
+        let lines = bytes[above..from].iter().filter(|b| **b == b'\n').count();
+        let mut out = vec![b' '];
+        let word = &bytes[from..to];
+        let last = match (before, lines) {
+            ([], _) | (_, 2..) => {
+                out.extend_from_slice(word);
+                &[][..]
+            }
+            (before, _) => {
+                out.extend_from_slice(before);
+                word
+            }
+        };
+        out.resize(out.len() + lines, b'\n');
+        let Some(room) = (to - above).checked_sub(out.len() + last.len()) else {
+            return;
+        };
+        out.resize(out.len() + room, b' ');
+        out.extend_from_slice(last);
+        self.put(above, &out);
     }
 
     fn word(&mut self, from: usize, to: usize) {
@@ -117,23 +223,36 @@ impl Pass<'_> {
                 }
             }
             "suspend" if bytes.get(skip_blank(bytes, to)) == Some(&b'{') => self.blank(from, to),
-            // `insert { … } get id`: a call written between its operands.
-            "get" | "set" if next == b' ' && !before.is_empty() => {
-                let then = bytes.get(to + 1).copied().unwrap_or(b' ');
-                let operand = is_word(then) || then == b'"' || then == b'(';
-                let last = before[before.len() - 1];
+            "get" | "set" => {
                 let start = before
                     .iter()
-                    .rposition(|b| !is_word(*b))
+                    .rposition(|b| b.is_ascii_whitespace())
                     .map_or(0, |n| n + 1);
-                let modifier = matches!(
-                    &before[start..],
-                    b"private" | b"protected" | b"internal" | b"public" | b"inline" | b"external"
-                );
-                if operand
-                    && (is_word(last) && !modifier || matches!(last, b'}' | b')' | b']' | b'"'))
-                {
+                let last = &before[start..];
+                let marked = MARKS.contains(&last) || last.first() == Some(&b'@');
+                if next != b'(' {
+                    // `private set`, and `x.get id` or `a and set` where it is a name.
+                    // `set = set or bit`: with more behind it, it is one at the start of a line too.
+                    let more = bytes.get(to + 1).is_some_and(|b| b"=.+-?![".contains(b));
+                    if !marked && (!before.is_empty() || next == b' ' && more) {
+                        self.put(from + 1, b"E");
+                    }
+                    return;
+                }
+                // `get()` and `set(value)` belong to the property above, `get("/orders") { … }` is a call.
+                let end = behind(bytes, to).unwrap_or(to + 1);
+                let within = bytes[to + 1..end.max(to + 2) - 1].trim_ascii();
+                let accessor = match word {
+                    "get" => within.is_empty(),
+                    _ => {
+                        !within.is_empty()
+                            && within.iter().all(|b| is_word(*b) || b" :?<>".contains(b))
+                    }
+                };
+                if (before.is_empty() || marked) && !accessor {
                     self.put(from + 1, b"E");
+                } else if accessor && before.trim_ascii_start().first() == Some(&b'@') && marked {
+                    self.blank(line, line + before.len());
                 }
             }
             // `is Order if (order.open) -> …`
@@ -156,6 +275,8 @@ impl Pass<'_> {
                     }
                 }
             }
+            // `class Order⏎ private constructor(…)`: inside a class the line end ends the declaration.
+            "constructor" if line > 0 => self.joined(from, to, line),
             // A constraint reads `where T : Order`; anything else is a name.
             "where" => {
                 let name = skip_blank(bytes, to);
@@ -166,8 +287,20 @@ impl Pass<'_> {
                     self.put(to - 1, b"E");
                 }
             }
-            soft if next == b'(' && SOFT.contains(&soft) => {
-                self.put(to - 1, &[bytes[to - 1].to_ascii_uppercase()]);
+            soft if SOFT.contains(&soft) => {
+                let then = bytes[to..]
+                    .iter()
+                    .find(|b| **b != b' ' && MODIFIERS.contains(&soft));
+                if next == b'(' || then.is_some_and(|b| b":,)=.?!<>[".contains(b)) {
+                    self.put(to - 1, &[bytes[to - 1].to_ascii_uppercase()]);
+                }
+            }
+            // `in1.close()` at the start of a line reads like `in 1`.
+            name if before.is_empty()
+                && name.starts_with("in")
+                && name.as_bytes().get(2).is_some_and(u8::is_ascii_digit) =>
+            {
+                self.put(from, b"I");
             }
             _ => {}
         }
@@ -294,6 +427,37 @@ impl Pass<'_> {
                     self.put(at, b"0 ");
                     at += 2;
                 }
+                // `@Test` at the start of a line: nothing is defined or called by it, and the grammar can take what
+                // it stands before for an expression.
+                b'@' if bytes.get(at + 1).is_some_and(|b| is_word(*b))
+                    && !bytes[at..].starts_with(b"@file:")
+                    && matches!(
+                        bytes[..at]
+                            .iter()
+                            .rev()
+                            .find(|b| !matches!(b, b' ' | b'\t')),
+                        None | Some(b'\n')
+                    ) =>
+                {
+                    let from = at;
+                    at += 1;
+                    while bytes
+                        .get(at)
+                        .is_some_and(|b| is_word(*b) || matches!(b, b'.' | b':'))
+                    {
+                        at += 1;
+                    }
+                    if bytes.get(at) == Some(&b'(') {
+                        at = behind(bytes, at).unwrap_or(at);
+                    }
+                    line += bytes[from..at].iter().filter(|b| **b == b'\n').count();
+                    self.blank(from, at);
+                }
+                // `prices[id, ]`
+                b',' if bytes.get(skip_blank(bytes, at + 1)) == Some(&b']') => {
+                    self.blank(at, at + 1);
+                    at += 1;
+                }
                 b if is_word(b) => {
                     let from = at;
                     while at < bytes.len() && is_word(bytes[at]) {
@@ -353,6 +517,28 @@ mod tests {
     }
 
     #[test]
+    fn a_constructor_on_a_line_of_its_own_stays_with_its_class() {
+        becomes(
+            "class A {\n class B\n  private constructor(a: Int)\n}",
+            "class A {\n class B private\n  constructor(a: Int)\n}",
+        );
+        becomes(
+            "class A {\n class B<T>\n  constructor(a: Int)\n constructor(b: Int)\n}",
+            "class A {\n class B<T> constructor\n (a: Int)\n constructor(b: Int)\n}",
+        );
+        becomes(
+            "class A\n  @Inject(\")\")\n  internal constructor(a: Int)",
+            "class A constructor\n\n                        (a: Int)",
+        );
+        becomes(
+            "var a: Int\n  @Volatile get() = b\n  @Volatile set(value) {}",
+            "var a: Int\n            get() = b\n            set(value) {}",
+        );
+        becomes("a[\n  b,\n]", "a[\n  b \n]");
+        becomes("@A(\")\")\n@B fun f() {}", "       \n   fun f() {}");
+    }
+
+    #[test]
     fn words_that_are_names_here_do_not_look_like_keywords() {
         becomes("guard { open(closer) }", "guard { opeN(closer) }");
         becomes("val a = insert { } get id", "val a = insert { } gEt id");
@@ -361,6 +547,17 @@ mod tests {
             "if (wherE != null) wherE?.let { }",
         );
         becomes("object R { fun add() {} }", "object R { fun add() {};}");
+        becomes(
+            "fun allow(override: Boolean)",
+            "fun allow(overridE: Boolean)",
+        );
+        becomes("if (bit and set != 0) 1", "if (bit and sEt != 0) 1");
+        becomes("set = set or bit", "sEt = sEt or bit");
+        becomes("val a = b\nin1.close()", "val a = b\nIn1.close()");
+        becomes(
+            "val a by b()\nget(\"/orders\") { }",
+            "val a by b()\ngEt(\"/orders\") { }",
+        );
     }
 
     #[test]
@@ -368,11 +565,14 @@ mod tests {
         for source in [
             "val x: Int get() = 1",
             "var x = 1\n    private set\n",
+            "var x: Int\n    get() = 1\n    set(value) { y = value }\n    private set\n",
+            "open class A(open val b: Int, override val c: Int)",
             "fun <T> f() where T : Order {}",
             "open class A { fun f() {\n } }",
             "context(session) { run() }",
             "val x = if (a) b else c",
             "list.map { if (it > 0) 1 else 2 }",
+            "@file:JvmName(\"A\")\nval a = b@{ 1 }",
             "// open(x) } get y\n/* suspend { /* } */ */",
             "val s = \"open(x) ${a.b { c }} }\"\nval t = \"\"\"{ \"open(x)\" }\"\"\"\"\nval c = '\"'\nval `open(x)` = 1",
         ] {
