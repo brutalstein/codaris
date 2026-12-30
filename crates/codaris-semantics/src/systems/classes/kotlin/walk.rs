@@ -1578,6 +1578,9 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         names: &[Option<&str>],
     ) -> Vec<(Id, Names)> {
         let all = self.all;
+        if !all.extending.contains(name) {
+            return Vec::new();
+        }
         let members = self.receivers.iter().rev().flat_map(|r| {
             let found = all.methods(&r.ty, name).found.into_iter();
             found
@@ -1783,7 +1786,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             Ty::Fn(_, result) => Some((**result).clone()),
             _ => None,
         });
-        let known = all.free.values().any(|s| s.contains_key(word));
+        let known = all.outside_names.contains(word);
         let bound = match (known || !close.is_empty()) && !library::is_known(word) {
             true => Bound::Unknown,
             false => {
@@ -1888,7 +1891,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         let scope = has || word == "to" || library::runs_block(word);
         let data = matches!(word, "copy") || word.starts_with("component");
         // An extension that is there under this name, though not for certain on this value.
-        let known = all.free.values().any(|s| s.contains_key(word));
+        let known = all.outside_names.contains(word);
         let bound = match on {
             _ if scope && methods.found.is_empty() => Bound::External,
             Ty::Unknown => Bound::Unknown,

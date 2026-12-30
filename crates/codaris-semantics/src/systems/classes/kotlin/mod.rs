@@ -11,8 +11,8 @@ use super::super::{arc, parse, DefInfo, Id, Names, Site, Span, Ty, Written};
 use super::read::Decl;
 use super::{At, Classes, Named};
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, RwLock};
 
 /// A function written in place whose parameters are not looked at yet, by how many it names.
 pub(super) const LAMBDA: &str = "lambda";
@@ -20,7 +20,17 @@ pub(super) const LAMBDA: &str = "lambda";
 pub(super) const LAST: &str = "{}";
 
 /// Values followed from one to the next to find the type of the first.
-const MAX_VALUES: u32 = 12;
+const MAX_VALUES: u32 = 40;
+
+/// A function by its definition and 0, a property by that of its type and its place, counted from 1.
+type Value = (u32, u32, u32);
+
+/// Types worked out from values. All of them are filled in while the files are joined, one after another, so that the
+/// answers do not depend on which file is asked about first.
+#[derive(Default)]
+pub(super) struct Inferred {
+    types: RwLock<HashMap<Value, Option<Ty>>>,
+}
 
 thread_local! {
     static PARSER: RefCell<Option<tree_sitter::Parser>> = const { RefCell::new(None) };
@@ -82,10 +92,63 @@ fn within_reach(look: impl FnOnce() -> Ty) -> Ty {
 }
 
 impl<const SHARP: bool> Classes<SHARP> {
+    /// The type of a function's result or of a property.
+    pub(super) fn worked_out(&self, key: Value, written: &Written, at: At, names: &Names) -> Ty {
+        if SHARP || !matches!(written, Written::Binding(..) | Written::Assoc(..)) {
+            return self.resolve(written, at, names, 0);
+        }
+        let known = |all: &Inferred| all.types.read().ok()?.get(&key).cloned();
+        let ty = match known(&self.inferred) {
+            Some(known) => known.unwrap_or(Ty::Unknown),
+            None => {
+                let set = |ty: Option<Ty>| {
+                    if let Ok(mut all) = self.inferred.types.write() {
+                        all.insert(key, ty);
+                    }
+                };
+                // Unknown while it is worked out: a value can lead back to itself.
+                set(None);
+                let open = at.inside.map(|id| self.this(id).1).unwrap_or_default();
+                let ty = self.resolve(written, at, &open, 0);
+                set(Some(ty.clone()));
+                ty
+            }
+        };
+        super::put(&ty, names, 0)
+    }
+
+    /// Works out every type that is only seen from a value.
+    pub(super) fn infer(&mut self) {
+        for (file, decl) in self.files.iter().enumerate().filter(|(_, d)| d.kotlin) {
+            let file = file as u32;
+            for ty in &decl.types {
+                let id = (file, ty.def);
+                let at = At {
+                    file,
+                    inside: Some(id),
+                };
+                for (nth, (_, written)) in ty.fields.iter().enumerate() {
+                    self.worked_out((file, ty.def, nth as u32 + 1), written, at, &Names::new());
+                }
+            }
+            for func in &decl.funcs {
+                let id = (file, func.def);
+                let at = At {
+                    file,
+                    inside: self.holder(id),
+                };
+                self.worked_out((file, func.def, 0), &func.result, at, &Names::new());
+            }
+        }
+    }
+
     pub(super) fn link_kotlin(&mut self, paths: &[String]) {
         self.paths = paths.to_vec();
         for (file, decl) in self.files.iter().enumerate().filter(|(_, d)| d.kotlin) {
             let file = file as u32;
+            for func in decl.funcs.iter().filter(|f| f.marks.extends) {
+                self.extending.insert(func.name.clone());
+            }
             for (at, alias) in decl.aliases.iter().enumerate() {
                 let own = self.aliases.entry(alias.space.clone()).or_default();
                 own.entry(alias.name.clone()).or_insert((file, at as u32));
@@ -114,6 +177,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                     .iter()
                     .filter(|f| f.owner == at as u32 && !f.marks.near)
                 {
+                    self.outside_names.insert(func.name.clone());
                     free.entry(func.name.clone())
                         .or_default()
                         .push((file, func.def));

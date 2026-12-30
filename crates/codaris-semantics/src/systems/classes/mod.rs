@@ -95,6 +95,11 @@ pub(super) struct Classes<const SHARP: bool> {
     facades: HashMap<Arc<str>, Vec<Id>>,
     aliases: HashMap<Arc<str>, HashMap<Arc<str>, (u32, u32)>>,
     companions: HashMap<Id, Id>,
+    /// Names of extensions, and of all that stands outside classes.
+    extending: HashSet<Arc<str>>,
+    outside_names: HashSet<Arc<str>>,
+    /// Types that no declaration writes, worked out once from the values.
+    inferred: kotlin::Inferred,
 }
 
 /// C# tells `Token` from `Token<T>` by the number of type parameters.
@@ -502,12 +507,15 @@ impl<const SHARP: bool> Classes<SHARP> {
                     let names = self.given(id, args);
                     for piece in self.pieces(id) {
                         let own = self.ty(piece)?;
-                        if let Some((_, ty)) = own.fields.iter().find(|f| &*f.0 == name) {
+                        let found = own.fields.iter().position(|f| &*f.0 == name);
+                        if let Some(nth) = found {
                             let at = At {
                                 file: piece.0,
                                 inside: Some(id),
                             };
-                            return Some(self.resolve(ty, at, &names, 0));
+                            let ty = &own.fields[nth].1;
+                            let key = (piece.0, piece.1, nth as u32 + 1);
+                            return Some(self.worked_out(key, ty, at, &names));
                         }
                     }
                 }
@@ -761,7 +769,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                 names.insert(name.clone(), ty);
             }
         }
-        self.resolve(&func.result, at, &names, 0)
+        self.worked_out((id.0, id.1, 0), &func.result, at, &names)
     }
 
     /// Lays a parameter's type over an argument's: also through parents, and through what a lambda returns.
@@ -1031,6 +1039,7 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         }
         own.above = above.into_iter().collect();
         own.link_overrides();
+        own.infer();
         own
     }
 
