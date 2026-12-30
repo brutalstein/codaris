@@ -48,7 +48,7 @@ fn named_uses(systems: &mut Systems, files: &Files, symbol: &str) -> Vec<String>
     uses(systems, files, def)
 }
 
-fn check(all: &[(&str, &str)], symbol: &str, wanted: &[&str]) {
+pub(super) fn check(all: &[(&str, &str)], symbol: &str, wanted: &[&str]) {
     let files = files(all);
     let mut systems = Systems::default().renew(&files);
     assert_eq!(named_uses(&mut systems, &files, symbol), wanted, "{symbol}");
@@ -67,7 +67,7 @@ fn each(all: &[(&str, &str)], name: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
-fn told_apart(all: &[(&str, &str)], name: &str, wanted: &[(&str, &[&str])]) {
+pub(super) fn told_apart(all: &[(&str, &str)], name: &str, wanted: &[(&str, &[&str])]) {
     let found = each(all, name);
     let found: Vec<(&str, Vec<&str>)> = found
         .iter()

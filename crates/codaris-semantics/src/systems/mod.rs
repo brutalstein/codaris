@@ -6,6 +6,7 @@
 mod classes;
 mod go;
 mod native;
+mod php;
 mod rust;
 
 use crate::project::Source;
@@ -122,6 +123,7 @@ engines! {
     Sharp sharp: classes::Sharp = ["csharp"];
     /// C and C++, which share headers.
     Native native: native::Native = ["c", "cpp"];
+    Php php: php::Php = ["php"];
 }
 
 /// A definition: its file, and its place among the definitions of that file.
@@ -261,6 +263,10 @@ trait Index: Default + Send + Sync {
     fn implementors(&self, id: Id) -> Vec<Id>;
     /// Names under which something of another name can be written.
     fn aliases(&self, name: &str) -> Vec<Arc<str>>;
+    /// Names that a call of this one writes instead of its own: a PHP constructor is called by its class.
+    fn called(&self, _id: Id) -> Vec<Arc<str>> {
+        Vec::new()
+    }
     /// Where something that is only declared is written out.
     fn stands_for(&self, _id: Id) -> Option<Id> {
         None
@@ -665,7 +671,10 @@ impl Systems {
         };
         let through = held!(self, tongue, held => held.index.replaces(id));
         let mut names = BTreeSet::from([name.clone()]);
-        held!(self, tongue, held => names.extend(held.index.aliases(&name)));
+        held!(self, tongue, held => {
+            names.extend(held.index.aliases(&name));
+            names.extend(held.index.called(id));
+        });
         self.prepare(tongue, &names, source);
         let mut found = Vec::new();
         held!(self, tongue, held => {
