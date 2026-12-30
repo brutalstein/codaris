@@ -22,27 +22,23 @@ pub(crate) enum CommentStyle {
 }
 
 pub(crate) fn comment_style(path: &str) -> CommentStyle {
-    let ext = path
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_ascii_lowercase())
-        .unwrap_or_default();
-    match ext.as_str() {
-        "py" | "pyi" | "rb" | "sh" | "bash" | "ps1" | "psm1" | "toml" | "yaml" | "yml"
-        | "cmake" | "pl" | "r" => CommentStyle::Hash,
-        // Lua comments are `--`; its `//` is integer division.
-        "lua" => CommentStyle::None,
-        "rs" | "swift" | "kt" | "scala" => CommentStyle::CLike {
-            nested: true,
-            single_quoted: false,
-        },
-        "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "php" => CommentStyle::CLike {
-            nested: false,
-            single_quoted: true,
-        },
-        ext if CODE_EXTENSIONS.contains(&ext) => CommentStyle::CLike {
-            nested: false,
-            single_quoted: false,
-        },
+    use codaris_core::languages::{Comments, Language};
+    if let Some(language) = Language::of(path) {
+        return match language.comments {
+            Comments::Slashes {
+                nested,
+                single_quoted,
+            } => CommentStyle::CLike {
+                nested,
+                single_quoted,
+            },
+            Comments::Hash => CommentStyle::Hash,
+            Comments::None => CommentStyle::None,
+        };
+    }
+    let end = path.rsplit('.').next().unwrap_or_default();
+    match end.to_ascii_lowercase().as_str() {
+        "toml" | "yaml" | "yml" | "cmake" => CommentStyle::Hash,
         _ => CommentStyle::None,
     }
 }
@@ -294,16 +290,8 @@ pub(super) fn only_method_syntax(line: &str, identifier: &str) -> bool {
     all > 0 && line.matches(&format!(".{identifier}")).count() == all
 }
 
-pub(super) const CODE_EXTENSIONS: &[&str] = &[
-    "bash", "bats", "c", "cc", "cjs", "clj", "cpp", "cs", "cts", "cxx", "dart", "erl", "ex", "exs",
-    "fs", "go", "h", "hh", "hpp", "hs", "hxx", "java", "jl", "js", "jsx", "kt", "kts", "l", "lua",
-    "m", "mjs", "ml", "mm", "mts", "nim", "php", "pl", "pm", "ps1", "psm1", "py", "pyi", "r",
-    "rake", "rb", "rs", "scala", "sh", "svelte", "swift", "ts", "tsx", "vue", "y", "zig", "zsh",
-];
-
 pub(crate) fn is_code_path(path: &str) -> bool {
-    path.rsplit_once('.')
-        .is_some_and(|(_, ext)| CODE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+    codaris_core::Language::of(path).is_some()
 }
 
 const DEFINITION_KEYWORDS: &[&str] = &[

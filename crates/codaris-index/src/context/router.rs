@@ -1,8 +1,8 @@
 //! Rule-based task intent routing, identifier extraction, and file-path detection.
 
-use super::lexer::CODE_EXTENSIONS;
 use super::MAX_IDENTIFIERS;
 use crate::request;
+use codaris_core::languages::LANGUAGES;
 
 pub(super) const STOPWORDS: &[&str] = &[
     "a",
@@ -329,7 +329,9 @@ pub(super) fn file_paths(task: &str) -> Vec<(String, Option<usize>)> {
         let known = named.rsplit_once('.').is_some_and(|(stem, ext)| {
             let ext = ext.to_ascii_lowercase();
             !stem.is_empty()
-                && (CODE_EXTENSIONS.contains(&ext.as_str())
+                && (LANGUAGES
+                    .iter()
+                    .any(|l| l.extensions.contains(&ext.as_str()))
                     || TEXT_EXTENSIONS.contains(&ext.as_str()))
         });
         if known && !token.contains("://") {

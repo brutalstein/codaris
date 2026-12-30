@@ -31,23 +31,14 @@ pub struct ProjectOverview {
 }
 
 pub(crate) fn language(path: &str) -> &'static str {
-    let extension = path
-        .rsplit('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "rs" => "rust",
-        "py" | "pyi" => "python",
-        "ts" | "tsx" => "typescript",
-        "js" | "jsx" | "mjs" => "javascript",
-        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "h" | "c" => "cpp_or_c",
-        "java" => "java",
-        "go" => "go",
-        "cs" => "csharp",
-        "swift" => "swift",
-        "kt" | "kts" => "kotlin",
-        "rb" => "ruby",
+    if let Some(language) = codaris_core::Language::of(path) {
+        return match language.id {
+            "c" | "cpp" => "cpp_or_c",
+            id => id,
+        };
+    }
+    let end = path.rsplit('.').next().unwrap_or_default();
+    match end.to_ascii_lowercase().as_str() {
         "toml" => "toml",
         "json" => "json",
         "yaml" | "yml" => "yaml",

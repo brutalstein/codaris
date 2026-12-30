@@ -33,47 +33,95 @@ pub fn is_manifest(path: &str) -> bool {
     name == "Cargo.toml" || name == "go.mod"
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub enum Tongue {
-    Rust,
-    Go,
-    Java,
-    Sharp,
-    /// C and C++, which share headers.
-    Native,
-}
-
-/// Every language, in the order answers are put in.
-const TONGUES: [Tongue; 5] = [
-    Tongue::Rust,
-    Tongue::Go,
-    Tongue::Java,
-    Tongue::Sharp,
-    Tongue::Native,
-];
-
-fn is_native(path: &str) -> bool {
-    const ENDS: [&str; 8] = ["c", "h", "cc", "cpp", "cxx", "hh", "hpp", "hxx"];
-    path.rsplit_once('.')
-        .is_some_and(|(_, end)| ENDS.contains(&end))
-}
-
-impl Tongue {
-    fn of(path: &str) -> Option<Self> {
-        if path.ends_with(".rs") {
-            Some(Self::Rust)
-        } else if path.ends_with(".go") {
-            Some(Self::Go)
-        } else if path.ends_with(".java") {
-            Some(Self::Java)
-        } else if path.ends_with(".cs") {
-            Some(Self::Sharp)
-        } else if is_native(path) {
-            Some(Self::Native)
-        } else {
-            None
+/// The one list of engines. Everything that has to be done for each of them is written out from here, so that a new one
+/// needs its module, a line in this list and its row in `codaris_core::languages`.
+macro_rules! engines {
+    ($($(#[$doc:meta])* $tongue:ident $held:ident: $engine:ty = [$($id:literal),+];)+) => {
+        /// Languages that are bound together, because their files name each other.
+        #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+        pub enum Tongue {
+            $($(#[$doc])* $tongue,)+
         }
-    }
+
+        /// Every engine, in the order answers are put in.
+        const TONGUES: &[Tongue] = &[$(Tongue::$tongue),+];
+
+        impl Tongue {
+            fn of(path: &str) -> Option<Self> {
+                match codaris_core::Language::of(path)?.id {
+                    $($($id)|+ => Some(Self::$tongue),)+
+                    _ => None,
+                }
+            }
+
+            /// Rows of the language table that an engine answers for.
+            #[cfg(test)]
+            fn languages(self) -> &'static [&'static str] {
+                match self {
+                    $(Self::$tongue => &[$($id),+],)+
+                }
+            }
+        }
+
+        #[derive(Default)]
+        pub struct Systems {
+            $($held: Held<$engine>,)+
+        }
+
+        /// Runs the same expression for any of the engines.
+        macro_rules! held {
+            ($self:ident, $asked:expr, $name:ident => $body:expr) => {
+                match $asked {
+                    $(Tongue::$tongue => {
+                        let $name = &$self.$held;
+                        $body
+                    })+
+                }
+            };
+        }
+
+        impl Systems {
+            /// Takes in what changed since the last time.
+            #[must_use]
+            pub fn renew(self, source: &dyn Source) -> Self {
+                let mut manifests = BTreeMap::new();
+                for path in source.paths().into_iter().filter(|p| is_manifest(p)) {
+                    if let Some(text) = source.read(&path) {
+                        manifests.insert(path, text);
+                    }
+                }
+                Systems {
+                    $($held: self.$held.renew(source, Tongue::$tongue, &manifests),)+
+                }
+            }
+
+            #[must_use]
+            pub fn unread(&self) -> usize {
+                0 $(+ self.$held.unread)+
+            }
+
+            /// More source than is taken in.
+            #[must_use]
+            pub fn capped(&self) -> bool {
+                false $(|| self.$held.capped)+
+            }
+
+            fn bind(&mut self, tongue: Tongue, files: &BTreeSet<u32>, source: &dyn Source) {
+                match tongue {
+                    $(Tongue::$tongue => self.$held.bind(files, source),)+
+                }
+            }
+        }
+    };
+}
+
+engines! {
+    Rust rust: rust::Rust = ["rust"];
+    Go go: go::Go = ["go"];
+    Java java: classes::Java = ["java"];
+    Sharp sharp: classes::Sharp = ["csharp"];
+    /// C and C++, which share headers.
+    Native native: native::Native = ["c", "cpp"];
 }
 
 /// A definition: its file, and its place among the definitions of that file.
@@ -444,81 +492,7 @@ pub struct Usage {
 /// One call of a chain: who calls, where, and what it reaches.
 pub type Step = (Def, Usage, Def);
 
-#[derive(Default)]
-pub struct Systems {
-    rust: Held<rust::Rust>,
-    go: Held<go::Go>,
-    java: Held<classes::Java>,
-    sharp: Held<classes::Sharp>,
-    native: Held<native::Native>,
-}
-
-/// Runs the same expression for any of the languages.
-macro_rules! held {
-    ($self:ident, $tongue:expr, $held:ident => $body:expr) => {
-        match $tongue {
-            Tongue::Rust => {
-                let $held = &$self.rust;
-                $body
-            }
-            Tongue::Go => {
-                let $held = &$self.go;
-                $body
-            }
-            Tongue::Java => {
-                let $held = &$self.java;
-                $body
-            }
-            Tongue::Sharp => {
-                let $held = &$self.sharp;
-                $body
-            }
-            Tongue::Native => {
-                let $held = &$self.native;
-                $body
-            }
-        }
-    };
-}
-
 impl Systems {
-    /// Takes in what changed since the last time.
-    #[must_use]
-    pub fn renew(self, source: &dyn Source) -> Self {
-        let mut manifests = BTreeMap::new();
-        for path in source.paths().into_iter().filter(|p| is_manifest(p)) {
-            if let Some(text) = source.read(&path) {
-                manifests.insert(path, text);
-            }
-        }
-        Systems {
-            rust: self.rust.renew(source, Tongue::Rust, &manifests),
-            go: self.go.renew(source, Tongue::Go, &manifests),
-            java: self.java.renew(source, Tongue::Java, &manifests),
-            sharp: self.sharp.renew(source, Tongue::Sharp, &manifests),
-            native: self.native.renew(source, Tongue::Native, &manifests),
-        }
-    }
-
-    #[must_use]
-    pub fn unread(&self) -> usize {
-        self.rust.unread
-            + self.go.unread
-            + self.java.unread
-            + self.sharp.unread
-            + self.native.unread
-    }
-
-    /// More source than is taken in.
-    #[must_use]
-    pub fn capped(&self) -> bool {
-        self.rust.capped
-            || self.go.capped
-            || self.java.capped
-            || self.sharp.capped
-            || self.native.capped
-    }
-
     fn info(&self, def: Def) -> Option<&DefInfo> {
         held!(self, def.tongue, held => held.info((def.file, def.index)))
     }
@@ -563,7 +537,7 @@ impl Systems {
     #[must_use]
     pub fn named(&self, name: &str, owner: Option<&str>, path: Option<&str>) -> Vec<Def> {
         let mut found = Vec::new();
-        for tongue in TONGUES {
+        for tongue in TONGUES.iter().copied() {
             held!(self, tongue, held => {
                 for id in held.by_name.get(name).into_iter().flatten() {
                     let own = |i: &DefInfo| owner.is_none_or(|o| i.owner.as_deref() == Some(o));
@@ -583,7 +557,7 @@ impl Systems {
     #[must_use]
     pub fn functions(&self) -> Vec<Def> {
         let mut out = Vec::new();
-        for tongue in TONGUES {
+        for tongue in TONGUES.iter().copied() {
             held!(self, tongue, held => {
                 for (file, infos) in held.infos.iter().enumerate() {
                     for (index, info) in infos.iter().enumerate() {
@@ -671,16 +645,6 @@ impl Systems {
             );
         }
         self.bind(tongue, &files, source);
-    }
-
-    fn bind(&mut self, tongue: Tongue, files: &BTreeSet<u32>, source: &dyn Source) {
-        match tongue {
-            Tongue::Rust => self.rust.bind(files, source),
-            Tongue::Go => self.go.bind(files, source),
-            Tongue::Java => self.java.bind(files, source),
-            Tongue::Sharp => self.sharp.bind(files, source),
-            Tongue::Native => self.native.bind(files, source),
-        }
     }
 
     /// Everything that uses a definition, and places that write its name without a known target.

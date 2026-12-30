@@ -38,23 +38,11 @@ pub use trace::{
 };
 
 fn language_for_path(path: &str) -> &'static str {
-    let extension = path
-        .rsplit('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "rs" => "rust",
-        "cc" | "cpp" | "cxx" | "hpp" | "hh" | "h" | "c" => "cpp",
-        "ts" | "tsx" => "typescript",
-        "js" | "jsx" | "mjs" => "javascript",
-        "py" | "pyi" => "python",
-        "go" => "go",
-        "java" => "java",
-        "kt" => "kotlin",
-        "swift" => "swift",
-        "cs" => "csharp",
-        _ => "unknown",
+    match codaris_core::Language::of(path).map(|l| l.id) {
+        // One name for both, as before: a header does not say which it is.
+        Some("c") => "cpp",
+        Some(id) => id,
+        None => "unknown",
     }
 }
 

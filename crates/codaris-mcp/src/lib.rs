@@ -13,6 +13,7 @@ mod workspace;
 
 pub use workspace::Start;
 
+use codaris_core::languages::{Calls, Language};
 use schema::{
     offer_repositories, tools_list_payload, INSTRUCTIONS, MAX_TASK_BYTES, PROJECT_UNKNOWN,
 };
@@ -752,14 +753,14 @@ fn handle_dispatch(
                             "retrieval_runs_locally": true,
                             "selected_tool_results_may_be_sent_to_model": true,
                             "max_admitted_files_per_scan": 100000,
-                            "max_source_bytes": 524288,
+                            "max_source_bytes": codaris_core::MAX_SOURCE_BYTES,
                             "ignored_files_excluded": true,
                             "all_results_complete": false
                         },
-                        "syntax_languages": ["rust", "python", "typescript", "javascript", "cpp", "c", "go", "java", "csharp"],
+                        "syntax_languages": Language::ids(|l| l.parsed),
                         "retrieval": ["task-context", "lexical-fts5", "exact-symbol", "syntax-definitions", "project-inventory", "architecture", "static-trace", "multi-hop-investigation"],
                         "relationships": {
-                            "builtin_static_languages": ["typescript", "javascript", "python", "rust", "go"],
+                            "builtin_static_languages": Language::ids(|l| l.calls != Calls::Imported),
                             "source_position_lookup": true,
                             "query_position_encoding": "utf8",
                             "requires_explicit_scip_or_lsp_import": true,
@@ -1886,13 +1887,6 @@ mod tests {
             true
         );
         assert_eq!(contract["models_or_network_calls_per_query"], 0);
-        assert_eq!(
-            contract["syntax_languages"]
-                .as_array()
-                .expect("languages")
-                .len(),
-            9
-        );
         for language in ["c", "go", "java", "csharp"] {
             assert!(contract["syntax_languages"]
                 .as_array()

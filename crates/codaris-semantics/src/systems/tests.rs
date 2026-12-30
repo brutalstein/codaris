@@ -1001,3 +1001,17 @@ fn cpp_a_template_line_belongs_to_its_function() {
     assert_eq!(systems.qualified(def), "A.one");
     assert_eq!(uses(&mut systems, &files, def), ["a.hpp:4"]);
 }
+
+#[test]
+fn the_engines_and_the_language_table_agree() {
+    use codaris_core::languages::Calls;
+    let mut told = codaris_core::Language::ids(|l| l.calls == Calls::Bound);
+    let mut bound: Vec<&str> = TONGUES
+        .iter()
+        .flat_map(|t| t.languages())
+        .copied()
+        .collect();
+    told.sort_unstable();
+    bound.sort_unstable();
+    assert_eq!(told, bound);
+}

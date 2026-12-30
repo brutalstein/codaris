@@ -15,10 +15,13 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path};
-use tree_sitter::{Language, Node, Parser};
+use tree_sitter::Parser;
 
+mod grammars;
 mod rust_receivers;
 mod undress;
+
+use grammars::Chosen;
 pub use rust_receivers::{receiver_hints as rust_receiver_hints, ReceiverHint};
 pub use undress::plain_c;
 
@@ -85,7 +88,7 @@ pub fn inspect_file(project: &Path, relative: &Path) -> io::Result<Option<Analys
         ));
     }
     // Unknown extensions are not parsed or sent to an external service.
-    if language_for(&candidate).is_none() {
+    if !supports_path(&candidate) {
         return Ok(None);
     }
     let bytes = fs::read(&candidate)?;
@@ -104,11 +107,12 @@ pub fn inspect_file(project: &Path, relative: &Path) -> io::Result<Option<Analys
     analyze(&candidate, source).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }
 
-/// Reusable per-thread Tree-sitter analyzer that keeps one `Parser` per
-/// language instead of allocating and configuring a fresh parser for each file.
+/// Reusable per-thread Tree-sitter analyzer that keeps its parsers instead of
+/// allocating and configuring a fresh one for each file.
 #[derive(Default)]
 pub struct Analyzer {
-    parsers: HashMap<&'static str, Parser>,
+    /// By extension: `.ts` and `.tsx` are one language with two grammars.
+    parsers: HashMap<String, Parser>,
 }
 
 impl Analyzer {
@@ -118,50 +122,40 @@ impl Analyzer {
     }
 
     pub fn analyze(&mut self, path: &Path, source: &str) -> Result<Option<Analysis>, String> {
-        let Some((label, language)) = language_for(path) else {
+        let Some(chosen) = Chosen::of(path) else {
             return Ok(None);
         };
         if source.len() as u64 > MAX_SOURCE_BYTES || source.as_bytes().contains(&0) {
             return Err("source exceeds size limit or contains binary data".into());
         }
-        let parser = match self.parsers.entry(label) {
+        let parser = match self.parsers.entry(chosen.end.clone()) {
             std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::hash_map::Entry::Vacant(slot) => {
                 let mut parser = Parser::new();
                 parser
-                    .set_language(&language)
+                    .set_language(&chosen.parser())
                     .map_err(|err| format!("incompatible grammar: {err}"))?;
                 slot.insert(parser)
             }
         };
-        analyze_with_parser(parser, label, source).map(Some)
+        analyze_with_parser(parser, &chosen, source).map(Some)
     }
 }
 
 /// A source-only analyzer, useful for deterministic tests and later index updates.
 pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
-    let Some((label, language)) = language_for(path) else {
-        return Ok(None);
-    };
-    if source.len() as u64 > MAX_SOURCE_BYTES || source.as_bytes().contains(&0) {
-        return Err("source exceeds size limit or contains binary data".into());
-    }
-    let mut parser = Parser::new();
-    parser
-        .set_language(&language)
-        .map_err(|err| format!("incompatible grammar: {err}"))?;
-    analyze_with_parser(&mut parser, label, source).map(Some)
+    Analyzer::new().analyze(path, source)
 }
 
 fn analyze_with_parser(
     parser: &mut Parser,
-    label: &'static str,
+    chosen: &Chosen,
     source: &str,
 ) -> Result<Analysis, String> {
     // Names and lines are read from the source itself: only what the grammar sees has blanks in it.
-    let seen = match label {
-        "C" | "C++" => plain_c(source),
-        _ => source.into(),
+    let seen = match chosen.grammar.prepare {
+        Some(prepare) => prepare(source),
+        None => source.into(),
     };
     let tree = parser
         .parse(&*seen, None)
@@ -169,7 +163,7 @@ fn analyze_with_parser(
     let mut symbols = Vec::new();
     let mut pending = vec![tree.root_node()];
     while let Some(node) = pending.pop() {
-        if let Some((kind, name_node)) = definition(label, node) {
+        if let Some((kind, name_node)) = (chosen.grammar.define)(node) {
             if let Ok(name) = name_node.utf8_text(source.as_bytes()) {
                 if !name.is_empty() && name.len() <= 256 {
                     let start_line = node.start_position().row + 1;
@@ -187,7 +181,7 @@ fn analyze_with_parser(
                     });
                     if symbols.len() >= MAX_SYMBOLS {
                         return Ok(Analysis {
-                            language: label,
+                            language: chosen.language.name,
                             has_syntax_errors: tree.root_node().has_error(),
                             symbols,
                             capability: "syntax-definitions-only",
@@ -202,7 +196,7 @@ fn analyze_with_parser(
         pending.extend(children.into_iter().rev());
     }
     Ok(Analysis {
-        language: label,
+        language: chosen.language.name,
         has_syntax_errors: tree.root_node().has_error(),
         symbols,
         capability: "syntax-definitions-only",
@@ -210,237 +204,10 @@ fn analyze_with_parser(
     })
 }
 
-/// Not recursive: a file may nest declarators deeper than the stack allows.
-fn cpp_declarator_name<'tree>(node: Node<'tree>) -> Option<Node<'tree>> {
-    let mut pending = vec![node];
-    while let Some(node) = pending.pop() {
-        if matches!(
-            node.kind(),
-            "identifier"
-                | "type_identifier"
-                | "field_identifier"
-                | "operator_name"
-                | "destructor_name"
-        ) {
-            return Some(node);
-        }
-        if let Some(child) = node
-            .child_by_field_name("declarator")
-            .or_else(|| node.child_by_field_name("name"))
-        {
-            pending.push(child);
-            continue;
-        }
-        let mut cursor = node.walk();
-        let children = node.named_children(&mut cursor);
-        pending.extend(children.filter(|child| !child.kind().contains("parameter")));
-    }
-    None
-}
-
-/// Nearest ancestor kind, skipping wrappers that do not change scope.
-fn enclosing_kind<'tree>(node: Node<'tree>, transparent: &[&str]) -> Option<&'tree str> {
-    let mut parent = node.parent();
-    while let Some(candidate) = parent {
-        if !transparent.contains(&candidate.kind()) {
-            return Some(candidate.kind());
-        }
-        parent = candidate.parent();
-    }
-    None
-}
-
-/// True when a C++ declarator (through pointer/reference wrappers) declares a function.
-fn is_cpp_function_declarator(mut node: Node<'_>) -> bool {
-    loop {
-        match node.kind() {
-            "function_declarator" => return true,
-            "pointer_declarator" | "reference_declarator" => {
-                match node.child_by_field_name("declarator") {
-                    Some(inner) => node = inner,
-                    None => return false,
-                }
-            }
-            _ => return false,
-        }
-    }
-}
-
-fn is_function_value(node: Node<'_>) -> bool {
-    node.child_by_field_name("value")
-        .is_some_and(is_function_expression)
-}
-
-fn is_function_expression(node: Node<'_>) -> bool {
-    matches!(
-        node.kind(),
-        "arrow_function" | "function_expression" | "function" | "generator_function"
-    )
-}
-
-/// Map a syntax node to a definition kind and its name node. Declarations
-/// without bodies (C++ forward declarations, `struct stat st;`) are skipped.
-fn definition<'tree>(language: &str, node: Node<'tree>) -> Option<(&'static str, Node<'tree>)> {
-    let name = node.child_by_field_name("name");
-    let kind = match (language, node.kind()) {
-        ("Rust", "function_item") => {
-            if enclosing_kind(node, &["declaration_list"])
-                .is_some_and(|scope| matches!(scope, "impl_item" | "trait_item"))
-            {
-                "method"
-            } else {
-                "function"
-            }
-        }
-        ("Rust", "function_signature_item") => "method",
-        ("Rust", "struct_item" | "enum_item" | "union_item" | "trait_item" | "type_item") => "type",
-        ("Rust", "mod_item") => "module",
-        ("Rust", "macro_definition") => "macro",
-        ("Rust", "const_item" | "static_item") => "constant",
-        ("Rust", "impl_item") => {
-            // `impl Trait for Type` is named by its implementing type.
-            let target = node.child_by_field_name("type")?;
-            let target = if target.kind() == "generic_type" {
-                target.child_by_field_name("type")?
-            } else {
-                target
-            };
-            return Some(("impl", target));
-        }
-        ("Python", "function_definition") => {
-            if enclosing_kind(node, &["block", "decorated_definition"]) == Some("class_definition")
-            {
-                "method"
-            } else {
-                "function"
-            }
-        }
-        ("Python", "class_definition") => "class",
-        (
-            "TypeScript" | "JavaScript",
-            "function_declaration" | "generator_function_declaration",
-        ) => "function",
-        ("TypeScript" | "JavaScript", "method_definition" | "abstract_method_signature") => {
-            "method"
-        }
-        // Arrow functions bound to variables or class fields are definitions;
-        // ordinary constants and fields are not.
-        ("TypeScript" | "JavaScript", "variable_declarator") if is_function_value(node) => {
-            "function"
-        }
-        ("TypeScript" | "JavaScript", "public_field_definition" | "field_definition")
-            if is_function_value(node) =>
-        {
-            return node
-                .child_by_field_name("name")
-                .or_else(|| node.child_by_field_name("property"))
-                .map(|name| ("method", name));
-        }
-        // `exports.parse = function`, `Router.prototype.find = function`, `run = () => ...`.
-        ("TypeScript" | "JavaScript", "assignment_expression")
-            if node
-                .child_by_field_name("right")
-                .is_some_and(is_function_expression) =>
-        {
-            let left = node.child_by_field_name("left")?;
-            let (kind, name) = match left.kind() {
-                "identifier" => ("function", left),
-                "member_expression" => ("method", left.child_by_field_name("property")?),
-                _ => return None,
-            };
-            return Some((kind, name));
-        }
-        // `{ parse: function () {...} }`; one-line callbacks of options are not worth a name.
-        ("TypeScript" | "JavaScript", "pair")
-            if is_function_value(node) && node.end_position().row > node.start_position().row =>
-        {
-            let key = node.child_by_field_name("key")?;
-            return (key.kind() == "property_identifier").then_some(("method", key));
-        }
-        (
-            "TypeScript" | "JavaScript",
-            "interface_declaration" | "type_alias_declaration" | "enum_declaration",
-        ) => "type",
-        ("TypeScript" | "JavaScript", "class_declaration" | "abstract_class_declaration") => {
-            "class"
-        }
-        ("Go", "function_declaration") => "function",
-        ("Go", "method_declaration" | "method_elem") => "method",
-        ("Go", "type_spec" | "type_alias") => "type",
-        ("Java", "class_declaration" | "record_declaration") => "class",
-        ("Java", "interface_declaration" | "enum_declaration" | "annotation_type_declaration") => {
-            "type"
-        }
-        (
-            "Java",
-            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration",
-        ) => "method",
-        ("C#", "class_declaration" | "record_declaration") => "class",
-        (
-            "C#",
-            "struct_declaration"
-            | "interface_declaration"
-            | "enum_declaration"
-            | "delegate_declaration",
-        ) => "type",
-        ("C#", "namespace_declaration" | "file_scoped_namespace_declaration") => "module",
-        ("C#", "method_declaration" | "constructor_declaration" | "destructor_declaration") => {
-            "method"
-        }
-        ("C#", "local_function_statement") => "function",
-        ("C#", "property_declaration") => "property",
-        ("C", "struct_specifier" | "union_specifier" | "enum_specifier")
-            if node.child_by_field_name("body").is_some() =>
-        {
-            "type"
-        }
-        // A macro that takes arguments is called like a function, and looked for like one.
-        ("C" | "C++", "preproc_function_def") => "macro",
-        // `.h` is read as C++ too, and most of them hold C.
-        ("C" | "C++", "type_definition") => {
-            return node
-                .child_by_field_name("declarator")
-                .and_then(cpp_declarator_name)
-                .map(|name| ("type", name))
-        }
-        ("C" | "C++", "function_definition") => {
-            let declarator = node.child_by_field_name("declarator")?;
-            let kind = if enclosing_kind(node, &["template_declaration"])
-                == Some("field_declaration_list")
-            {
-                "method"
-            } else {
-                "function"
-            };
-            return cpp_declarator_name(declarator).map(|name| (kind, name));
-        }
-        // Method declarations inside class bodies, common in headers.
-        ("C++", "field_declaration" | "declaration")
-            if enclosing_kind(node, &["template_declaration"])
-                == Some("field_declaration_list") =>
-        {
-            let declarator = node.child_by_field_name("declarator")?;
-            if !is_cpp_function_declarator(declarator) {
-                return None;
-            }
-            return cpp_declarator_name(declarator).map(|name| ("method", name));
-        }
-        ("C++", "class_specifier" | "struct_specifier" | "union_specifier")
-            if node.child_by_field_name("body").is_some() =>
-        {
-            "class"
-        }
-        ("C++", "enum_specifier") if node.child_by_field_name("body").is_some() => "type",
-        ("C++", "namespace_definition") => "module",
-        _ => return None,
-    };
-    name.map(|name| (kind, name))
-}
-
 /// Expose the language capability gate without running an AST parser.
 #[must_use]
 pub fn supports_path(path: &Path) -> bool {
-    language_for(path).is_some()
+    Chosen::of(path).is_some()
 }
 
 /// How large a file may be to be indexed: source code more than other text.
@@ -461,31 +228,6 @@ pub fn is_packed(source: &[u8]) -> bool {
     }
     let lines = source.iter().filter(|b| **b == b'\n').count() as u64 + 1;
     size / lines > 200
-}
-
-fn language_for(path: &Path) -> Option<(&'static str, Language)> {
-    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-    match extension.as_str() {
-        "rs" => Some(("Rust", tree_sitter_rust::LANGUAGE.into())),
-        "py" | "pyi" => Some(("Python", tree_sitter_python::LANGUAGE.into())),
-        "ts" | "mts" | "cts" => Some((
-            "TypeScript",
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-        )),
-        "tsx" => Some(("TypeScript", tree_sitter_typescript::LANGUAGE_TSX.into())),
-        // Plain JavaScript commonly contains JSX; the TSX grammar accepts both.
-        "js" | "jsx" | "mjs" | "cjs" => {
-            Some(("JavaScript", tree_sitter_typescript::LANGUAGE_TSX.into()))
-        }
-        "c" => Some(("C", tree_sitter_c::LANGUAGE.into())),
-        "go" => Some(("Go", tree_sitter_go::LANGUAGE.into())),
-        "java" => Some(("Java", tree_sitter_java::LANGUAGE.into())),
-        "cs" => Some(("C#", tree_sitter_c_sharp::LANGUAGE.into())),
-        "cc" | "cpp" | "cxx" | "hpp" | "hxx" | "hh" | "h" => {
-            Some(("C++", tree_sitter_cpp::LANGUAGE.into()))
-        }
-        _ => None,
-    }
 }
 
 #[cfg(test)]

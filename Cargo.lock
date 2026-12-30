@@ -156,6 +156,7 @@ dependencies = [
 name = "codaris-semantics"
 version = "0.5.0"
 dependencies = [
+ "codaris-core",
  "codaris-syntax",
  "serde",
  "serde_json",

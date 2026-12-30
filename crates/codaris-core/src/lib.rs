@@ -5,12 +5,14 @@
 #![deny(clippy::expect_used)]
 #![warn(clippy::all)]
 
+pub mod languages;
 mod library;
 mod location;
 mod platform;
 #[cfg(windows)]
 pub mod win_meta;
 
+pub use languages::Language;
 pub use library::{library_dir, saved_repositories, Repository};
 pub use location::{has_project_marker, is_shared_location};
 pub use platform::{
