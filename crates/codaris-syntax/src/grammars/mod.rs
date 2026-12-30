@@ -6,7 +6,10 @@ mod c;
 mod csharp;
 mod go;
 mod java;
+mod kotlin;
+mod php;
 mod python;
+mod ruby;
 mod rust;
 mod script;
 
@@ -22,9 +25,9 @@ pub(crate) struct Grammar {
     id: &'static str,
     /// The parser for an extension, given in lower case.
     parser: fn(&str) -> Language,
-    /// The definition a node stands for. Declarations without a body (C++ forward declarations, `struct stat st;`)
+    /// The definition a node of this source stands for. Declarations without a body (C++ forward declarations, `struct stat st;`)
     /// are none.
-    pub define: for<'t> fn(Node<'t>) -> Found<'t>,
+    pub define: for<'t> fn(Node<'t>, &str) -> Found<'t>,
     /// What the parser is given instead of the source, where macros would confuse it. Every byte keeps its place.
     pub prepare: Option<fn(&str) -> std::borrow::Cow<'_, str>>,
 }
@@ -39,6 +42,9 @@ const GRAMMARS: &[Grammar] = &[
     go::GRAMMAR,
     java::GRAMMAR,
     csharp::GRAMMAR,
+    php::GRAMMAR,
+    kotlin::GRAMMAR,
+    ruby::GRAMMAR,
 ];
 
 pub(crate) struct Chosen {

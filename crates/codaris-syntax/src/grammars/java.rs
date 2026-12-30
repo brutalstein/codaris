@@ -8,7 +8,7 @@ pub(super) const GRAMMAR: Grammar = Grammar {
     prepare: None,
 };
 
-fn define(node: Node<'_>) -> Found<'_> {
+fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
     let kind = match node.kind() {
         "class_declaration" | "record_declaration" => "class",
         "interface_declaration" | "enum_declaration" | "annotation_type_declaration" => "type",

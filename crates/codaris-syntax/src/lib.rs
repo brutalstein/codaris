@@ -18,10 +18,12 @@ use std::path::{Component, Path};
 use tree_sitter::Parser;
 
 mod grammars;
+mod plain_kotlin;
 mod rust_receivers;
 mod undress;
 
 use grammars::Chosen;
+pub use plain_kotlin::plain_kotlin;
 pub use rust_receivers::{receiver_hints as rust_receiver_hints, ReceiverHint};
 pub use undress::plain_c;
 
@@ -147,6 +149,42 @@ pub fn analyze(path: &Path, source: &str) -> Result<Option<Analysis>, String> {
     Analyzer::new().analyze(path, source)
 }
 
+/// The tree as the grammar sees a source, one node a line with the lines it spans: to look into what is not read.
+#[must_use]
+pub fn syntax_tree(path: &Path, source: &str) -> Option<String> {
+    let chosen = Chosen::of(path)?;
+    let mut parser = Parser::new();
+    parser.set_language(&chosen.parser()).ok()?;
+    let seen = chosen
+        .grammar
+        .prepare
+        .map_or(source.into(), |plain| plain(source));
+    let tree = parser.parse(&*seen, None)?;
+    let mut out = String::new();
+    let mut stack = vec![(tree.root_node(), 0, None)];
+    while let Some((node, depth, field)) = stack.pop() {
+        let (from, to) = (node.start_position().row + 1, node.end_position().row + 1);
+        let field = field.map_or(String::new(), |f: &str| format!("{f}: "));
+        let text = match node.named_child_count() {
+            0 => source.get(node.byte_range()).unwrap_or_default(),
+            _ => "",
+        };
+        let wrong = if node.is_missing() { " MISSING" } else { "" };
+        out += &format!(
+            "{}{field}{} {from}-{to}{wrong} {text}\n",
+            "  ".repeat(depth),
+            node.kind()
+        );
+        let count = node.child_count();
+        for nth in (0..count).rev() {
+            if let Some(child) = node.child(nth).filter(|c| c.is_named() || c.is_error()) {
+                stack.push((child, depth + 1, node.field_name_for_child(nth as u32)));
+            }
+        }
+    }
+    Some(out)
+}
+
 fn analyze_with_parser(
     parser: &mut Parser,
     chosen: &Chosen,
@@ -163,8 +201,10 @@ fn analyze_with_parser(
     let mut symbols = Vec::new();
     let mut pending = vec![tree.root_node()];
     while let Some(node) = pending.pop() {
-        if let Some((kind, name_node)) = (chosen.grammar.define)(node) {
+        if let Some((kind, name_node)) = (chosen.grammar.define)(node, source) {
             if let Ok(name) = name_node.utf8_text(source.as_bytes()) {
+                // Ruby names methods with symbols: `:name`.
+                let name = name.trim_start_matches(':');
                 if !name.is_empty() && name.len() <= 256 {
                     let start_line = node.start_position().row + 1;
                     let end = node.end_position();
@@ -277,6 +317,98 @@ mod tests {
         assert_eq!(result.symbols.len(), 2);
         assert_eq!(result.symbols[0].name, "User");
         assert_eq!(result.symbols[1].name, "connect");
+    }
+
+    fn outline(path: &str, source: &str) -> Vec<(&'static str, String)> {
+        let analysis = analyze(Path::new(path), source)
+            .expect("parse")
+            .expect("language");
+        assert!(!analysis.has_syntax_errors, "{path}");
+        let all = analysis.symbols.into_iter();
+        all.map(|s| (s.kind, s.name)).collect()
+    }
+
+    fn list(all: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
+        all.iter()
+            .map(|(kind, name)| (*kind, (*name).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn php_classes_traits_enums_functions_and_constants() {
+        let source = "<?php\nnamespace App;\nconst LIMIT = 5;\nfunction boot() { $local = 1; }\n\
+            interface Store { public function get(string $key): ?string; }\n\
+            trait Logs { private function log() {} }\n\
+            enum Suit: string { case Hearts = 'H'; public function label() {} }\n\
+            final class Cache implements Store {\n  use Logs;\n  const TTL = 60;\n  public function get(string $key): ?string { return null; }\n}\n";
+        let expected = [
+            ("constant", "LIMIT"),
+            ("function", "boot"),
+            ("type", "Store"),
+            ("method", "get"),
+            ("type", "Logs"),
+            ("method", "log"),
+            ("type", "Suit"),
+            ("method", "label"),
+            ("class", "Cache"),
+            ("constant", "TTL"),
+            ("method", "get"),
+        ];
+        assert_eq!(outline("Cache.php", source), list(&expected));
+        // A template: markup around the code.
+        assert_eq!(
+            outline(
+                "page.php",
+                "<h1>Hi</h1>\n<?php function title() {} ?>\n<p>x</p>\n"
+            ),
+            list(&[("function", "title")])
+        );
+    }
+
+    #[test]
+    fn kotlin_classes_objects_extensions_and_properties() {
+        let source = "package app\n\nval limit = 5\ntypealias Names = List<String>\n\
+            fun String.shout(): String { val local = 1; return uppercase() }\n\
+            interface Store { fun get(key: String): String? }\n\
+            enum class Suit { HEARTS; fun label() = name }\n\
+            data class Order(val id: Int) {\n  val total by lazy { 1 }\n  companion object { fun of() = Order(1) }\n}\n\
+            object Registry { fun add() {} }\n";
+        let expected = [
+            ("property", "limit"),
+            ("type", "Names"),
+            ("function", "shout"),
+            ("type", "Store"),
+            ("method", "get"),
+            ("class", "Suit"),
+            ("method", "label"),
+            ("class", "Order"),
+            ("property", "total"),
+            ("method", "of"),
+            ("class", "Registry"),
+            ("method", "add"),
+        ];
+        assert_eq!(outline("Order.kt", source), list(&expected));
+    }
+
+    #[test]
+    fn ruby_modules_classes_methods_and_the_ones_written_by_symbols() {
+        let source = "module Shop\n  LIMIT = 5\n  class Shop::Order < Base\n    attr_reader :id, :total\n    \
+            def initialize(id); @id = id; end\n    def self.find(id) = new(id)\n    class << self\n      def all; end\n    end\n    \
+            define_method(:label) { :other }\n    alias_method :name, :label\n    puts :nothing\n  end\nend\ndef helper; end\n";
+        let expected = [
+            ("module", "Shop"),
+            ("constant", "LIMIT"),
+            ("class", "Order"),
+            ("method", "id"),
+            ("method", "total"),
+            ("method", "initialize"),
+            ("method", "find"),
+            ("method", "all"),
+            ("method", "label"),
+            ("method", "name"),
+            ("function", "helper"),
+        ];
+        assert_eq!(outline("order.rb", source), list(&expected));
     }
 
     #[test]

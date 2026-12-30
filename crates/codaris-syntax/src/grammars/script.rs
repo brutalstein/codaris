@@ -30,7 +30,7 @@ fn has_function(node: Node<'_>, field: &str) -> bool {
     })
 }
 
-fn define(node: Node<'_>) -> Found<'_> {
+fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
     let kind = match node.kind() {
         "function_declaration" | "generator_function_declaration" => "function",
         "method_definition" | "abstract_method_signature" => "method",

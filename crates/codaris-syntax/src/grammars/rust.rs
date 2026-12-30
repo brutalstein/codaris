@@ -8,7 +8,7 @@ pub(super) const GRAMMAR: Grammar = Grammar {
     prepare: None,
 };
 
-fn define(node: Node<'_>) -> Found<'_> {
+fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
     let kind = match node.kind() {
         "function_item" => match enclosing(node, &["declaration_list"]) {
             Some("impl_item" | "trait_item") => "method",

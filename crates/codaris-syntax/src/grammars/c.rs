@@ -7,13 +7,13 @@ use tree_sitter::Node;
 pub(super) const PLAIN: Grammar = Grammar {
     id: "c",
     parser: |_| tree_sitter_c::LANGUAGE.into(),
-    define: |node| match node.kind() {
+    define: |node, source| match node.kind() {
         "struct_specifier" | "union_specifier" | "enum_specifier"
             if node.child_by_field_name("body").is_some() =>
         {
             named("type", node)
         }
-        _ => define(node),
+        _ => define(node, source),
     },
     prepare: Some(plain_c),
 };
@@ -22,7 +22,7 @@ pub(super) const PLAIN: Grammar = Grammar {
 pub(super) const PLUS: Grammar = Grammar {
     id: "cpp",
     parser: |_| tree_sitter_cpp::LANGUAGE.into(),
-    define: |node| match node.kind() {
+    define: |node, source| match node.kind() {
         // Method declarations inside class bodies, common in headers.
         "field_declaration" | "declaration" if in_class(node) => {
             let declarator = node.child_by_field_name("declarator")?;
@@ -38,7 +38,7 @@ pub(super) const PLUS: Grammar = Grammar {
         }
         "enum_specifier" if node.child_by_field_name("body").is_some() => named("type", node),
         "namespace_definition" => named("module", node),
-        _ => define(node),
+        _ => define(node, source),
     },
     prepare: Some(plain_c),
 };
@@ -48,7 +48,7 @@ fn in_class(node: Node<'_>) -> bool {
 }
 
 /// What both languages define alike.
-fn define(node: Node<'_>) -> Found<'_> {
+fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
     let declarator = || node.child_by_field_name("declarator");
     match node.kind() {
         // A macro that takes arguments is called like a function, and looked for like one.
