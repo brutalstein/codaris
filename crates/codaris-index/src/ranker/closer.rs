@@ -2,12 +2,13 @@
 //! and the code of the function, its file and its folders, and what kind of code it is. Only
 //! these few are read again, so it costs the same whatever the project's size.
 
-use super::functions::{tokens, Function};
+use super::functions::{tokens, Function, Heads};
 use super::stem;
 use crate::context::{code_text, comment_style, Carry};
+use crate::parallel::in_parallel;
 use crate::{camel_parts, Result};
 use rusqlite::{Connection, OptionalExtension};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// Signals of the closer look, in the order of the weights.
 #[allow(clippy::module_inception)]
@@ -218,7 +219,7 @@ fn written_as_name(word: &str) -> bool {
 #[derive(Default)]
 struct Words {
     numbers: HashMap<String, u16>,
-    known: HashMap<String, Vec<u16>>,
+    heads: Heads,
     worth: [Vec<f32>; 4],
 }
 
@@ -244,20 +245,16 @@ impl Words {
             let seen = counts.iter_mut().filter(|c| **c > 0.0);
             seen.for_each(|c| *c = 1.0 + c.ln());
         }
+        words.heads = Heads::of(words.numbers.keys());
         words
     }
 
     /// Numbers of the report's words that `text` is made of.
-    fn find(&mut self, text: &str, out: &mut Vec<u16>) {
-        for token in tokens(text) {
-            if !self.known.contains_key(token) {
-                let parts = token.split(['_', '$']).flat_map(camel_parts);
-                let parts = parts.filter(|p| p.len() > 1);
-                let found = parts.filter_map(|p| self.numbers.get(&stem(&p)).copied());
-                let found = found.collect();
-                self.known.insert(token.to_owned(), found);
-            }
-            out.extend(&self.known[token]);
+    fn find(&self, text: &str, out: &mut Vec<u16>) {
+        for token in tokens(text).filter(|t| self.heads.may_hold(t)) {
+            let parts = token.split(['_', '$']).flat_map(camel_parts);
+            let parts = parts.filter(|p| p.len() > 1);
+            out.extend(parts.filter_map(|p| self.numbers.get(&stem(&p)).copied()));
         }
     }
 
@@ -283,7 +280,7 @@ pub(super) fn signals(
 ) -> Result<Vec<CloserSignals>> {
     let mut out = vec![[0.0; closer::ALL.len()]; leading.len()];
     let best = leading.first().map_or(0.0, |i| scores[*i]);
-    let mut words = Words::read(task);
+    let words = Words::read(task);
     let mut owned_texts: Vec<(&str, String)> = Vec::new();
     let mut body = conn.prepare_cached(
         "SELECT d.body FROM docs AS d JOIN files AS f ON f.id = d.rowid WHERE f.path = ?1",
@@ -317,10 +314,18 @@ pub(super) fn signals(
         .collect();
     // How common a word is in these files, not in the project: they are what is to be told apart.
     let (mut held, mut stretches) = (vec![0.0_f32; words.numbers.len().max(1)], 0.0);
-    for stretch in texts.iter().flat_map(|(_, lines)| lines.chunks(STRETCH)) {
+    let all: Vec<&[&str]> = texts
+        .iter()
+        .flat_map(|(_, lines)| lines.chunks(STRETCH))
+        .collect();
+    let words_of = |stretch: &&[&str]| {
         let mut found = Vec::new();
         stretch.iter().for_each(|l| words.find(l, &mut found));
-        let found: HashSet<u16> = found.into_iter().collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    };
+    for found in in_parallel(&all, words_of) {
         found
             .iter()
             .for_each(|word| held[usize::from(*word)] += 1.0);

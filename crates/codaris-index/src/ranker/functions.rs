@@ -11,6 +11,7 @@ use super::closer::{self, CloserSignals};
 use super::function_weights::{ALONE, LEAVES, NODES, ROOTS};
 use super::trees::Trees;
 use super::{last_segment, saturate, squashed, stem, Query, Ranked, Ranking, FILLER};
+use crate::parallel::in_parallel;
 use crate::{camel_parts, context, report, symbols, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
@@ -100,6 +101,9 @@ pub struct Function {
 struct Clues {
     /// Stem → its index and weight in the report.
     stems: HashMap<String, usize>,
+    heads: Heads,
+    /// First letters of the words as written.
+    names: Heads,
     weights: Vec<f32>,
     titled: Vec<bool>,
     prose: Vec<bool>,
@@ -116,9 +120,77 @@ struct Clues {
     phrases: HashSet<u64>,
 }
 
-pub(super) fn tokens(line: &str) -> impl Iterator<Item = &str> {
-    line.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
-        .filter(|token| !token.is_empty())
+/// Identifiers and other words of a line.
+pub(super) fn tokens(line: &str) -> Tokens<'_> {
+    Tokens(line)
+}
+
+pub(super) struct Tokens<'a>(&'a str);
+
+impl<'a> Iterator for Tokens<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let part = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+        // Almost all of a program is ASCII, which needs no decoding.
+        let until = |text: &str, wanted: bool| {
+            let bytes = text.as_bytes();
+            let is_part = |b: &u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'$');
+            let at = bytes
+                .iter()
+                .position(|b| !b.is_ascii() || is_part(b) == wanted)?;
+            if bytes[at].is_ascii() {
+                return Some(at);
+            }
+            text[at..].find(|c| part(c) == wanted).map(|more| at + more)
+        };
+        let start = until(self.0, true)?;
+        let rest = &self.0[start..];
+        let end = until(rest, false).unwrap_or(rest.len());
+        self.0 = &rest[end..];
+        Some(&rest[..end])
+    }
+}
+
+/// The first two bytes of a set of words, to pass over most tokens without taking them apart.
+pub(super) struct Heads(Box<[u64; 1024]>);
+
+impl Default for Heads {
+    fn default() -> Self {
+        Heads(Box::new([0; 1024]))
+    }
+}
+
+impl Heads {
+    pub fn of<'a>(words: impl Iterator<Item = &'a String>) -> Self {
+        let mut heads = Self::default();
+        for word in words {
+            let bytes = word.as_bytes();
+            let first = usize::from(bytes.first().copied().unwrap_or(0)) << 8;
+            let seconds = match bytes.get(1) {
+                Some(second) => usize::from(*second)..usize::from(*second) + 1,
+                None => 0..256,
+            };
+            for second in seconds {
+                let at = first | second;
+                heads.0[at / 64] |= 1 << (at % 64);
+            }
+        }
+        heads
+    }
+
+    /// False only when no word of `token` can start like one of the set.
+    pub fn may_hold(&self, token: &str) -> bool {
+        let bytes = token.as_bytes();
+        let low = |i: usize| usize::from(bytes.get(i).map_or(0, u8::to_ascii_lowercase));
+        !token.is_ascii()
+            || (0..bytes.len()).any(|i| {
+                let starts =
+                    i == 0 || bytes[i].is_ascii_uppercase() || matches!(bytes[i - 1], b'_' | b'$');
+                let at = low(i) << 8 | low(i + 1);
+                starts && self.0[at / 64] & (1 << (at % 64)) != 0
+            })
+    }
 }
 
 fn hash(words: &[u64]) -> u64 {
@@ -127,17 +199,37 @@ fn hash(words: &[u64]) -> u64 {
     })
 }
 
-/// Lower-case words of a line, for phrases: messages survive formatting, not identifiers.
-fn plain(line: &str) -> impl Iterator<Item = u64> + '_ {
-    line.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(|w| {
-            w.chars()
-                .flat_map(char::to_lowercase)
-                .fold(0xcbf2_9ce4_8422_2325, |h: u64, c| {
-                    (h ^ u64::from(c)).wrapping_mul(0x0000_0100_0000_01b3)
-                })
-        })
+/// Lower-case words of a line as numbers, for phrases: messages survive formatting, not identifiers.
+fn plain(line: &str, out: &mut Vec<u64>) {
+    const EMPTY: u64 = 0xcbf2_9ce4_8422_2325;
+    let add = |h: u64, c: u64| (h ^ c).wrapping_mul(0x0000_0100_0000_01b3);
+    out.clear();
+    let (mut word, mut inside) = (EMPTY, false);
+    let mut end = |word: &mut u64, inside: &mut bool| {
+        if std::mem::take(inside) {
+            out.push(std::mem::replace(word, EMPTY));
+        }
+    };
+    if line.is_ascii() {
+        for byte in line.bytes() {
+            if byte.is_ascii_alphanumeric() {
+                word = add(word, u64::from(byte.to_ascii_lowercase()));
+                inside = true;
+            } else {
+                end(&mut word, &mut inside);
+            }
+        }
+    } else {
+        for c in line.chars() {
+            if c.is_alphanumeric() {
+                word = c.to_lowercase().fold(word, |h, c| add(h, u64::from(c)));
+                inside = true;
+            } else {
+                end(&mut word, &mut inside);
+            }
+        }
+    }
+    end(&mut word, &mut inside);
 }
 
 impl Clues {
@@ -147,6 +239,8 @@ impl Clues {
         let titled: HashSet<String> = super::stems(&read.title).collect();
         let mut clues = Self {
             stems: HashMap::new(),
+            heads: Heads::default(),
+            names: Heads::default(),
             weights: Vec::new(),
             titled: Vec::new(),
             prose: Vec::new(),
@@ -185,8 +279,9 @@ impl Clues {
             clues.code.insert(name.clone(), *weight);
         }
         let mut frame = 0;
+        let mut words = Vec::new();
         for line in task.lines() {
-            let words: Vec<u64> = plain(line).collect();
+            plain(line, &mut words);
             clues.phrases.extend(words.windows(PHRASE).map(hash));
             for word in line
                 .split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.' | ':' | '#' | '$')))
@@ -231,6 +326,9 @@ impl Clues {
                 clues.weights[*index] = 0.0;
             }
         }
+        clues.heads = Heads::of(clues.stems.keys());
+        let written: Vec<String> = clues.written.keys().map(|w| w.to_lowercase()).collect();
+        clues.names = Heads::of(written.iter());
         for line in task.lines() {
             let terms: Vec<u16> = tokens(line).flat_map(|t| clues.answers(t)).collect();
             clues.pairs.extend(terms.windows(2).filter_map(pair));
@@ -241,6 +339,9 @@ impl Clues {
     /// Indexes of the report's words an identifier is made of.
     fn answers(&self, token: &str) -> Vec<u16> {
         let mut found: Vec<u16> = Vec::new();
+        if !self.heads.may_hold(token) {
+            return found;
+        }
         for part in token
             .split(['_', '$'])
             .filter(|p| !p.is_empty())
@@ -387,6 +488,47 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
     Ok(out.into_iter().map(|(_, file)| file).collect())
 }
 
+/// What every line of a file has of the report.
+fn lines_of(text: &str, clues: &Clues, names: &HashMap<&str, u32>) -> Vec<Line> {
+    let mut known: HashMap<&str, (Vec<u16>, Option<u32>)> = HashMap::new();
+    let mut words: Vec<u64> = Vec::new();
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        let mut out = Line {
+            terms: Vec::new(),
+            words: 0.0,
+            names: Vec::new(),
+            longest: 0,
+        };
+        for token in tokens(line) {
+            out.words += 1.0;
+            // Most tokens are no part of the report, which their first letters tell already.
+            if !clues.heads.may_hold(token) && !clues.names.may_hold(token) {
+                continue;
+            }
+            let (terms, name) = known
+                .entry(token)
+                .or_insert_with(|| (clues.answers(token), names.get(token).copied()));
+            out.terms.extend(terms.iter());
+            out.names.extend(*name);
+        }
+        if !clues.phrases.is_empty() {
+            plain(line, &mut words);
+            let mut run = 0;
+            for gram in words.windows(PHRASE) {
+                if clues.phrases.contains(&hash(gram)) {
+                    run += 1;
+                    out.longest = out.longest.max(run);
+                } else {
+                    run = 0;
+                }
+            }
+        }
+        lines.push(out);
+    }
+    lines
+}
+
 /// Functions of the ranked files with their signals, in file and line order.
 fn candidates(
     conn: &Connection,
@@ -401,13 +543,10 @@ fn candidates(
         .enumerate()
         .map(|(i, name)| (name.as_str(), i as u32))
         .collect();
-    let mut known: HashMap<String, (Vec<u16>, Option<u32>)> = HashMap::new();
     let mut functions: Vec<Function> = Vec::new();
     let mut bags: Vec<Bag> = Vec::new();
     let mut files: Vec<File> = Vec::new();
     let mut cached_bodies: HashMap<String, String> = HashMap::new();
-    let mut scratch_words: Vec<u64> = Vec::new();
-    let has_phrases = !clues.phrases.is_empty();
     let best = ranking.files.first().map_or(0.0, |f| f.score);
     let near = ranking.files.iter().take(12);
     let total: f32 = near.map(|f| (f.score - best).exp()).sum::<f32>().max(1e-6);
@@ -419,56 +558,28 @@ fn candidates(
     let eligible = ranking.files.iter().chain(&others).enumerate();
     let eligible =
         eligible.filter(|(_, f)| context::is_code_path(&f.path) && !context::is_test_path(&f.path));
+    let callable = |kind: &str| matches!(kind, "function" | "method" | "macro");
+    let mut sources = Vec::new();
     for (place, (index, file)) in eligible.take(FILES).enumerate() {
         let defined = symbols::definitions_in_file(conn, &file.path, &file.hash, 2048)?;
-        let mut spans: Vec<_> = defined.iter().filter(|d| d.kind != "impl").collect();
+        let mut spans: Vec<_> = defined.into_iter().filter(|d| d.kind != "impl").collect();
         spans.sort_by_key(|d| (d.start_line, usize::MAX - d.end_line));
-        let callable = |kind: &str| matches!(kind, "function" | "method" | "macro");
         if !spans.iter().any(|d| callable(&d.kind)) {
             continue;
         }
         let text: Option<String> = body.query_row([&file.path], |row| row.get(0)).optional()?;
         let Some(text) = text else { continue };
         bytes += text.len();
-        if bytes > MAX_BYTES || functions.len() > MAX_FUNCTIONS {
+        if bytes > MAX_BYTES {
             break;
         }
-        let lines: Vec<Line> = text
-            .lines()
-            .map(|line| {
-                let mut out = Line {
-                    terms: Vec::new(),
-                    words: 0.0,
-                    names: Vec::new(),
-                    longest: 0,
-                };
-                for token in tokens(line) {
-                    let (terms, name) = if let Some(cached) = known.get(token) {
-                        cached
-                    } else {
-                        let entry = (clues.answers(token), name_index.get(token).copied());
-                        known.entry(token.to_owned()).or_insert(entry)
-                    };
-                    out.terms.extend(terms);
-                    out.names.extend(name);
-                    out.words += 1.0;
-                }
-                if has_phrases {
-                    scratch_words.clear();
-                    scratch_words.extend(plain(line));
-                    let mut run = 0;
-                    for gram in scratch_words.windows(PHRASE) {
-                        if clues.phrases.contains(&hash(gram)) {
-                            run += 1;
-                            out.longest = out.longest.max(run);
-                        } else {
-                            run = 0;
-                        }
-                    }
-                }
-                out
-            })
-            .collect();
+        sources.push((place, index, file, spans, text));
+    }
+    let read = in_parallel(&sources, |(.., text)| lines_of(text, clues, &name_index));
+    for ((place, index, file, spans, text), lines) in sources.into_iter().zip(read) {
+        if functions.len() > MAX_FUNCTIONS {
+            break;
+        }
         let python = file.path.ends_with(".py") || file.path.ends_with(".pyi");
         let mut group = File {
             path: file.path.clone(),
@@ -942,6 +1053,47 @@ pub(crate) fn reasons(function: &Function) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tokens_are_what_stands_between_other_signs() {
+        for line in [
+            "",
+            "  let größe_2 = $a.b($c) + 'ünïcode_x';\t// ok",
+            "héllo",
+            "()",
+            "a",
+            "_x$y  日本語 parseHTML2",
+            "é",
+        ] {
+            let part = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+            let split = line.split(|c| !part(c)).filter(|t| !t.is_empty());
+            assert_eq!(
+                tokens(line).collect::<Vec<_>>(),
+                split.collect::<Vec<_>>(),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_token_that_holds_a_word_is_never_passed_over() {
+        let words = ["conn", "x", "2fa", "größe"].map(str::to_owned);
+        let heads = Heads::of(words.iter());
+        for token in [
+            "openConn",
+            "OPEN_conn",
+            "conn",
+            "x",
+            "getX",
+            "a$x",
+            "2fa",
+            "größe",
+            "aßConn",
+        ] {
+            assert!(heads.may_hold(token), "{token}");
+        }
+        assert!(!heads.may_hold("reopen_file") && !heads.may_hold(""));
+    }
 
     #[test]
     fn every_step_of_a_tree_leads_on_or_to_a_leaf() {

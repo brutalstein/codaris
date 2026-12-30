@@ -9,6 +9,7 @@ use rusqlite::Connection;
 
 use super::imports::{self, Crates, Kind, Target};
 use crate::context::{is_code_path, is_test_path};
+use crate::parallel::in_parallel;
 use crate::Result;
 
 /// Folders of a manifest and what it declares there.
@@ -288,31 +289,6 @@ impl Graph {
         graph.files = files;
         Ok(graph)
     }
-}
-
-/// Runs `work` over all jobs on the cores there are, keeping their order.
-fn in_parallel<J: Sync, T: Send>(jobs: &[J], work: impl Fn(&J) -> T + Sync) -> Vec<T> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-    if jobs.len() < 16 || threads == 1 {
-        return jobs.iter().map(work).collect();
-    }
-    let work = &work;
-    let mut done: Vec<(usize, T)> = std::thread::scope(|scope| {
-        let of = |first: usize| {
-            move || {
-                let own = jobs.iter().enumerate().skip(first).step_by(threads);
-                own.map(|(at, job)| (at, work(job))).collect::<Vec<_>>()
-            }
-        };
-        let handles: Vec<_> = (0..threads).map(|first| scope.spawn(of(first))).collect();
-        let joined = handles.into_iter().map(|h| {
-            h.join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-        });
-        joined.flatten().collect()
-    });
-    done.sort_unstable_by_key(|(at, _)| *at);
-    done.into_iter().map(|(_, out)| out).collect()
 }
 
 /// Packages that a manifest declares, by folder.

@@ -13,6 +13,7 @@ mod locate;
 mod map;
 mod outline;
 mod overview;
+mod parallel;
 mod rank;
 mod ranker;
 mod refresh;
