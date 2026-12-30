@@ -128,6 +128,10 @@ engines! {
     Ruby ruby: ruby::Ruby = ["ruby"];
 }
 
+// Below the list, whose `held!` it uses.
+mod needs;
+pub use needs::Need;
+
 /// A definition: its file, and its place among the definitions of that file.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct Def {
@@ -267,6 +271,12 @@ trait Index: Default + Send + Sync {
     fn aliases(&self, name: &str) -> Vec<Arc<str>>;
     /// Names that a call of this one writes instead of its own: a PHP constructor is called by its class.
     fn called(&self, _id: Id) -> Vec<Arc<str>> {
+        Vec::new()
+    }
+    /// Works out what only `sites` needs. Called before each use of it; asked again, it has nothing to do.
+    fn prepare(&mut self) {}
+    /// Definitions that a name written in this file stands for, to tell which files it needs.
+    fn leads(&self, _file: u32, _name: &[&str]) -> Vec<Id> {
         Vec::new()
     }
     /// Where something that is only declared is written out.
@@ -475,6 +485,9 @@ impl<L: Index> Held<L> {
                 Some(text) => texts.push((*file, text)),
                 None => self.unread += 1,
             }
+        }
+        if !texts.is_empty() {
+            self.index.prepare();
         }
         let found = spread(&texts, |(file, text)| self.index.sites(*file, text));
         for ((file, _), sites) in texts.iter().zip(found) {

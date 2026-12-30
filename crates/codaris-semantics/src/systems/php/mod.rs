@@ -805,6 +805,19 @@ impl Index for Php {
         walk.sites
     }
 
+    fn leads(&self, file: u32, name: &[&str]) -> Vec<Id> {
+        let scopes = self.files.get(file as usize).map_or(0, |f| f.scopes.len());
+        let name = name.join("\\");
+        let found =
+            (0..scopes as u32)
+                .rev()
+                .find_map(|scope| match self.class(&name, file, scope) {
+                    Ty::Own(id, _) => Some(id),
+                    _ => None,
+                });
+        found.into_iter().collect()
+    }
+
     fn replaces(&self, id: Id) -> Vec<Id> {
         self.replaces.get(&id).cloned().unwrap_or_default()
     }

@@ -283,7 +283,7 @@ impl<const SHARP: bool> Classes<SHARP> {
 
     /// Functions of a name that stand outside classes, or in an object that is imported from, the nearest first: what
     /// is imported by name, what is of the same package, what comes with everything of a package.
-    fn free_functions(&self, file: u32, name: &str) -> [Vec<Id>; 3] {
+    pub(super) fn free_functions(&self, file: u32, name: &str) -> [Vec<Id>; 3] {
         let mut out = [Vec::new(), Vec::new(), Vec::new()];
         let Some(decl) = self.files.get(file as usize) else {
             return out;

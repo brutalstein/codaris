@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use codaris_semantics::project::Project;
+use codaris_semantics::systems::{self, Systems};
 use codaris_semantics::Source;
 use rusqlite::Connection;
 
@@ -80,8 +81,39 @@ fn is_script(path: &str) -> bool {
         || !path.ends_with(".py") && !path.ends_with(".pyi") && codaris_semantics::supported(path)
 }
 
+/// Languages whose files name each other by what they define, not by where it stands.
+fn by_names(path: &str) -> bool {
+    !path.ends_with(".rs") && systems::supported(path)
+}
+
 fn reads(path: &str) -> bool {
-    is_script(path) || path.ends_with(".rs") || codaris_semantics::supported(path)
+    is_script(path) || path.ends_with(".rs") || by_names(path) || codaris_semantics::supported(path)
+}
+
+/// The bodies of files that are held in memory anyway.
+struct Held<'a> {
+    bodies: &'a HashMap<String, String>,
+    manifests: &'a BTreeMap<String, String>,
+}
+
+impl Source for Held<'_> {
+    fn paths(&self) -> Vec<String> {
+        let mut all: Vec<String> = self
+            .bodies
+            .keys()
+            .filter(|p| by_names(p))
+            .cloned()
+            .collect();
+        all.extend(self.manifests.keys().cloned());
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        let held = self.bodies.get(path).or_else(|| self.manifests.get(path));
+        held.cloned()
+    }
 }
 
 impl Graph {
@@ -155,69 +187,22 @@ impl Graph {
         let readable: Vec<(usize, &str, &str)> = files
             .iter()
             .enumerate()
-            .filter(|(_, p)| reads(p))
+            .filter(|(_, p)| reads(p) && !by_names(p))
             .filter_map(|(from, path)| {
                 let text = bodies.get(path.as_str())?;
                 Some((from, path.as_str(), text.as_str()))
             })
             .collect();
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-        let worker_count = if readable.len() < 16 {
-            1
-        } else {
-            threads.min(readable.len())
-        };
-        let mut parsed: Vec<(usize, Vec<imports::Import>)> = if worker_count <= 1 {
-            readable
-                .iter()
-                .map(|&(from, path, text)| {
-                    let found = if path.ends_with(".rs") {
-                        imports::rust(text, &crates.names)
-                    } else if is_script(path) {
-                        imports::script(path, text)
-                    } else {
-                        imports::python(text)
-                    };
-                    (from, found)
-                })
-                .collect()
-        } else {
-            let readable_ref = &readable;
-            let crate_names = &crates.names;
-            std::thread::scope(|scope| {
-                let handles: Vec<_> = (0..worker_count)
-                    .map(|worker| {
-                        scope.spawn(move || {
-                            readable_ref
-                                .iter()
-                                .skip(worker)
-                                .step_by(worker_count)
-                                .map(|&(from, path, text)| {
-                                    let found = if path.ends_with(".rs") {
-                                        imports::rust(text, crate_names)
-                                    } else if is_script(path) {
-                                        imports::script(path, text)
-                                    } else {
-                                        imports::python(text)
-                                    };
-                                    (from, found)
-                                })
-                                .collect::<Vec<_>>()
-                        })
-                    })
-                    .collect();
-                let mut combined = Vec::with_capacity(readable_ref.len());
-                for handle in handles {
-                    combined.extend(
-                        handle
-                            .join()
-                            .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
-                    );
-                }
-                combined
-            })
-        };
-        parsed.sort_unstable_by_key(|(from, _)| *from);
+        let parsed = in_parallel(&readable, |&(from, path, text)| {
+            let found = if path.ends_with(".rs") {
+                imports::rust(text, &crates.names)
+            } else if is_script(path) {
+                imports::script(path, text)
+            } else {
+                imports::python(text)
+            };
+            (from, found)
+        });
 
         for (from, found) in parsed {
             let path = &files[from];
@@ -274,9 +259,60 @@ impl Graph {
             }
             graph.edges.extend(to.into_values());
         }
+        let named: Vec<(usize, &str, &str)> = files
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| by_names(p))
+            .filter_map(|(at, p)| Some((at, p.as_str(), bodies.get(p)?.as_str())))
+            .collect();
+        if !named.is_empty() {
+            let held = Held {
+                bodies: &bodies,
+                manifests: &manifests,
+            };
+            let bound = Systems::default().renew(&held);
+            let needs = in_parallel(&named, |(_, path, text)| bound.needs(path, text));
+            for ((from, ..), needs) in named.iter().zip(needs) {
+                graph.edges.extend(needs.into_iter().filter_map(|need| {
+                    Some(Edge {
+                        from: *from,
+                        to: *place.get(need.path.as_str())?,
+                        line: need.line,
+                        kind: Kind::Import,
+                        names: need.names,
+                    })
+                }));
+            }
+            graph.edges.sort_by_key(|e| (e.from, e.to));
+        }
         graph.files = files;
         Ok(graph)
     }
+}
+
+/// Runs `work` over all jobs on the cores there are, keeping their order.
+fn in_parallel<J: Sync, T: Send>(jobs: &[J], work: impl Fn(&J) -> T + Sync) -> Vec<T> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    if jobs.len() < 16 || threads == 1 {
+        return jobs.iter().map(work).collect();
+    }
+    let work = &work;
+    let mut done: Vec<(usize, T)> = std::thread::scope(|scope| {
+        let of = |first: usize| {
+            move || {
+                let own = jobs.iter().enumerate().skip(first).step_by(threads);
+                own.map(|(at, job)| (at, work(job))).collect::<Vec<_>>()
+            }
+        };
+        let handles: Vec<_> = (0..threads).map(|first| scope.spawn(of(first))).collect();
+        let joined = handles.into_iter().map(|h| {
+            h.join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        });
+        joined.flatten().collect()
+    });
+    done.sort_unstable_by_key(|(at, _)| *at);
+    done.into_iter().map(|(_, out)| out).collect()
 }
 
 /// Packages that a manifest declares, by folder.

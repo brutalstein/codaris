@@ -14,6 +14,10 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
   F1, call by call: PHP 98.8–99.9 (PHPStan), Kotlin 96.7–99.5 (Kotlin compiler), Ruby 83.0–97.3 (Ruby itself, while the projects' tests run), 19 projects.
   On a project not seen before the first run gave 97.7–100, 85.2–98.5 and 77.7–93.8: [note](validation/results/20261230-language-engines/NOTE.md).
 
+- `codaris architecture` and the project map link the files of Go, Java, Kotlin, C#, C, C++, PHP and Ruby too, by the names a file writes. Of the files
+  a compiler sees a file call into, the map shows 70–98 % for Java, 93–97 % for Kotlin, 57–85 % for C#, 79–88 % for PHP, 46–61 % for Ruby.
+- `codaris context` tells callers apart by the type a call is made on in every bound language, not in Rust and Go only.
+
 ### Changed
 
 - Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.

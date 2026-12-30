@@ -146,6 +146,8 @@ const MOST: usize = 48;
 const DEEPEST: u32 = 2;
 /// Keys of a hash that are told apart.
 const MOST_KEYS: usize = 128;
+/// Files a class can be spread over and still say which one is needed.
+const MOST_PARTS: usize = 3;
 /// Methods a call can reach before those that replace each other are taken together.
 const FEW: usize = 4;
 
@@ -736,8 +738,13 @@ impl Index for Ruby {
         own.order();
         own.rename();
         own.link_overrides();
-        own.state = own.settle();
         own
+    }
+
+    fn prepare(&mut self) {
+        if self.state.is_empty() {
+            self.state = self.settle();
+        }
     }
 
     fn sites(&self, file: u32, source: &str) -> Vec<Site> {
@@ -798,6 +805,28 @@ impl Index for Ruby {
             });
         }
         out
+    }
+
+    fn leads(&self, file: u32, name: &[&str]) -> Vec<Id> {
+        let path: Vec<Arc<str>> = name.iter().map(|n| arc(n)).collect();
+        let Some(all) = self.around.get(file as usize) else {
+            return Vec::new();
+        };
+        let mut all: Vec<&Vec<u32>> = all.iter().collect();
+        all.sort_by_key(|a| std::cmp::Reverse(a.len()));
+        for around in all {
+            match self.resolve(&path, around) {
+                Named::Class(class) => {
+                    // What is opened again in many files, or in this one too, says nothing.
+                    let defs = &self.class(class).defs;
+                    let says = defs.len() <= MOST_PARTS && defs.iter().all(|d| d.0 != file);
+                    return if says { defs.clone() } else { Vec::new() };
+                }
+                Named::Outside => {}
+                _ => return Vec::new(),
+            }
+        }
+        Vec::new()
     }
 
     fn replaces(&self, id: Id) -> Vec<Id> {

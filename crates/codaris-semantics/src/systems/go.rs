@@ -963,6 +963,23 @@ impl Index for Go {
         walk.sites
     }
 
+    fn leads(&self, file: u32, name: &[&str]) -> Vec<Id> {
+        let [alias, name] = name else {
+            return Vec::new();
+        };
+        let imports = self.imports.get(file as usize);
+        let Some(Import::Own(at)) = imports.and_then(|i| i.get(*alias)) else {
+            return Vec::new();
+        };
+        let package = &self.packages[*at];
+        let ty = package.types.get(*name).copied();
+        let var = package.vars.get(*name).map(|v| (v.0, 0));
+        match package.funcs.get(*name) {
+            Some(all) => all.clone(),
+            None => ty.or(var).into_iter().collect(),
+        }
+    }
+
     fn replaces(&self, id: Id) -> Vec<Id> {
         let (Some(func), Some(owner)) = (self.func(id), self.owner(id)) else {
             return Vec::new();

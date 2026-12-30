@@ -1015,3 +1015,153 @@ fn the_engines_and_the_language_table_agree() {
     bound.sort_unstable();
     assert_eq!(told, bound);
 }
+
+/// `path:line names` for each file that one needs.
+fn needs(all: &[(&str, &str)], path: &str) -> Vec<String> {
+    let files = files(all);
+    let systems = Systems::default().renew(&files);
+    let source = files.read(path).expect("file");
+    let needs = systems.needs(path, &source).into_iter();
+    let shown = needs.map(|n| format!("{}:{} {}", n.path, n.line, n.names.join(",")));
+    shown.map(|s| s.trim_end().to_owned()).collect()
+}
+
+#[test]
+fn a_file_needs_the_files_whose_types_it_names() {
+    let java = [
+        ("src/shop/Order.java", "package shop;\npublic class Order {}\n"),
+        ("src/shop/Price.java", "package shop;\npublic class Price {}\n"),
+        ("src/other/Price.java", "package other;\npublic class Price {}\n"),
+        (
+            "src/web/Page.java",
+            "package web;\nimport shop.Order;\nimport java.util.List;\n// other.Price\nclass Page {\n  String text = \"other.Price\";\n  shop.Price price(List<Order> all) { return null; }\n}\n",
+        ),
+    ];
+    assert_eq!(
+        needs(&java, "src/web/Page.java"),
+        ["src/shop/Order.java:2 Order", "src/shop/Price.java:7 Price"]
+    );
+    assert!(needs(&java, "src/shop/Order.java").is_empty());
+
+    let kotlin = [
+        (
+            "a/Rules.kt",
+            "package rules\nfun check(n: Int) = n\nfun near(n: Int) = n\n",
+        ),
+        ("a/More.kt", "package rules\nfun use() = near(1)\n"),
+        (
+            "b/Main.kt",
+            "package app\nimport rules.check\nval near = 1\nfun main() { check(near) }\n",
+        ),
+    ];
+    assert_eq!(needs(&kotlin, "b/Main.kt"), ["a/Rules.kt:2 check"]);
+    assert_eq!(needs(&kotlin, "a/More.kt"), ["a/Rules.kt:2 near"]);
+
+    let sharp = [
+        (
+            "Cart.cs",
+            "namespace Shop;\npublic partial class Cart { }\n",
+        ),
+        (
+            "Cart.Async.cs",
+            "namespace Shop;\npublic partial class Cart { class Row { } }\n",
+        ),
+        ("Box.cs", "namespace Shop;\npublic class Box<T> { }\n"),
+        (
+            "Web/Page.cs",
+            "using Shop;\nnamespace Web;\nclass Page {\n  Box<Cart> all;\n}\n",
+        ),
+    ];
+    assert_eq!(
+        needs(&sharp, "Web/Page.cs"),
+        ["Box.cs:4 Box", "Cart.cs:4 Cart"]
+    );
+}
+
+#[test]
+fn a_file_needs_what_its_imports_and_includes_lead_to() {
+    let go = [
+        ("go.mod", "module example.com/shop\n"),
+        ("stock/count.go", "package stock\nfunc Count() int { return 1 }\n"),
+        ("stock/item.go", "package stock\ntype Item struct{}\nvar None Item\n"),
+        (
+            "main.go",
+            "package main\nimport (\n\t\"fmt\"\n\t\"example.com/shop/stock\"\n)\nfunc main() {\n\tfmt.Println(stock.Count(), stock.None)\n}\n",
+        ),
+    ];
+    assert_eq!(
+        needs(&go, "main.go"),
+        ["stock/count.go:7 Count", "stock/item.go:7 None"]
+    );
+
+    let c = [
+        ("include/shop/order.h", "int total(void);\n"),
+        ("src/order.c", "#include <stdio.h>\n#include \"shop/order.h\"\n  # include \"rows.h\"\nint total(void) { return 1; }\n"),
+        ("src/rows.h", "struct row { int n; };\n"),
+        ("tests/rows.h", "struct row { int n; };\n"),
+    ];
+    assert_eq!(
+        needs(&c, "src/order.c"),
+        ["include/shop/order.h:2 shop/order.h", "src/rows.h:3 rows.h"]
+    );
+}
+
+#[test]
+fn a_file_needs_what_it_loads() {
+    let php = [
+        ("src/Order.php", "<?php\nnamespace Shop;\nclass Order {}\n"),
+        ("src/helpers.php", "<?php\nfunction help() {}\n"),
+        (
+            "src/Page.php",
+            "<?php\nnamespace Web;\nuse Shop\\Order;\nrequire_once __DIR__ . '/helpers.php';\nclass Page { function show(Order $order) { $Order = 1; } }\n",
+        ),
+    ];
+    assert_eq!(
+        needs(&php, "src/Page.php"),
+        ["src/Order.php:3 Order", "src/helpers.php:4"]
+    );
+
+    let ruby = [
+        (
+            "lib/shop.rb",
+            "require \"json\"\nrequire \"shop/order\"\nmodule Shop; end\n",
+        ),
+        (
+            "lib/shop/order.rb",
+            "module Shop\n  class Order; end\nend\n",
+        ),
+        ("test/helper.rb", "HELP = 1\n"),
+        (
+            "test/order_test.rb",
+            "require_relative \"helper\"\nclass OrderTest\n  def test_it = Shop::Order.new\nend\n",
+        ),
+    ];
+    assert_eq!(needs(&ruby, "lib/shop.rb"), ["lib/shop/order.rb:2"]);
+    assert_eq!(
+        needs(&ruby, "test/order_test.rb"),
+        ["test/helper.rb:1", "lib/shop/order.rb:3 Order"]
+    );
+}
+
+#[test]
+fn odd_text_leads_nowhere_and_breaks_nothing() {
+    for text in [
+        "",
+        "\"",
+        "/*",
+        "\"\"\"",
+        "import ",
+        "a.",
+        "$",
+        "é.É(",
+        "'\\",
+        "#include",
+        "#include \"",
+    ] {
+        for path in [
+            "a.java", "a.kt", "a.cs", "a.c", "a.php", "a.rb", "a.go", "a.rs",
+        ] {
+            assert!(needs(&[(path, text)], path).is_empty(), "{path}: {text}");
+        }
+    }
+}

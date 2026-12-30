@@ -36,6 +36,33 @@ What the numbers do not say:
   method puts into a hash it was handed. Rails was not measured.
 - A Ruby call on something nothing is known about stays `unresolved`.
 
+## Links between files
+
+The map (`codaris architecture`) links a file to the files whose types, functions or headers it names. The referees above say which files a file calls
+into; the table has how many of those pairs the map holds. What is missing is mostly a call on a value whose type the file never writes. C and C++ are
+linked by `#include`, so to the header and not to the file with the body; they are not judged this way.
+
+| Language | Project | Links | Called files in the map | Links with a call | Time |
+|---|---|---:|---:|---:|---:|
+| Java | gson | 1,372 | 98.2 % of 896 | 64 % | 246 ms |
+| Java | mockito | 4,182 | 83.4 % of 2,699 | 54 % | 382 ms |
+| Java | jackson-core | 2,431 | 69.5 % of 2,114 | 60 % | 395 ms |
+| Kotlin | moshi | 500 | 92.7 % of 177 | 33 % | 163 ms |
+| Kotlin | ktlint | 1,803 | 97.2 % of 1,053 | 57 % | 343 ms |
+| Kotlin | detekt | 5,164 | 96.2 % of 2,419 | 45 % | 527 ms |
+| C# | Dapper | 378 | 71.2 % of 267 | 50 % | 264 ms |
+| C# | Newtonsoft.Json | 4,479 | 85.1 % of 2,205 | 42 % | 1193 ms |
+| C# | serilog | 3,372 | 82.3 % of 1,709 | 42 % | 533 ms |
+| C# | Polly | 2,539 | 57.1 % of 1,492 | 34 % | 591 ms |
+| PHP | composer | 3,109 | 78.9 % of 2,885 | 73 % | 544 ms |
+| PHP | Slim | 365 | 87.8 % of 205 | 49 % | 77 ms |
+| PHP | guzzle | 551 | 88.0 % of 351 | 56 % | 353 ms |
+| Ruby | rake | 227 | 50.6 % of 243 | 54 % | 64 ms |
+| Ruby | rdoc | 1,060 | 46.2 % of 929 | 40 % | 357 ms |
+| Ruby | rack | 314 | 60.6 % of 348 | 67 % | 161 ms |
+
+A link without a call is no error: a type can be named in a field, a parameter or an `import`.
+
 ## Tried and dropped
 
 | Idea | Result |

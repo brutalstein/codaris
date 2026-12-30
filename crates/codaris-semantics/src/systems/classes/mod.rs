@@ -1070,6 +1070,49 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         walk.sites
     }
 
+    fn leads(&self, file: u32, name: &[&str]) -> Vec<Id> {
+        let (Some(decl), Some(plain)) = (self.files.get(file as usize), name.last()) else {
+            return Vec::new();
+        };
+        if !plain.starts_with(char::is_uppercase) {
+            if !decl.kotlin {
+                return Vec::new();
+            }
+            let tiers = self.free_functions(file, plain).into_iter();
+            return tiers.take(2).find(|t| !t.is_empty()).unwrap_or_default();
+        }
+        let mut path: Vec<Arc<str>> = name.iter().map(|n| arc(n)).collect();
+        // Names of nothing in the project are most of them.
+        if !self.known.contains(*plain) && !decl.kotlin {
+            return Vec::new();
+        }
+        let kinds = 0..=if SHARP { 3 } else { 0 };
+        let kinds: Vec<Arc<str>> = kinds.map(|n| keyed::<SHARP>(&arc(plain), n)).collect();
+        let types = decl.types.iter().map(|t| Some((file, t.def)));
+        for inside in std::iter::once(None).chain(types) {
+            let at = At { file, inside };
+            for kind in &kinds {
+                if let Some(last) = path.last_mut() {
+                    *last = kind.clone();
+                }
+                let Named::Own(id) = self.find(&path, at, 0) else {
+                    continue;
+                };
+                // Of a type in several parts, the one that is in the file with its name.
+                let named = |id: &Id| {
+                    let path = self.paths.get(id.0 as usize).map_or("", String::as_str);
+                    let stem = path.rsplit('/').next().and_then(|f| f.rsplit_once('.'));
+                    let stem = stem.map_or("", |(stem, _)| stem);
+                    let last = stem.rsplit('.').next().unwrap_or(stem);
+                    (stem != *plain, last != *plain, stem.len())
+                };
+                let part = self.pieces(id).into_iter().min_by_key(named);
+                return vec![part.unwrap_or(id)];
+            }
+        }
+        Vec::new()
+    }
+
     fn replaces(&self, id: Id) -> Vec<Id> {
         self.replaces.get(&id).cloned().unwrap_or_default()
     }

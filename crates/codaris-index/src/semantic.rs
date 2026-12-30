@@ -602,7 +602,12 @@ fn system_bindings(
         let mut wanted = systems.named(&name, owner.as_deref(), None);
         wanted.retain(|def| {
             let (path, first, last) = systems.place(*def);
-            let anchored = (rust && path.ends_with(".rs")) || (go && path.ends_with(".go"));
+            // These two find their names by way of the build file.
+            let anchored = match path.rsplit('.').next() {
+                Some("rs") => rust,
+                Some("go") => go,
+                _ => true,
+            };
             anchored
                 && definitions
                     .iter()

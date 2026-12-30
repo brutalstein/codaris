@@ -1785,31 +1785,52 @@ mod tests {
     }
 
     #[test]
-    fn qualified_java_context_preserves_uncertain_receiver_calls() {
-        let (root, _state, db) = project(&[
+    fn context_tells_callers_apart_by_their_receiver_in_every_bound_language() {
+        for (file, code, wanted, other) in [
             (
-                "Engine.java",
-                "class Engine {\n  int readValue() { return 1; }\n}\n",
+                "Shop.java",
+                "class Engine {\n  int read() { return 1; }\n}\nclass Other {\n  int read() { return 2; }\n}\nclass Shop {\n  int a(Engine e) { return e.read(); }\n  int b(Other o) { return o.read(); }\n}\n",
+                8,
+                9,
             ),
             (
-                "Use.java",
-                "class Use {\n  int run(Engine engine) { return engine.readValue(); }\n}\n",
+                "Shop.cs",
+                "class Engine {\n  public int read() { return 1; }\n}\nclass Other {\n  public int read() { return 2; }\n}\nclass Shop {\n  int a(Engine e) { return e.read(); }\n  int b(Other o) { return o.read(); }\n}\n",
+                8,
+                9,
             ),
-        ]);
-        let report = ask(&root, &db, "callers of `Engine::readValue`", 2000);
-        assert!(report
-            .evidence
-            .iter()
-            .any(|e| e.kind == "definition" && e.path == "Engine.java" && e.line == 2));
-        assert!(report
-            .evidence
-            .iter()
-            .any(|e| e.kind == "possible call" && e.path == "Use.java"));
-        assert!(
-            !report.missing.iter().any(|m| m.contains("Rust files")),
-            "{:?}",
-            report.missing
-        );
+            (
+                "shop.cpp",
+                "struct Engine {\n  int read() { return 1; }\n};\nstruct Other {\n  int read() { return 2; }\n};\nint a(Engine e) { return e.read(); }\nint b(Other o) { return o.read(); }\n",
+                7,
+                8,
+            ),
+            (
+                "shop.php",
+                "<?php\nclass Engine {\n  function read() { return 1; }\n}\nclass Other {\n  function read() { return 2; }\n}\nfunction a(Engine $e) { return $e->read(); }\nfunction b(Other $o) { return $o->read(); }\n",
+                8,
+                9,
+            ),
+            (
+                "Shop.kt",
+                "class Engine {\n  fun read() = 1\n}\nclass Other {\n  fun read() = 2\n}\nfun a(e: Engine) = e.read()\nfun b(o: Other) = o.read()\n",
+                7,
+                8,
+            ),
+            (
+                "shop.rb",
+                "class Engine\n  def read = 1\nend\nclass Other\n  def read = 2\nend\nEngine.new.read\nOther.new.read\n",
+                7,
+                8,
+            ),
+        ] {
+            let (root, _state, db) = project(&[(file, code)]);
+            let report = ask(&root, &db, "callers of `Engine::read`", 4000);
+            let calls = report.evidence.iter().filter(|e| e.kind == "call");
+            let lines: Vec<_> = calls.map(|e| (e.line, e.tier)).collect();
+            assert!(lines.contains(&(wanted, Some("inferred"))), "{file} {lines:?}");
+            assert!(!lines.iter().any(|(line, _)| *line == other), "{file} {lines:?}");
+        }
     }
 
     #[test]

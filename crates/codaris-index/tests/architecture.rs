@@ -469,3 +469,51 @@ fn intra_component_file_cycles_are_detected_live_verified_and_exclude_types() {
     );
     assert_eq!(types_found.file_edges, 2);
 }
+
+#[test]
+fn parts_of_every_bound_language_are_joined_by_what_their_files_name() {
+    let project = Project::new(&[
+        (
+            "stock/src/Stock.java",
+            "package stock;\npublic class Stock {\n  public int left() { return 1; }\n}\n",
+        ),
+        (
+            "stock/src/Rack.java",
+            "package stock;\npublic class Rack { Stock stock; }\n",
+        ),
+        (
+            "web/src/Page.java",
+            "package web;\nimport stock.Stock;\nclass Page { Stock stock; }\n",
+        ),
+        (
+            "web/src/Menu.java",
+            "package web;\nclass Menu { Page page; }\n",
+        ),
+        (
+            "web/src/Shown.kt",
+            "package web\nimport stock.Stock\nfun shown(stock: Stock) = stock.left()\n",
+        ),
+    ]);
+    let found = project.whole();
+    assert_eq!(arrows(&project, &found), ["web -> stock"], "{found:?}");
+}
+
+#[test]
+fn an_edit_of_a_bound_language_changes_the_map() {
+    let project = Project::new(&[
+        (
+            "stock/stock.php",
+            "<?php\nnamespace Stock;\nclass Stock {}\n",
+        ),
+        ("stock/rack.php", "<?php\nnamespace Stock;\nclass Rack {}\n"),
+        ("web/page.php", "<?php\nnamespace Web;\nclass Page {}\n"),
+        ("web/menu.php", "<?php\nnamespace Web;\nclass Menu {}\n"),
+    ]);
+    assert!(arrows(&project, &project.whole()).is_empty());
+    write(
+        project.root.path(),
+        "web/page.php",
+        "<?php\nnamespace Web;\nuse Stock\\Stock;\nclass Page { public Stock $stock; }\n",
+    );
+    assert_eq!(arrows(&project, &project.whole()), ["web -> stock"]);
+}

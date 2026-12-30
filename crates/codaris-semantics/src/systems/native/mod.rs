@@ -1163,6 +1163,17 @@ impl Index for Native {
         walk.sites
     }
 
+    fn leads(&self, file: u32, name: &[&str]) -> Vec<Id> {
+        let written = name.first().copied().unwrap_or_default();
+        let tail = written.trim_start_matches(['.', '/']);
+        let all = self.edges.get(file as usize).into_iter().flatten();
+        let mut all = all.filter(|f| {
+            let rest = self.paths[**f as usize].strip_suffix(tail);
+            rest.is_some_and(|r| r.is_empty() || r.ends_with('/'))
+        });
+        all.next().map(|f| (*f, 0)).into_iter().collect()
+    }
+
     fn replaces(&self, id: Id) -> Vec<Id> {
         self.replaces.get(&id).cloned().unwrap_or_default()
     }

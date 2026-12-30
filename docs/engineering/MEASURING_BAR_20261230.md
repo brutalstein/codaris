@@ -21,7 +21,8 @@ A change to this page after that date only fills in a result or adds a set, and 
 - *For tuning*: 351 issues of 24 projects used for 0.5.0, Multi-SWE-bench projects that are in none of the sets below, and pairs collected from PHP, Ruby and Kotlin projects.
 - *Held out, never tuned on*: SWE-bench Multilingual (299 issues, 41 projects, 9 languages), SWE-bench Lite (300, Python), Loc-Bench V1 (551, mostly Python, 164 projects).
   Projects that were also used for tuning are scored apart from those that were not (Multilingual 75, Lite 42, Loc-Bench 1). No issue of these sets is read, only scores by language.
-- Each opening of a held-out set is counted below. A choice between two versions is never made on them.
+- Lite and Loc-Bench are not new to this project: function-level scores on them were published for 0.3 and 0.4, and the older file order was fitted on three projects that are in
+  Lite (django, pytest, requests) from other questions. Multilingual was never scored. Each opening in this round is counted below. A choice between two versions is never made on them.
 
 **B, calls.** The projects and referees of the [open-projects](../../validation/results/20261230-open-projects/NOTE.md) and
 [language-engines](../../validation/results/20261230-language-engines/NOTE.md) notes. *First look* scores are the honest ones.

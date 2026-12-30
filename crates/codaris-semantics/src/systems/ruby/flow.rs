@@ -34,6 +34,12 @@ pub(super) struct State {
     late: bool,
 }
 
+impl State {
+    pub(super) fn is_empty(&self) -> bool {
+        self.bodies.is_empty()
+    }
+}
+
 /// Where an expression stands.
 pub(super) struct Env<'a> {
     at: At,

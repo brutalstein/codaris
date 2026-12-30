@@ -1,7 +1,7 @@
 # Referees for calls
 
 Each writes, for a checked-out repository, which definition every call reaches: `{"files": […], "sites": [[file, line, name, [file, line, name] | "library", …]]}`.
-`score.py` lays the answers of Codaris beside it.
+`score.py` lays the answers of Codaris beside it; `file_links.py` asks how many of the files that a file calls into the project map holds.
 
 | Language | Referee | Run |
 |---|---|---|
