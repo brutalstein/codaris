@@ -606,7 +606,7 @@ impl<const SHARP: bool> Classes<SHARP> {
         }
     }
 
-    /// The method a lambda stands for, where the interface has just one to fill in.
+    /// The method a lambda stands for: the one its interface leaves to be filled in.
     fn only_method(&self, id: Id) -> Option<Id> {
         let mut found = None;
         for one in self.line(&Ty::Own(id, Vec::new())) {
@@ -615,13 +615,15 @@ impl<const SHARP: bool> Classes<SHARP> {
                 return None;
             }
             let own = self.methods.get(&self.first(id)).into_iter().flatten();
-            for method in own.flat_map(|(_, ids)| ids) {
-                if self.func(*method).is_some_and(|f| f.marks.fixed) {
-                    continue;
-                }
-                // The nearest wins; a second one makes it no function. Defaults cannot be told apart here.
-                found = found.or(Some(*method));
-            }
+            let to_fill = own.flat_map(|(_, ids)| ids).copied().filter(|m| {
+                self.func(*m).is_some_and(|f| {
+                    // Every object has these; an interface that names them asks for nothing more.
+                    let given = matches!(&*f.name, "equals" | "hashCode" | "toString");
+                    !f.marks.fixed && !f.marks.body && !given
+                })
+            });
+            // The first as they are written, whatever order the map has them in.
+            found = to_fill.min();
             if found.is_some() {
                 break;
             }

@@ -14,6 +14,8 @@ pub(super) struct Marks {
     pub makes: bool,
     /// C#: `static R M(this T value)`.
     pub extends: bool,
+    /// Written out here: a method of an interface that has a body is not one to fill in.
+    pub body: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -618,6 +620,7 @@ impl<'a> Reader<'a> {
             private: marked(node, self.source, "private"),
             makes,
             extends: false,
+            body: field(node, "body").is_some(),
         };
         let own = generics(node, self.source);
         self.push_func(def, name, owner, own, &list, result, marks);
