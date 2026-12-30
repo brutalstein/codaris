@@ -9,6 +9,7 @@
 
 use super::closer::{self, CloserSignals};
 use super::function_weights::{ALONE, LEAVES, NODES, ROOTS};
+use super::trees::Trees;
 use super::{last_segment, saturate, squashed, stem, Query, Ranked, Ranking, FILLER};
 use crate::{camel_parts, context, report, symbols, Result};
 use rusqlite::{Connection, OptionalExtension};
@@ -828,6 +829,10 @@ pub(crate) struct Verdict {
     pub scores: Vec<f32>,
     /// Indexes of the functions, likeliest first.
     pub order: Vec<usize>,
+    /// What each function says by itself.
+    pub alone: Vec<f32>,
+    /// How many of the first got a closer look.
+    pub looked: usize,
 }
 
 /// Scores every function by itself, then the likeliest ones again after a closer look.
@@ -847,7 +852,8 @@ pub(crate) fn examined(
     let clues = Clues::read(task, &ranking.query);
     let (functions, cached_bodies) = candidates(conn, ranking, &clues)?;
     let alone = functions.iter().map(|f| dot(&f.signals, &ALONE));
-    let mut scores: Vec<f32> = alone.collect();
+    let alone: Vec<f32> = alone.collect();
+    let mut scores = alone.clone();
     let place = |i: &usize| (&functions[*i].path, functions[*i].first);
     let by = |scores: &[f32], a: &usize, b: &usize| {
         let better = scores[*b].total_cmp(&scores[*a]);
@@ -876,6 +882,8 @@ pub(crate) fn examined(
         functions,
         scores,
         order,
+        alone,
+        looked: looked.len(),
     };
     Ok((verdict, looked))
 }
@@ -884,35 +892,19 @@ fn dot(signals: &[f32], weights: &[f32]) -> f32 {
     signals.iter().zip(weights).map(|(s, w)| s * w).sum()
 }
 
-/// The sum of the small decision trees.
+const TREES: Trees = Trees {
+    roots: ROOTS,
+    nodes: NODES,
+    leaves: LEAVES,
+};
+
+/// What the trees say of a function that got a closer look.
 fn grown(alone: &FunctionSignals, closer: &CloserSignals) -> f32 {
-    let value = |feature: u8| {
-        let feature = usize::from(feature);
-        match alone.get(feature) {
-            Some(value) => *value,
-            None => closer[feature - alone.len()],
-        }
+    let value = |feature: usize| match alone.get(feature) {
+        Some(value) => *value,
+        None => closer[feature - alone.len()],
     };
-    let mut sum = 0.0;
-    for root in ROOTS {
-        let mut at = *root as usize;
-        // Every step goes to a later node, so this ends.
-        while let Some((feature, limit, low, high)) = NODES.get(at) {
-            let next = if value(*feature) <= *limit {
-                *low
-            } else {
-                *high
-            };
-            match usize::try_from(next) {
-                Ok(node) => at = node,
-                Err(_) => {
-                    sum += LEAVES[!next as usize];
-                    break;
-                }
-            }
-        }
-    }
-    sum
+    TREES.sum(value)
 }
 
 /// What speaks for a function, strongest kind of evidence first.
@@ -953,16 +945,6 @@ mod tests {
 
     #[test]
     fn every_step_of_a_tree_leads_on_or_to_a_leaf() {
-        assert!(ROOTS.iter().all(|r| usize::from(*r) < NODES.len()));
-        for (at, (feature, limit, low, high)) in NODES.iter().enumerate() {
-            assert!(usize::from(*feature) < own::ALL.len() + closer::closer::ALL.len());
-            assert!(limit.is_finite());
-            for next in [*low, *high] {
-                match usize::try_from(next) {
-                    Ok(node) => assert!(node > at && node < NODES.len()),
-                    Err(_) => assert!((!next as usize) < LEAVES.len()),
-                }
-            }
-        }
+        TREES.check(own::ALL.len() + closer::closer::ALL.len());
     }
 }

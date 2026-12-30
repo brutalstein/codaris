@@ -13,10 +13,10 @@ use std::collections::{HashMap, HashSet};
 
 /// Names the places of a list of signals, and lists the names for `fit_functions.py`.
 macro_rules! signals {
-    ($all:ident: $($name:ident),* $(,)?) => {
+    ($all:ident: $($(#[$doc:meta])* $name:ident),* $(,)?) => {
         #[allow(non_camel_case_types, clippy::upper_case_acronyms, dead_code)]
         enum Place { $($name),* }
-        $(#[allow(dead_code)] pub(crate) const $name: usize = Place::$name as usize;)*
+        $($(#[$doc])* #[allow(dead_code)] pub(crate) const $name: usize = Place::$name as usize;)*
         #[allow(dead_code)]
         pub(crate) const $all: &[&str] = &[$(stringify!($name)),*];
     };
@@ -25,10 +25,14 @@ pub(crate) use signals;
 
 mod closer;
 #[rustfmt::skip]
+mod file_weights;
+pub(crate) mod files;
+#[rustfmt::skip]
 mod function_weights;
 pub(crate) mod functions;
 pub(crate) mod links;
 pub(crate) mod regions;
+mod trees;
 
 /// Files scored per task, best lexical matches first.
 const WINDOW: usize = 256;
@@ -48,7 +52,7 @@ const REPORT_BYTES: usize = 1200;
 const CHUNK_BYTES: usize = 800;
 
 /// Signals of one candidate file, in the order of the weight tables.
-pub const SIGNALS: [&str; 22] = [
+pub const SIGNALS: [&str; 31] = [
     "text",
     "definitions",
     "coverage",
@@ -72,7 +76,18 @@ pub const SIGNALS: [&str; 22] = [
     // Reports only.
     "pointed_at",
     "title",
+    "title_definitions",
+    "title_stem",
+    "title_place",
+    "rarest",
+    "rarest_definition",
+    "compound_text",
+    "defines_rare",
+    "language_share",
+    "length",
 ];
+/// From here on the signals speak of reports alone.
+const TITLE: usize = 21;
 const LEARNED_USE: usize = 18;
 const LEARNED_PLACE: usize = 19;
 pub type Signals = [f32; SIGNALS.len()];
@@ -303,6 +318,8 @@ struct Term {
     lookup: String,
     weight: f32,
     in_title: bool,
+    /// A whole name of several words: `parse_config`.
+    compound: bool,
 }
 
 impl Term {
@@ -317,6 +334,7 @@ impl Term {
             lookup: format!("\"{}\"{star}", prefix.replace('"', "")),
             weight: 0.0,
             in_title: false,
+            compound: false,
         }
     }
 }
@@ -416,6 +434,7 @@ impl Query {
                     lookup: format!("\"{phrase}\""),
                     weight: 0.0,
                     in_title: false,
+                    compound: true,
                 };
                 add(term, *weight);
             }
@@ -742,6 +761,8 @@ struct Candidate {
     summary: Summary,
     similar: [f32; 3],
     pointed: Pointed,
+    /// Names of the report that it defines, those that few files define for more.
+    defines: f32,
 }
 
 /// What a report says about files beyond its words.
@@ -750,6 +771,7 @@ struct Reported {
     pointed: HashMap<i64, Pointed>,
     /// Files that define a name the report writes as code.
     definers: Vec<i64>,
+    defined: HashMap<i64, f32>,
 }
 
 impl Reported {
@@ -767,6 +789,9 @@ impl Reported {
             let definers = symbols::files_defining(conn, name, MAX_DEFINERS)?;
             // A name defined everywhere points nowhere.
             if definers.len() < MAX_DEFINERS {
+                for id in &definers {
+                    *found.defined.entry(*id).or_default() += 1.0 / definers.len() as f32;
+                }
                 found.definers.extend(definers);
             }
         }
@@ -890,6 +915,7 @@ fn rank_subject(
                 summary,
                 similar,
                 pointed: evidence.pointed.remove(&id).unwrap_or_default(),
+                defines: evidence.defined.remove(&id).unwrap_or_default(),
             });
         }
     }
@@ -934,6 +960,25 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             .sum()
     };
 
+    let titled = query.terms.iter().enumerate();
+    let titled = titled.fold(0_u64, |mask, (i, t)| mask | (u64::from(t.in_title) << i));
+    let title_total = query.weight(titled).max(1e-6);
+    let rarest = |counts: &[f32]| {
+        let held = query.terms.iter().zip(counts).filter(|(_, c)| **c > 0.0);
+        held.map(|(t, _)| t.weight).fold(0.0, f32::max)
+    };
+    let mut languages: HashMap<String, f32> = HashMap::new();
+    for candidate in &candidates {
+        if context::is_code_path(&candidate.path) {
+            *languages.entry(extension(&candidate.path)).or_default() += 1.0;
+        }
+    }
+    let languages_all = languages.values().sum::<f32>().max(1.0);
+    let bm25_compound = |counts: &[f32], length: f32, mean: f32| -> f32 {
+        let terms = query.terms.iter().zip(counts).filter(|(t, _)| t.compound);
+        let each = terms.map(|(t, count)| t.weight * saturate(*count, length, mean));
+        each.sum()
+    };
     let bm25_titled = |counts: &[f32], length: f32, mean: f32| -> f32 {
         query
             .terms
@@ -1052,12 +1097,37 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
             0.0,
             0.0,
             candidate.pointed.share,
-            if query.report.is_some() {
-                bm25_titled(&counts, summary.words(), mean_words)
-            } else {
-                0.0
-            },
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         ];
+        let mut signals = signals;
+        if query.report.is_some() {
+            let own = [
+                bm25_titled(&counts, summary.words(), mean_words),
+                bm25_titled(&in_outline, summary.outline_words() + 1.0, mean_outline),
+                query.weight(covered & titled) / title_total,
+                query.weight((covered | dir_mask) & titled) / title_total,
+                rarest(&counts),
+                rarest(&in_outline),
+                bm25_compound(&counts, summary.words(), mean_words),
+                candidate.defines,
+                languages
+                    .get(&extension(&candidate.path))
+                    .copied()
+                    .unwrap_or_default()
+                    / languages_all,
+                summary.words().ln_1p() / 10.0,
+            ];
+            signals[TITLE..].copy_from_slice(&own);
+        }
         ranked.push(Ranked {
             path: candidate.path,
             hash: candidate.hash,
@@ -1071,7 +1141,7 @@ fn score(query: &Query, candidates: Vec<Candidate>, dense: bool) -> Vec<Ranked> 
     // Unbounded signals become a share of the best candidate's.
     // The coverage of a question means something by itself; nobody covers a whole report.
     let shares: &[usize] = if query.report.is_some() {
-        &[0, 1, 2, 3, 5, 6, 7, 13, 14, 15, 17, 21]
+        &[0, 1, 2, 3, 5, 6, 7, 13, 14, 15, 17, 21, 22, 25, 26, 27, 28]
     } else {
         &[0, 1, 6, 7, 13, 14, 15]
     };
@@ -1164,6 +1234,12 @@ fn learn(ranked: &mut [Ranked], summaries: &[Summary]) {
         signals[LEARNED_USE] = used / others;
         signals[LEARNED_PLACE] = near.max(0.0) / others;
     }
+}
+
+fn extension(path: &str) -> String {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let last = name.rsplit_once('.').map_or("", |(_, e)| e);
+    last.to_ascii_lowercase()
 }
 
 fn directory(path: &str) -> &str {

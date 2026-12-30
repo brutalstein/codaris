@@ -1948,6 +1948,17 @@ pub fn rank_signals(database: &Path, task: &str) -> Result<Vec<(String, Vec<f32>
         .collect())
 }
 
+/// The files and the functions that compete for a report, with the signals of each, for offline fitting.
+pub type Competing = (Vec<(String, Vec<f32>)>, Vec<FunctionRow>);
+
+pub fn report_signals(database: &Path, task: &str) -> Result<Competing> {
+    let ranking = ranker::rank_report(&connect(database)?, task)?;
+    let files = ranking.files.into_iter();
+    let files = files.filter(|file| context::is_code_path(&file.path));
+    let files = files.map(|file| (file.path, file.signals.to_vec()));
+    Ok((files.collect(), function_signals(database, task)?))
+}
+
 /// One ranked file for offline fitting: its path, its signals, and its segments as first line,
 /// last line and signals.
 pub type FileSegments = (String, Vec<f32>, Vec<(usize, usize, Vec<f32>)>);

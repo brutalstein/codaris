@@ -1564,7 +1564,9 @@ fn suspects(
     report: &mut ContextReport,
     candidates: &mut Vec<Evidence>,
 ) -> Result<()> {
-    let ranking = ranker::rank_files(conn, task, false)?;
+    let mut ranking = ranker::rank_files(conn, task, false)?;
+    let verdict = ranker::functions::ranked(conn, &ranking, task)?;
+    ranker::files::settle(&mut ranking, &verdict);
     report.identifiers.clear();
     report.scope = "admitted indexed files; BLAKE3 verified when read; files the report most likely concerns, ranked by its words, names, paths and trace; `named` files are in the report itself; suspects, not a confirmed cause";
     report.truncated = ranking.truncated || ranking.files.len() > MAX_SUSPECTS;
@@ -1591,7 +1593,7 @@ fn suspects(
     }
     // The list says where to look; most of the budget is for what is there.
     let room = Some(report.budget_tokens * SHARE_OF_FUNCTIONS / 100);
-    let found = locate::located(root, database, conn, &ranking, task, MAX_FUNCTIONS, room)?;
+    let found = locate::located(root, database, &verdict, MAX_FUNCTIONS, room)?;
     report.stale_results_discarded += found.stale_results_discarded;
     report.suspects = found.functions;
     // One more file is worth more once the likeliest one has been shown at some length.

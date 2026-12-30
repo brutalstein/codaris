@@ -20,6 +20,8 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ### Changed
 
+- The files of a report are ordered by what they and their likeliest functions say, learned from real issues in eleven languages. On 846 issues of 66 other
+  projects `codaris context` puts a changed file first in 70.9 % (66.2 % before), at the same speed.
 - Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
 - Calls inside Java lambdas get the same answer on every run.
 

@@ -70,7 +70,8 @@ pub fn locate(project: &Path, report: &str, limit: usize) -> Result<Located> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let ranking = ranker::rank_report(&conn, report)?;
-    located(project, &database, &conn, &ranking, report, limit, None)
+    let verdict = functions::ranked(&conn, &ranking, report)?;
+    located(project, &database, &verdict, limit, None)
 }
 
 /// A function that a question in plain words may be about, with the file's hash when it was indexed.
@@ -137,14 +138,11 @@ pub fn estimated_tokens(text: &str) -> usize {
 pub(crate) fn located(
     project: &Path,
     database: &Path,
-    conn: &Connection,
-    ranking: &ranker::Ranking,
-    report: &str,
+    verdict: &functions::Verdict,
     limit: usize,
     room: Option<usize>,
 ) -> Result<Located> {
     let root = project.canonicalize()?;
-    let verdict = functions::ranked(conn, ranking, report)?;
     let best = verdict.order.first().map_or(0.0, |i| verdict.scores[*i]);
     let mut files: Vec<&str> = verdict.functions.iter().map(|f| f.path.as_str()).collect();
     files.sort_unstable();
@@ -377,7 +375,8 @@ mod tests {
         synchronize_into(root, &database).expect("index");
         let conn = crate::connect(&database).expect("connect");
         let ranking = ranker::rank_report(&conn, report).expect("rank");
-        located(root, &database, &conn, &ranking, report, 10, None).expect("located")
+        let verdict = functions::ranked(&conn, &ranking, report).expect("verdict");
+        located(root, &database, &verdict, 10, None).expect("located")
     }
 
     #[test]
@@ -429,8 +428,8 @@ mod tests {
         .expect("write");
         let conn = crate::connect(&database).expect("connect");
         let ranking = ranker::rank_report(&conn, REPORT).expect("rank");
-        let found =
-            located(root.path(), &database, &conn, &ranking, REPORT, 10, None).expect("located");
+        let verdict = functions::ranked(&conn, &ranking, REPORT).expect("verdict");
+        let found = located(root.path(), &database, &verdict, 10, None).expect("located");
         assert!(found.functions.iter().all(|f| f.path != "app/store.py"));
         assert!(found.stale_results_discarded > 0);
     }

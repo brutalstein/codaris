@@ -127,7 +127,7 @@ language family defines outside any class. For JavaScript, TypeScript and Python
 its package; elsewhere a one-word name counts only where it is imported, and a lower-case one only where it is called.
 Copies live in `%LOCALAPPDATA%/Codaris/repos/<owner>/<name>` (`codaris-core/src/library.rs`), indexes where all others do.
 
-The ranker is a linear model over 22 signals, two of them for reports only (`pointed_at`, the share of the report's
+The ranker is a linear model over 22 signals (nine more are only read by `ranker/files.rs`), two of them for reports only (`pointed_at`, the share of the report's
 places that lead to a file, and `title`): text and definition-name relevance,
 term coverage, file and directory names, the best passages, defined names, and test,
 vendored or auxiliary paths. Two are learned per question from the eight best files of a
@@ -155,6 +155,8 @@ For a report, functions compete as well as files. Each step adds to the one befo
 | `ranker/functions.rs` | Collects the functions of the likeliest files and what speaks for each; computes both orders |
 | `ranker/closer.rs` | Reads the 100 leading functions once more: which part of the report meets which part of them |
 | `ranker/function_weights.rs` | Fitted weights and small trees, written by `validation/harness/fit_functions.py`. Refit after changing a signal |
+| `ranker/files.rs` | Orders the files of a report again, now that the functions of each are ranked: small trees over the signals of the file and what its functions say. Fitted by `validation/harness/fit_files.py` on 4,318 issues of 1,806 projects in eleven languages |
+| `ranker/trees.rs` | Walks the tables of small trees that both use |
 | `locate.rs` | Checks hashes, words the reasons, adds relations and open questions; ends the list of an answer with a budget |
 | `ranker/links.rs` | Resolves what the listed functions use with `codaris-semantics`, within a fixed number of steps. It does not change the order |
 
