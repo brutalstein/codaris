@@ -1,0 +1,399 @@
+{
+ "PHP": {
+  "Seldaek_monolog": {
+   "revision": "b68d165f6e9fe355967ea5d59da48cb0985b25bd",
+   "calls": 3843,
+   "first_look_f1": null,
+   "precision": 99.5,
+   "recall": 99.8,
+   "f1": 99.7,
+   "counts": {
+    "own": 3843,
+    "right": 3836,
+    "wide": 0,
+    "declared": 2795,
+    "lib": 2295,
+    "lib right": 2115,
+    "lib said own": 18,
+    "unknown": 6,
+    "wrong": 1
+   }
+  },
+  "guzzle_guzzle": {
+   "revision": "69dc6662a952afe802faaf64798b6c3da5697fda",
+   "calls": 8483,
+   "first_look_f1": null,
+   "precision": 97.8,
+   "recall": 99.9,
+   "f1": 98.8,
+   "counts": {
+    "own": 8483,
+    "right": 8475,
+    "wide": 1,
+    "lib": 4114,
+    "lib right": 3841,
+    "declared": 12771,
+    "lib said own": 190,
+    "unknown": 8
+   }
+  },
+  "composer_composer": {
+   "revision": "8784e72c2c422c0ebb52d46609a6f4caebc766b1",
+   "calls": 20730,
+   "first_look_f1": 97.7,
+   "precision": 99.1,
+   "recall": 98.9,
+   "f1": 99.0,
+   "counts": {
+    "ambiguous": 110,
+    "own": 20730,
+    "right": 20496,
+    "wide": 120,
+    "lib": 8869,
+    "lib right": 8683,
+    "declared": 12069,
+    "wrong": 162,
+    "unknown": 61,
+    "lib said own": 26,
+    "said external": 11
+   }
+  },
+  "twigphp_Twig": {
+   "revision": "97de01a947855d7f2d0a5b6aa171389a231fd71a",
+   "calls": 10528,
+   "first_look_f1": 99.2,
+   "precision": 99.9,
+   "recall": 99.0,
+   "f1": 99.4,
+   "counts": {
+    "ambiguous": 1,
+    "own": 10528,
+    "right": 10423,
+    "wide": 1,
+    "lib": 2919,
+    "lib right": 2855,
+    "declared": 3475,
+    "lib said own": 4,
+    "unknown": 84,
+    "no site": 7,
+    "said external": 7,
+    "wrong": 7
+   }
+  },
+  "nikic_PHP-Parser": {
+   "revision": "de4244d3d60edae5f385335541c455da9335fefd",
+   "calls": 4192,
+   "first_look_f1": 98.8,
+   "precision": 98.2,
+   "recall": 99.6,
+   "f1": 98.9,
+   "counts": {
+    "ambiguous": 1,
+    "own": 4192,
+    "right": 4176,
+    "wide": 4,
+    "lib": 967,
+    "lib right": 878,
+    "lib said own": 78,
+    "declared": 1827,
+    "unknown": 16
+   }
+  },
+  "slimphp_Slim": {
+   "revision": "ac00f5b242be32668e39e11c72cf301b97bec331",
+   "calls": 1633,
+   "first_look_f1": 100.0,
+   "precision": 99.9,
+   "recall": 99.9,
+   "f1": 99.9,
+   "counts": {
+    "declared": 3567,
+    "own": 1633,
+    "right": 1632,
+    "wide": 2,
+    "lib": 560,
+    "lib right": 515,
+    "lib said own": 1,
+    "wrong": 1
+   }
+  }
+ },
+ "Kotlin": {
+  "square_moshi": {
+   "revision": "fda59acd68a0fc884c16f659fcaa899d67d3e7ec",
+   "calls": 1914,
+   "first_look_f1": null,
+   "precision": 99.2,
+   "recall": 98.9,
+   "f1": 99.0,
+   "counts": {
+    "own": 1914,
+    "right": 1892,
+    "wide": 25,
+    "lib": 1163,
+    "lib right": 1098,
+    "wrong": 6,
+    "unknown": 15,
+    "said external": 1,
+    "lib said own": 9
+   }
+  },
+  "detekt_detekt": {
+   "revision": "889f2c1df136c0ebddc2ebc39cb660c559b919e3",
+   "calls": 14811,
+   "first_look_f1": null,
+   "precision": 99.8,
+   "recall": 99.1,
+   "f1": 99.5,
+   "counts": {
+    "lib": 10045,
+    "lib right": 9680,
+    "own": 14811,
+    "right": 14683,
+    "wide": 18,
+    "no site": 1,
+    "said external": 40,
+    "wrong": 17,
+    "lib said own": 6,
+    "unknown": 70
+   }
+  },
+  "square_okhttp": {
+   "revision": "003f3f7f0ee98d3c135fcf0c21b4d57c7d3e5d75",
+   "calls": 29132,
+   "first_look_f1": 86.5,
+   "precision": 99.9,
+   "recall": 99.2,
+   "f1": 99.5,
+   "counts": {
+    "own": 29132,
+    "right": 28885,
+    "wide": 98,
+    "lib": 4771,
+    "lib right": 4515,
+    "unknown": 126,
+    "said external": 112,
+    "wrong": 8,
+    "lib said own": 35,
+    "no site": 1
+   }
+  },
+  "InsertKoinIO_koin": {
+   "revision": "992804d6198c38d23115a558eb062ec73b66a948",
+   "calls": 12479,
+   "first_look_f1": 85.2,
+   "precision": 99.2,
+   "recall": 98.8,
+   "f1": 99.0,
+   "counts": {
+    "lib": 1096,
+    "lib right": 1010,
+    "own": 12479,
+    "right": 12334,
+    "wide": 414,
+    "wrong": 100,
+    "unknown": 35,
+    "said external": 9,
+    "no site": 1,
+    "lib said own": 1
+   }
+  },
+  "pinterest_ktlint": {
+   "revision": "798fe29c8d85a37b4c6bcbac92b83ab90e9191e1",
+   "calls": 10661,
+   "first_look_f1": 98.5,
+   "precision": 100.0,
+   "recall": 97.5,
+   "f1": 98.7,
+   "counts": {
+    "lib": 7142,
+    "lib right": 6822,
+    "own": 10661,
+    "right": 10394,
+    "wide": 2,
+    "said external": 27,
+    "unknown": 153,
+    "no site": 86,
+    "wrong": 1
+   }
+  },
+  "JetBrains_Exposed": {
+   "revision": "6e282810f94495f863b75f51dc0dcd9d56a32573",
+   "calls": 48200,
+   "first_look_f1": 96.3,
+   "precision": 98.8,
+   "recall": 94.6,
+   "f1": 96.7,
+   "counts": {
+    "lib": 16305,
+    "lib right": 13475,
+    "own": 48200,
+    "right": 45596,
+    "wide": 3334,
+    "said external": 549,
+    "unknown": 1582,
+    "wrong": 451,
+    "lib said own": 97,
+    "no site": 22
+   }
+  }
+ },
+ "Ruby": {
+  "ruby_rake": {
+   "revision": "09a299d8f43047b7685a65e1862163a23581346a",
+   "calls": 2830,
+   "first_look_f1": null,
+   "precision": 99.0,
+   "recall": 93.0,
+   "f1": 95.9,
+   "counts": {
+    "not written": 2083,
+    "lib": 4251,
+    "lib right": 2832,
+    "own": 2830,
+    "right": 2633,
+    "wide": 56,
+    "lib accessor": 503,
+    "unknown": 23,
+    "wrong": 13,
+    "no site": 54,
+    "said external": 107,
+    "run-time": 6,
+    "lib said own": 14
+   }
+  },
+  "ruby_rdoc": {
+   "revision": "c8b29449aefdc36ee634f2e79679089fe768d3e9",
+   "calls": 11788,
+   "first_look_f1": null,
+   "precision": 98.8,
+   "recall": 95.9,
+   "f1": 97.3,
+   "counts": {
+    "not written": 9393,
+    "lib": 16266,
+    "lib right": 8081,
+    "own": 11788,
+    "right": 11299,
+    "wide": 539,
+    "lib said own": 121,
+    "lib accessor": 3824,
+    "unknown": 248,
+    "no site": 66,
+    "run-time": 66,
+    "said external": 163,
+    "wrong": 12
+   }
+  },
+  "ruby_rexml": {
+   "revision": "baef63a3d43ea26c7c954c94096fdcf1b6ed7fb4",
+   "calls": 3986,
+   "first_look_f1": 86.4,
+   "precision": 94.8,
+   "recall": 92.7,
+   "f1": 93.7,
+   "counts": {
+    "not written": 2918,
+    "lib": 5280,
+    "lib right": 2713,
+    "own": 3986,
+    "right": 3695,
+    "wide": 309,
+    "lib said own": 196,
+    "lib accessor": 497,
+    "run-time": 34,
+    "no site": 167,
+    "said external": 48,
+    "unknown": 69,
+    "wrong": 7
+   }
+  },
+  "ruby_csv": {
+   "revision": "b391479e02159cebf9dffa409c2f28f0c871a015",
+   "calls": 1762,
+   "first_look_f1": 93.8,
+   "precision": 97.6,
+   "recall": 96.0,
+   "f1": 96.8,
+   "counts": {
+    "not written": 1805,
+    "lib": 3448,
+    "lib right": 2365,
+    "own": 1762,
+    "right": 1691,
+    "no site": 65,
+    "wide": 122,
+    "lib accessor": 54,
+    "lib said own": 42,
+    "unknown": 5,
+    "said external": 1
+   }
+  },
+  "minitest_minitest": {
+   "revision": "80ec90bbd9ccf1485da8959f743bf0b55eb2b19d",
+   "calls": 2078,
+   "first_look_f1": 77.7,
+   "precision": 95.7,
+   "recall": 73.2,
+   "f1": 83.0,
+   "counts": {
+    "not written": 2196,
+    "lib": 2268,
+    "lib right": 982,
+    "lib accessor": 372,
+    "own": 2078,
+    "right": 1522,
+    "wide": 7,
+    "no site": 50,
+    "unknown": 320,
+    "lib said own": 58,
+    "said external": 175,
+    "run-time": 5,
+    "wrong": 11
+   }
+  },
+  "rack_rack": {
+   "revision": "9ea4721aa55ca62e02f2083ffa1e3a1a2cea730e",
+   "calls": 5842,
+   "first_look_f1": 90.7,
+   "precision": 95.6,
+   "recall": 90.7,
+   "f1": 93.1,
+   "counts": {
+    "not written": 2750,
+    "lib": 10401,
+    "lib right": 7140,
+    "own": 5842,
+    "right": 5297,
+    "wide": 168,
+    "lib accessor": 397,
+    "no site": 154,
+    "wrong": 145,
+    "lib said own": 99,
+    "said external": 120,
+    "unknown": 126,
+    "run-time": 7
+   }
+  },
+  "ruby_optparse": {
+   "revision": "cb930f4543708caa427653bba07fb5315142fe38",
+   "calls": 692,
+   "first_look_f1": 90.8,
+   "precision": 100.0,
+   "recall": 88.2,
+   "f1": 93.7,
+   "counts": {
+    "not written": 549,
+    "lib": 1058,
+    "lib right": 751,
+    "own": 692,
+    "right": 610,
+    "wide": 1,
+    "lib accessor": 31,
+    "unknown": 76,
+    "no site": 6,
+    "run-time": 1
+   }
+  }
+ }
+}

@@ -88,7 +88,7 @@ impl Source for Indexed {
     }
 }
 
-/// The Rust, Go, Java, C#, C and C++ files of the same index, with the build files that name their packages.
+/// The Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby files of the same index, with the build files that name their packages.
 struct SystemsFiles {
     files: BTreeMap<String, String>,
     index: Rc<Indexed>,
@@ -151,7 +151,7 @@ struct Engine {
     db_id: Option<DbIdentity>,
     source: Rc<Indexed>,
     program: Program,
-    /// Rust, Go, Java, C#, C and C++. Read with the first question about them; `None` in `current` until they fit the index again.
+    /// Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby. Read with the first question about them; `None` in `current` until they fit the index again.
     systems: Systems,
     current: Option<Rc<SystemsFiles>>,
     assisted: bool,
@@ -293,7 +293,7 @@ pub fn ask<T: Send + 'static>(
     })
 }
 
-/// Runs a question about Rust, Go, Java, C#, C and C++ against the current index.
+/// Runs a question about Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby against the current index.
 pub fn ask_systems<T: Send + 'static>(
     project: &Path,
     database: &Path,

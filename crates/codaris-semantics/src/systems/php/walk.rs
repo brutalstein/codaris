@@ -847,7 +847,7 @@ impl<'a> Walk<'a> {
                     Use::Call,
                 );
                 let to: Vec<Id> = maker.into_iter().collect();
-                self.call(&to, &[made.clone()], list);
+                self.call(&to, std::slice::from_ref(made), list);
                 Ty::Own(*id, args.clone())
             }
             Ty::Any(all) => {

@@ -56,7 +56,7 @@ All tools are exposed over standard JSON-RPC stdio:
 - `codaris_context` — small task-focused source excerpts, marked `anthropic/alwaysLoad`.
 - `codaris_search` — lexical FTS5 code/file discovery with definition-first ranking.
 - `codaris_find_symbol` — exact cached Tree-sitter definitions.
-- `codaris_symbols` — syntax definitions for one indexed file (9 languages).
+- `codaris_symbols` — syntax definitions for one indexed file (12 languages).
 - `codaris_trace` — callers, callees, references, implementations, impact, and call paths in TypeScript, JavaScript, and Python, bound by static analysis and labelled `inferred`, `possible`, or `unresolved`.
 - `codaris_architecture` — inferred project components, packages, interfaces, entry points, and verified import edges.
 - `codaris_investigate` — multi-hop chains between definitions (or plain-language questions) with hash-checked step evidence.

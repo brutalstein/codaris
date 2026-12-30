@@ -296,7 +296,7 @@ Live comparison of 2026-12-28 against the same sessions without hooks
 
 ## Not done
 
-- Typed relationships beyond TypeScript, JavaScript, Python, Rust, Go, Java, C#, C and C++. The first three are bound to definitions and were checked against compilers on 32 held-out
+- Typed relationships beyond TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby. The first three are bound to definitions and were checked against compilers on 32 held-out
   repositories ([results](../validation/results/20261225-semantic-relations/NOTE.md)); the others were checked against rust-analyzer, gopls, javac, Roslyn and clang
   ([BENCHMARKS](BENCHMARKS.md)). `codaris_investigate` follows only calls in them.
 - Windows 10, and a remote (non-loopback) SMB file server.

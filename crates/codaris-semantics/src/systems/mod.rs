@@ -1,4 +1,4 @@
-//! Which function does this call reach, for Rust, Go, Java, C#, C and C++: from source alone, without a compiler or a build.
+//! Which function does this call reach, for Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby: from source alone, without a compiler or a build.
 //!
 //! What every file declares is read once and kept while the file stays the same. The calls inside a file are bound when a
 //! question needs them. A call whose receiver could not be worked out stays `Unresolved`: it is never matched by name.
@@ -7,6 +7,7 @@ mod classes;
 mod go;
 mod native;
 mod php;
+mod ruby;
 mod rust;
 
 use crate::project::Source;
@@ -124,6 +125,7 @@ engines! {
     /// C and C++, which share headers.
     Native native: native::Native = ["c", "cpp"];
     Php php: php::Php = ["php"];
+    Ruby ruby: ruby::Ruby = ["ruby"];
 }
 
 /// A definition: its file, and its place among the definitions of that file.

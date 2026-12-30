@@ -8,6 +8,17 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 
 ## [Unreleased]
 
+### Added
+
+- **PHP, Kotlin and Ruby**: definitions, `codaris trace`, `codaris_trace` and file impact, bound from source without a build; Kotlin and Java name each other.
+  F1, call by call: PHP 98.8–99.9 (PHPStan), Kotlin 96.7–99.5 (Kotlin compiler), Ruby 83.0–97.3 (Ruby itself, while the projects' tests run), 19 projects.
+  On a project not seen before the first run gave 97.7–100, 85.2–98.5 and 77.7–93.8: [note](validation/results/20261230-language-engines/NOTE.md).
+
+### Changed
+
+- Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
+- Calls inside Java lambdas get the same answer on every run.
+
 ## [0.5.0] — 2026-12-30
 
 An index that no longer breaks, projects found when the client starts Codaris elsewhere, and call tracing for Java, C#, C and C++.

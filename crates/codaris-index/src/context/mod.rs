@@ -511,7 +511,7 @@ fn owner_scope(
     }))
 }
 
-const BOUND_SCOPE: &str = "admitted indexed files; BLAKE3 verified when read; supported TypeScript, JavaScript, Python, Rust, Go, Java, C#, C and C++ uses are bound by static analysis where available (`possible`: not decided); other evidence is name matching, not type-resolved";
+const BOUND_SCOPE: &str = "admitted indexed files; BLAKE3 verified when read; supported TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby uses are bound by static analysis where available (`possible`: not decided); other evidence is name matching, not type-resolved";
 
 /// How a Rust code line relates to `scope.owner`'s `identifier`, best
 /// occurrence first.

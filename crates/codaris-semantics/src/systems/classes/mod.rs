@@ -67,6 +67,9 @@ struct Methods {
     unknown: bool,
 }
 
+/// `typealias` of a package, by name: file, place.
+type Aliases = HashMap<Arc<str>, (u32, u32)>;
+
 #[derive(Default)]
 pub(super) struct Classes<const SHARP: bool> {
     files: Vec<Arc<Decl>>,
@@ -93,7 +96,7 @@ pub(super) struct Classes<const SHARP: bool> {
     /// Kotlin: what stands outside all classes, and other names of types, by package.
     free: HashMap<Arc<str>, HashMap<Arc<str>, Vec<Id>>>,
     facades: HashMap<Arc<str>, Vec<Id>>,
-    aliases: HashMap<Arc<str>, HashMap<Arc<str>, (u32, u32)>>,
+    aliases: HashMap<Arc<str>, Aliases>,
     companions: HashMap<Id, Id>,
     /// Names of extensions, and of all that stands outside classes.
     extending: HashSet<Arc<str>>,

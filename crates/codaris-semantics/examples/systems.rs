@@ -89,12 +89,16 @@ fn main() {
                 let from = usage
                     .from
                     .map_or((path.clone(), 0, 0), |f| systems.place(f));
-                let to = usage.to.iter().map(|to| {
-                    let (path, line, end) = systems.place(*to);
+                let written = |to| {
+                    let (path, line, end) = systems.place(to);
                     format!("{path}:{line}:{end}")
-                });
+                };
+                let to = usage.to.iter().map(|to| written(*to));
+                // Methods that can run instead of the one that is named.
+                let instead = usage.to.iter().flat_map(|to| systems.replaced_by(*to));
+                let instead = instead.map(written).collect::<Vec<_>>().join(",");
                 println!(
-                    "{path}\t{}\t{}\t{:?}\t{}\t{}:{}",
+                    "{path}\t{}\t{}\t{:?}\t{}\t{}:{}\t{instead}",
                     usage.line,
                     usage.name,
                     usage.bound,

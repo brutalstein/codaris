@@ -295,8 +295,8 @@ fn file_impact_works_without_an_imported_snapshot() {
     let report = impact(root, Path::new("app/limits.py"), 1, 8).expect("impact");
     assert_eq!(report.hits[0].path, "app/user.py");
     // A language without native analysis still says that nothing was imported.
-    write(root, "lib.rb", "class F\nend\n");
-    assert!(impact(root, Path::new("lib.rb"), 1, 8).is_err());
+    write(root, "lib.sh", "f() {\n  :\n}\n");
+    assert!(impact(root, Path::new("lib.sh"), 1, 8).is_err());
     write(
         root,
         "Shop.java",

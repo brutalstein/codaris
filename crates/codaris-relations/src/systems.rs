@@ -1,4 +1,4 @@
-//! `trace` for Rust, Go, Java, C#, C and C++: the same questions, answered by `codaris_semantics::systems`.
+//! `trace` for Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby: the same questions, answered by `codaris_semantics::systems`.
 //!
 //! A call bound to a trait or interface method is `possible` for the methods that implement it. A call whose receiver
 //! could not be worked out is `unresolved`; it is counted, and never taken for a caller because of its name.

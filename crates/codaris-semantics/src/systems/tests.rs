@@ -1,4 +1,4 @@
-//! What a call is bound to in Rust, Go, Java, C#, C and C++, and what is left open.
+//! What a call is bound to in Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby, and what is left open.
 
 use super::*;
 

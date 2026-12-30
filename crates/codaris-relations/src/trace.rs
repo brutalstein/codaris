@@ -1,5 +1,5 @@
 //! Callers, callees, implementations, impact and call paths of one definition, for TypeScript, JavaScript and Python;
-//! `systems` answers for Rust, Go, Java, C#, C and C++.
+//! `systems` answers for Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby.
 //!
 //! Every relationship is worked out from source that was just checked against its hash, so there is no graph that could
 //! be out of date. With `compiled`, an imported SCIP or LSP snapshot is asked first, for files whose hash it still has.
@@ -226,7 +226,7 @@ pub fn trace_in_db(project: &Path, index: &Path, question: &Question) -> Result<
     }
     if answer.definitions.is_empty() {
         answer.notes.insert(0, format!(
-            "no function, method, class or type named `{}` in TypeScript, JavaScript, Python, Rust, Go, Java, C#, C or C++; for variables and other languages: codaris_context",
+            "no function, method, class or type named `{}` in TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP or Ruby; for variables and other languages: codaris_context",
             question.symbol
         ));
     }

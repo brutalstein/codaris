@@ -233,6 +233,12 @@ answered none. As a first look, on projects whose errors nobody had read: jackso
 On 351 issues of 24 projects `codaris locate` names a file of the fix first in 67.2% (63.2% before; BM25 36.8%).
 Everything, losses too: [20261230-open-projects](../validation/results/20261230-open-projects/NOTE.md).
 
+### PHP, Kotlin and Ruby (Linux)
+
+Call by call on 19 open projects, against PHPStan, the Kotlin compiler and Ruby's own `TracePoint` while the projects' tests run: F1 98.8–99.9 (PHP), 96.7–99.5 (Kotlin)
+and 83.0–97.3 (Ruby). As a first look, before any miss was read: PHP 97.7–100, Kotlin 85.2–98.5, Ruby 77.7–93.8. Ruby is judged only where tests run, and
+code that Ruby writes as text is not followed. Table, dropped ideas and limits: [20261230-language-engines](../validation/results/20261230-language-engines/NOTE.md).
+
 ---
 
 ### Historical follow-up: Rust macro inference and Linux commit retrieval
@@ -244,6 +250,6 @@ A separate v0.4.0 Linux commit-retrieval campaign reports 799 historical commits
 ## Remaining Honest Weak Spots (Next Benchmark Cycle Targets)
 
 1. **Single-query `codaris_trace(callers)` p99 spikes on ultra-high-fan-in methods** (`xstate` `types.ts:2631` `3,848 ms`; `fastapi` `routing.py:3178` `1,136 ms`) vs. pre-materialized graph stores (`Repowise` `0.4 ms`, `codebase-memory-mcp` `31 ms`).
-2. **Typed call-graph coverage beyond TS/JS/Python** and, since the change above, Rust/Go and Java, C#, C and C++ (0.5.0): other languages rely on heuristic `codaris_context` or imported SCIP snapshots.
+2. **Typed call-graph coverage beyond TS/JS/Python** and, since the change above, Rust/Go and Java, Kotlin, C#, C, C++, PHP and Ruby (0.5.0): other languages rely on heuristic `codaris_context` or imported SCIP snapshots.
 3. **Cold CLI `codaris search` p50 (`139 ms`) & `fastapi` disk size (`49 MB`)** vs. stateless `ripgrep` (`45 ms`, `0 MB`) and `ctags` (`9.3 MB`).
 4. **4,000-token `codaris_context` File/Hunk Recall tradeoff** (`0.686 / 0.332` vs. `Semble` `0.848 / 0.373`) — future work can append compact file-path/symbol headers for secondary candidates without sacrificing the `500–2,000`-token hunk-precision breakthrough.

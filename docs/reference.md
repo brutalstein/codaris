@@ -10,7 +10,7 @@ Measured claims and their verdicts: [EVIDENCE.md](EVIDENCE.md).
 - Claude Code & Codex native plugin works directly with **official `claude` / `codex`** (no `codaris claude` required): on-demand navigation/project-map/impact/maintenance skills and **15 MCP tools** (`codaris_context` discoverable upfront, `codaris_search`, `codaris_find_symbol`, `codaris_symbols`, `codaris_trace`, `codaris_investigate`, `codaris_architecture`, `codaris_impact`, `codaris_graph_symbol`, `codaris_blast_radius`, `codaris_refresh_semantic`, `codaris_capabilities`, `codaris_overview`, `codaris_rank`, `codaris_benchmark`). Self-contained SHA-256-checksummed release archives for all three OSes and a cross-platform source marketplace are available.
 - Task-oriented context (`codaris context <task>`, MCP `codaris_context`): for a named identifier, its definition, every call site with the enclosing function, or its tests; for a named file, its definitions; otherwise a text search over the task words. Intent words are recognised in English and Turkish. A report with a coverage line and no truncation lists every code occurrence of the name; this claim is checked against `git grep` by `validation/harness/coverage_check.py`.
 - Definition-first retrieval: queries matching a defined identifier (`GitignoreBuilder`, `gitignore builder`, `gitignore_builder`) return the definition first; other queries use SQLite FTS5 with camelCase-aware terms, ranked by query-term coverage, same-line co-occurrence and BM25. Every returned hit is source-hash verified; excerpts mask common credential shapes.
-- Persisted Tree-sitter definitions with language-aware extraction for **9 languages**: Rust, Python, TypeScript/TSX, JavaScript/JSX, C, C++, Go, Java, and C#.
+- Persisted Tree-sitter definitions with language-aware extraction for **12 languages**: Rust, Python, TypeScript/TSX, JavaScript/JSX, C, C++, Go, Java, Kotlin, C#, PHP and Ruby.
 - Native cross-platform filesystem watcher (`ReadDirectoryChangesW` on Windows, `FSEvents` on macOS, excluded-dir-aware `inotify` on Linux) and incremental refresh of indexed files, with conservative full-scan fallbacks.
 - Explicit SCIP protobuf imports and mergeable, captured LSP symbol-reference evidence. Neither launches an LSP server.
 - Reverse file-impact lookup using source-backed semantic references; indirect impacts are only *potential*.
@@ -34,14 +34,17 @@ All admitted UTF-8 files receive lexical indexing. Syntax extraction, source bin
 | Java | Yes | No; folder parts only | Partial static packages, types, generics, overloads | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
 | C# | Yes | No; folder parts only | Partial static namespaces, types, extension methods, overloads; `#if` groups as written first where they do not parse together | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
 | C, C++ | Yes | No; folder parts only | Partial static includes, namespaces, types, templates by name, overloads; macros are not expanded | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
+| Kotlin | Yes | No; folder parts only | Partial static packages, types, generics, extensions, overloads, unwritten types; together with Java | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
+| PHP | Yes | No; folder parts only | Partial static namespaces, traits, types from declarations and PHPDoc | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
+| Ruby | Yes | No; folder parts only | Partial static modules and mixins, types from the values that flow through the project; code written as text is not followed | Yes, with uncertainty | Explicit endpoints, calls and possible dispatch only | Yes | Optional imported SCIP/LSP |
 | Vue, Svelte, Astro | No general syntax adapter | Embedded script imports only | No | No | No | No | Optional imported SCIP/LSP |
-| PHP, Kotlin, Swift, Ruby, Dart, Lua, SQL, shell, PowerShell, HTML/CSS, other text | No general syntax adapter | No; folder parts only | No | No | No | No | Optional imported SCIP/LSP |
+| Swift, Dart, Lua, SQL, shell, PowerShell, HTML/CSS, other text | No general syntax adapter | No; folder parts only | No | No | No | No | Optional imported SCIP/LSP |
 
 Imported evidence is only as trustworthy as the supplied snapshot and its source hashes. Native binding was compared with compilers on open repositories: [BENCHMARKS](BENCHMARKS.md) has the numbers and where it falls short. A missing edge never proves two definitions are independent.
 
 ## Claude Code & Codex native plugin (no `codaris claude` required)
 
-Codaris runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static relationships in TS/JS/Python, Rust, Go, Java, C#, C and C++, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Codaris evidence is missing or incomplete.
+Codaris runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static relationships in TS/JS/Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Codaris evidence is missing or incomplete.
 
 **Recommended evaluation:** obtain the SHA-256-verified `codaris-claude-plugin.zip` artifact from a successful Windows CI run, extract its `codaris-plugin` directory, then run the official `claude --plugin-dir "C:\\Tools\\codaris-plugin"` in any repository. This artifact includes `bin/codaris.exe`; it does **not** download or install binaries at runtime.
 
@@ -124,7 +127,7 @@ definitions are left out, so a missing link proves nothing.
 | `codaris-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, linear ranker, optional local embeddings, architecture recovery, and task context engine |
 | `codaris-syntax` | Bounded 9-language Tree-sitter definition extraction and local Rust receiver hints |
 | `codaris-watch` | Native cross-platform filesystem watcher (Windows/macOS/Linux) and incremental refresh |
-| `codaris-semantics` | Demand-driven static binder for TypeScript, JavaScript, Python, Rust, Go, Java, C#, C and C++: scopes, imports, project settings, light types |
+| `codaris-semantics` | Demand-driven static binder for TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby: scopes, imports, project settings, light types |
 | `codaris-relations` | Static trace/investigate graphs, SCIP protobuf and captured-LSP reference evidence, reverse file impact |
 | `codaris-mcp` | Modular JSON-RPC stdio server (`transport`, `schema`, `tools`, `lib`) exposing 15 bounded tools |
 | `codaris-cli` | Cross-platform `codaris` executable, CLI subcommands, `codaris look`, `codaris hook`, official Claude launcher |
@@ -297,7 +300,7 @@ name resolution. Optional imported SCIP/LSP evidence remains a separate facility
 
 ## Relationships: who calls what
 
-TypeScript, JavaScript, Python, Rust, Go, Java, C#, C and C++. No compiler, language server or installed package is needed, and no project code runs.
+TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby. No compiler, language server or installed package is needed, and no project code runs.
 
 ```powershell
 codaris trace callers Store.save
@@ -308,7 +311,7 @@ codaris trace impact save --depth 3
 codaris trace path main save
 ```
 
-A symbol is a name, `Owner.name` or `path:line`; in Rust also `Owner::name` and `module::name`. In Rust, Go, Java, C#, C and C++ calls and functions handed
+A symbol is a name, `Owner.name` or `path:line`; in Rust also `Owner::name` and `module::name`. In Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby calls and functions handed
 over as values are bound, mentions of types and constants are not. `--limit` (40 by default, at most 5,000) bounds the rows, `--depth` (at most 8) the steps, and
 `--json` adds the hash of every cited file. The MCP tool is `codaris_trace`.
 
@@ -349,7 +352,7 @@ Accuracy: [validation/results/20261226-architecture](../validation/results/20261
 
 ## Investigating: how is A connected to B
 
-Rust, Go, Java, C#, C and C++ support explicit endpoints for static call paths and possible dispatch. The answer remains marked incomplete; plain-word endpoint discovery and other step kinds are not supported for these languages. Manifest-backed caller context uses the source binder where a target can be identified; unbound matches remain uncertain.
+Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby support explicit endpoints for static call paths and possible dispatch. The answer remains marked incomplete; plain-word endpoint discovery and other step kinds are not supported for these languages. Manifest-backed caller context uses the source binder where a target can be identified; unbound matches remain uncertain.
 
 ```powershell
 codaris investigate --from handle_request --to Store.save
