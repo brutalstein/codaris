@@ -128,7 +128,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     to.line,
                     to.end_line,
                     to.name,
-                    "inferred"
+                    "inferred",
+                    link.from.as_ref().map(|f| &f.name),
+                    link.from.as_ref().map(|f| f.end_line)
                 ]));
             }
         }

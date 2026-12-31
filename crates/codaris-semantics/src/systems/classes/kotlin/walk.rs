@@ -3,7 +3,7 @@
 use super::super::super::{
     arc, field, kids, line, text, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH,
 };
-use super::super::{library as jvm, missing, outside, At, Classes, Methods, Named};
+use super::super::{is_outside, library as jvm, missing, outside, At, Classes, Methods, Named};
 use super::read::{bare, child, has_token, is_type, number, operator, params, written, Reader};
 use super::{library, LAMBDA, LAST};
 use std::collections::HashMap;
@@ -945,7 +945,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         for one in self.all.line(on) {
             if let Ty::Ext(..) = &one {
                 let item = jvm::items(&one);
-                if item.is_known() && item != outside() {
+                if item.is_known() && !is_outside(&item) {
                     return item;
                 }
             }
@@ -1232,7 +1232,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
     }
 
     fn extension_value(&self, on: &Ty, name: &str) -> Ty {
-        if !on.is_known() || *on == outside() {
+        if !on.is_known() || is_outside(on) {
             return Ty::Unknown;
         }
         let name = format!("={name}");
@@ -1733,7 +1733,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 self.lambdas(&given, &[], &[], 0);
                 return self.invoked(name, &ty, &given);
             }
-            if on.is_known() && on != outside() {
+            if on.is_known() && !is_outside(&on) {
                 let picked = self.extensions(&on, word, &given.types, &given.names);
                 if !picked.is_empty() {
                     return self.finish(name, picked, Some(&on), given, &explicit);
@@ -1850,7 +1850,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         // What every value or number has of its own goes before an extension.
         let has = matches!((on, word), (_, "toString" | "hashCode" | "equals"))
             || matches!(on, Ty::Ext(kind, _) if jvm::is_basic(kind) && library::of_numbers(word));
-        let picked = match on.is_known() && *on != outside() {
+        let picked = match on.is_known() && !is_outside(on) {
             _ if has => Vec::new(),
             true => self.extensions(on, word, &given.types, &given.names),
             false => self.imported_extension(word, &given),

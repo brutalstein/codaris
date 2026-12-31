@@ -3,6 +3,7 @@
 //!
 //! A call bound to a method that others override is known for that method; `replaced_by` says what can run in its place.
 
+mod choose;
 mod kotlin;
 mod library;
 mod read;
@@ -88,7 +89,11 @@ pub(super) struct Classes<const SHARP: bool> {
     outer: HashMap<Id, Id>,
     /// Names of all types, to tell a library's from one that was not found.
     known: HashSet<Arc<str>>,
+    /// C#: types whose name no other has, for a namespace that the project file brings in and no source does.
+    alone: HashMap<Arc<str>, Id>,
     everywhere: Vec<Import>,
+    /// Namespaces that some file names in a `using`.
+    used: HashSet<Arc<str>>,
     methods: HashMap<Id, HashMap<Arc<str>, Vec<Id>>>,
     above: HashMap<Id, Vec<Ty>>,
     below: HashMap<Id, Vec<Id>>,
@@ -295,13 +300,35 @@ impl<const SHARP: bool> Classes<SHARP> {
         if let Some(found) = self.qualified(path, depth) {
             return found;
         }
+        if let Some(id) = self.alone.get(name) {
+            return self.walk_in(*id, rest, depth);
+        }
         // The name of a type of the project that is not in reach here is a riddle, not a library's.
         // Kotlin says where each name comes from, or it is one that needs no import.
-        let strict = decl.kotlin;
+        let strict = decl.kotlin || !SHARP && path.len() == 1 && library::everywhere(name);
         match !strict && path.last().is_some_and(|last| self.known.contains(last)) {
             true => Named::Unknown,
             false => Named::Outside,
         }
+    }
+
+    /// Whether the extension methods of a class can be called here: its namespace is around, or a `using` names it. One that no file at all names
+    /// comes in through the project file.
+    fn reached(&self, func: Id, at: At, around: &[Arc<str>]) -> bool {
+        let Some(space) = self.holder(func).and_then(|h| self.ty(h)).map(|t| &t.space) else {
+            return true;
+        };
+        let decl = self.files.get(at.file as usize);
+        let own = decl.iter().flat_map(|d| &d.imports);
+        around.contains(space)
+            || !self.used.contains(space)
+            || own.chain(&self.everywhere).any(|i| {
+                let named = space_of(&i.path);
+                // `using static` names the class itself.
+                named == *space || i.fixed && named.starts_with(&**space)
+                    // `using Inner;` inside `namespace Outer`.
+                    || space.ends_with(&*named)
+            })
     }
 
     /// The packages whose types need no import: its own, and in C# those around it.
@@ -343,7 +370,9 @@ impl<const SHARP: bool> Classes<SHARP> {
                     if let Some(known) = names.get(name) {
                         return known.clone();
                     }
-                    if matches!(&**name, "[]" | "fun" | "fun@") || library::is_basic(name) {
+                    if matches!(&**name, "[]" | "fun" | "fun@" | library::BOXED)
+                        || library::is_basic(name)
+                    {
                         return Ty::Ext(name.clone(), args.iter().map(one).collect());
                     }
                 }
@@ -364,6 +393,9 @@ impl<const SHARP: bool> Classes<SHARP> {
                 match found {
                     Named::Own(id) => Ty::Own(id, args()),
                     Named::Outside => match path.last() {
+                        Some(last) if !SHARP && library::boxes(last) && !self.kotlin(at.file) => {
+                            Ty::ext(read::plain(last), vec![Ty::ext(library::BOXED, Vec::new())])
+                        }
                         Some(last) => Ty::Ext(arc(read::plain(last)), args()),
                         None => Ty::Unknown,
                     },
@@ -381,6 +413,10 @@ impl<const SHARP: bool> Classes<SHARP> {
             }
             _ => Ty::Unknown,
         }
+    }
+
+    fn kotlin(&self, file: u32) -> bool {
+        self.files.get(file as usize).is_some_and(|d| d.kotlin)
     }
 
     /// Type parameters as they are inside what declares them.
@@ -565,6 +601,30 @@ impl<const SHARP: bool> Classes<SHARP> {
     fn fits(&self, given: &Ty, wanted: &Ty) -> Option<u32> {
         match (given, wanted) {
             (Ty::Unknown, _) | (_, Ty::Unknown) => Some(0),
+            (Ty::Ext(null, _), Ty::Ext(name, args)) if &**null == NULL => {
+                let value = library::is_basic(name) && !matches!(&**name, "string" | "object")
+                    || SHARP && library::is_closed(name);
+                (!value || library::is_boxed(args)).then_some(1)
+            }
+            (Ty::Ext(null, _), _) if &**null == NULL => Some(1),
+            (Ty::Ext(any, hint), wanted) if &**any == "?" => {
+                let name = match wanted {
+                    Ty::Ext(name, _) => name.clone(),
+                    Ty::Own(id, _) => self.ty(*id).map_or(any.clone(), |t| t.name.clone()),
+                    _ => return Some(0),
+                };
+                let said = hint.first().map_or("", |h| match h {
+                    Ty::Ext(name, _) => name,
+                    _ => "",
+                });
+                Some(match &*name {
+                    _ if said.is_empty() => u32::from(&*name == "object"),
+                    name if name == said => 3,
+                    name if last_word(name) == last_word(said) => 2,
+                    "object" => 1,
+                    _ => 0,
+                })
+            }
             (Ty::Ext(name, args), _) if &**name == kotlin::LAMBDA => {
                 self.stands_for(args.len(), wanted)
             }
@@ -599,6 +659,9 @@ impl<const SHARP: bool> Classes<SHARP> {
                 if &**name == "object" {
                     return Some(1);
                 }
+                if library::is_closed(name) || library::handed(name, &[]).is_some() && SHARP {
+                    return None;
+                }
                 let line = self.line(given);
                 if line.iter().any(|t| matches!(t, Ty::Ext(n, _) if n == name)) {
                     return Some(3);
@@ -607,11 +670,20 @@ impl<const SHARP: bool> Classes<SHARP> {
                 let open = line.iter().any(|t| matches!(t, Ty::Ext(..) | Ty::Unknown));
                 (open && !library::is_basic(name)).then_some(0)
             }
-            (Ty::Ext(name, _), Ty::Own(..)) => {
-                // The library knows nothing of the project's types.
-                (&**name == "?").then_some(0)
-            }
+            // The library knows nothing of the project's types.
+            (Ty::Ext(..), Ty::Own(..)) => None,
             (Ty::Ext(a, left), Ty::Ext(b, right)) => {
+                let (boxed, asked) = (library::is_boxed(left), library::is_boxed(right));
+                if boxed != asked {
+                    // `int?` has to be unpacked by hand in C#; a value is packed only where nothing takes it as it is.
+                    return match boxed {
+                        true if SHARP && library::is_basic(b) && &**b != "object" => None,
+                        _ if a == b => Some(2),
+                        _ => {
+                            library::converts(a, b).map(|n| n.saturating_sub(u32::from(asked) * 2))
+                        }
+                    };
+                }
                 if a == b {
                     let inner = left.iter().zip(right).map(|(l, r)| self.fits(l, r));
                     return match &**a {
@@ -630,7 +702,22 @@ impl<const SHARP: bool> Classes<SHARP> {
                             None
                         }
                         "[]" => inner.min().unwrap_or(Some(4)).map(|n| n.min(4)),
-                        _ => Some(4),
+                        _ if left == right => Some(4),
+                        // `Func<int>` is no `Func<int, string>`; `Action` comes in one type to each number of arguments.
+                        _ if left.len() != right.len()
+                            && (SHARP || library::handed(a, left).is_some())
+                            && (!left.is_empty()
+                                || SHARP && library::handed(a, left).is_some())
+                            && (!right.is_empty() || SHARP) =>
+                        {
+                            None
+                        }
+                        _ => {
+                            let apart = left.iter().zip(right).any(|(l, r)| {
+                                self.fits(l, r).is_none() && self.fits(r, l).is_none()
+                            });
+                            (!apart).then_some(3)
+                        }
                     };
                 }
                 library::converts(a, b)
@@ -642,7 +729,14 @@ impl<const SHARP: bool> Classes<SHARP> {
             (Ty::Fn(params, _), Ty::Ext(name, args)) => {
                 let asked = library::handed(name, args);
                 match asked {
-                    Some(asked) => (asked.len() == params.len()).then_some(3),
+                    Some(asked) => {
+                        let same = asked.len() == params.len();
+                        // `(string text) => …`
+                        let said = params.iter().zip(&asked).all(|(given, asked)| {
+                            !given.is_known() || self.fits(asked, given).is_some()
+                        });
+                        (same && said).then_some(3)
+                    }
                     None => (!library::is_basic(name) || &**name == "object").then_some(0),
                 }
             }
@@ -674,72 +768,6 @@ impl<const SHARP: bool> Classes<SHARP> {
             }
         }
         found
-    }
-
-    /// The parameter an argument is for: the one it names, or the next in line.
-    /// `skip` parameters are filled already: the receiver of a C# extension method.
-    fn place(func: &Func, name: Option<&str>, index: usize, skip: usize) -> Option<usize> {
-        match name {
-            // Behind the brackets: `each(3) { … }`.
-            Some(kotlin::LAST) => func.params.len().checked_sub(1).filter(|at| *at >= skip),
-            Some(name) => func.names.iter().position(|n| &**n == name),
-            None => Some(index + skip),
-        }
-    }
-
-    /// Picks among methods of one name by the arguments given.
-    fn pick(
-        &self,
-        found: Vec<(Id, Names)>,
-        args: &[Ty],
-        called: &[Option<&str>],
-        skip: usize,
-    ) -> Vec<(Id, Names)> {
-        if found.len() > MAX_ALIKE {
-            return Vec::new();
-        }
-        let count = args.len();
-        let mut best: Vec<(Id, Names)> = Vec::new();
-        let mut most = 0;
-        for (id, names) in found {
-            let Some(func) = self.func(id) else { continue };
-            let room = func.params.len().saturating_sub(skip);
-            if count < func.least || count > room && !func.open {
-                continue;
-            }
-            let mut names = names;
-            for (name, _) in &func.generics {
-                names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
-            }
-            let mut score = Some(0);
-            for (index, given) in args.iter().enumerate() {
-                let called = called.get(index).copied().flatten();
-                let Some(place) = Self::place(func, called, index, skip) else {
-                    score = None;
-                    break;
-                };
-                let wanted = match called.is_some() && func.behind > 0 {
-                    true => self.whole(id, place, &names),
-                    false => self.param(id, place, &names),
-                };
-                let direct = self.fits(given, &wanted);
-                // `T... rest` given the array whole.
-                let array = matches!(given, Ty::Ext(n, _) if &**n == "[]");
-                let whole = func.open && array && count == room && place + 1 == func.params.len();
-                let whole = whole.then(|| self.fits(given, &self.whole(id, place, &names)));
-                score = score.zip(direct.max(whole.flatten())).map(|(a, b)| a + b);
-            }
-            let Some(score) = score else { continue };
-            // Fixed parameters before `T...`, and all given before defaults.
-            let score = score * 4 + u32::from(!func.open) * 2 + u32::from(room == count);
-            if best.is_empty() || score > most {
-                most = score;
-                best = vec![(id, names)];
-            } else if score == most {
-                best.push((id, names));
-            }
-        }
-        best
     }
 
     /// The result of a call, with type parameters worked out from the arguments.
@@ -930,6 +958,24 @@ fn outside() -> Ty {
     Ty::ext("?", Vec::new())
 }
 
+fn is_outside(ty: &Ty) -> bool {
+    matches!(ty, Ty::Ext(name, _) if &**name == "?")
+}
+
+/// A value of a library whose type its name suggests: `JsonToken.END` is likely a `JsonToken`, `reader.nextToken()` some token.
+fn hinted(name: &str) -> Ty {
+    Ty::ext("?", vec![Ty::ext(name, Vec::new())])
+}
+
+/// `null`, where it is written as an argument.
+const NULL: &str = "null@";
+
+/// The last word of a name in humps: `Token` of `nextToken`.
+fn last_word(name: &str) -> &str {
+    let at = name.rfind(|c: char| c.is_ascii_uppercase()).unwrap_or(0);
+    &name[at..]
+}
+
 impl<const SHARP: bool> Index for Classes<SHARP> {
     type Decl = Decl;
 
@@ -957,6 +1003,10 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
             let file = file as u32;
             own.everywhere
                 .extend(decl.imports.iter().filter(|i| i.everywhere).cloned());
+            if SHARP {
+                let used = decl.imports.iter().map(|i| space_of(&i.path));
+                own.used.extend(used);
+            }
             for (position, ty) in decl.types.iter().enumerate() {
                 let id = (file, ty.def);
                 own.types.insert(id, position as u32);
@@ -995,6 +1045,19 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
                 None => own.spaces.entry(space).or_default(),
             };
             types.entry(name).or_insert(id);
+        }
+        if SHARP {
+            let mut several = HashSet::new();
+            for (name, id) in own.spaces.values().flatten() {
+                if own
+                    .alone
+                    .insert(name.clone(), *id)
+                    .is_some_and(|o| o != *id)
+                {
+                    several.insert(name.clone());
+                }
+            }
+            own.alone.retain(|name, _| !several.contains(name));
         }
         for (file, decl) in files.iter().enumerate() {
             for func in &decl.funcs {

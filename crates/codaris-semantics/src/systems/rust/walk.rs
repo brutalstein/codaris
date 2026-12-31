@@ -3,7 +3,7 @@
 use super::super::{field, kids, unify, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH};
 use super::library::{ext, fill, is_holder, is_list, is_map, number, Asked};
 use super::names::{site, word, Around, Found, Method, Rust, Space};
-use super::{expand, macros, tree, written, Fields, Reader, Shape};
+use super::{expand, macros, tree, written, By, Fields, Form, List, Reader, Shape};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tree_sitter::Node;
@@ -18,6 +18,7 @@ const MAX_NESTED: u32 = MAX_DEPTH - 60;
 struct Local {
     ty: Ty,
     func: Option<u32>,
+    form: Option<Form>,
 }
 
 pub(super) struct Walk<'a> {
@@ -138,7 +139,93 @@ impl<'a> Walk<'a> {
 
     fn bind(&mut self, name: &'a str, ty: Ty) {
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name, Local { ty, func: None });
+            let form = None;
+            scope.insert(
+                name,
+                Local {
+                    ty,
+                    func: None,
+                    form,
+                },
+            );
+        }
+    }
+
+    /// Keeps what the type of a new name is written as.
+    fn shape(&mut self, pattern: Node, form: Option<Form>) {
+        let name = match pattern.kind() {
+            "mut_pattern" => pattern.named_child(pattern.named_child_count().saturating_sub(1)),
+            _ => Some(pattern),
+        };
+        let Some(name) = name.filter(|n| n.kind() == "identifier") else {
+            return;
+        };
+        let name = self.text(name);
+        if let Some(local) = self.scopes.last_mut().and_then(|s| s.get_mut(name)) {
+            local.form = form;
+        }
+    }
+
+    /// What the type of a value would be written as, where that is plain to see.
+    fn form(&self, node: Node) -> Option<Form> {
+        let named = |held| Form {
+            held,
+            ..Form::default()
+        };
+        match node.kind() {
+            "identifier" => self.local(self.text(node))?.form,
+            "parenthesized_expression" => self.form(node.named_child(0)?),
+            "array_expression" => {
+                // The name of `vec![…]` is written over with blanks for the parser.
+                let before = self.plain.get(..node.start_byte()).unwrap_or("");
+                let list = match before.trim_end().ends_with("vec!") {
+                    true => List::Named,
+                    false => List::Array,
+                };
+                Some(Form {
+                    list,
+                    ..Form::default()
+                })
+            }
+            "reference_expression" => {
+                let inner = self.form(field(node, "value")?)?;
+                let changes = kids(node).iter().any(|n| n.kind() == "mutable_specifier");
+                let held = if changes { By::Mut } else { By::Shared };
+                (inner.held == By::Value).then_some(Form { held, ..inner })
+            }
+            "macro_invocation" => {
+                let name = field(node, "macro").map(|m| self.text(m));
+                matches!(name, Some("vec" | "format")).then(|| named(By::Value))
+            }
+            "struct_expression" => Some(named(By::Value)),
+            "call_expression" => {
+                let called = field(node, "function")?;
+                let method = field(called, "field").map(|f| self.text(f));
+                if called.kind() == "identifier" && self.macros.contains(&called.start_byte()) {
+                    let made = matches!(self.text(called), "vec" | "format");
+                    return made.then(|| named(By::Value));
+                }
+                match (called.kind(), method) {
+                    ("field_expression", Some("clone")) => {
+                        let inner = self.form(field(called, "value")?)?;
+                        Some(Form {
+                            held: By::Value,
+                            ..inner
+                        })
+                    }
+                    ("field_expression", Some("to_vec" | "collect" | "to_owned" | "to_string")) => {
+                        Some(named(By::Value))
+                    }
+                    // `Vec::new()`, `Tape::with_length(3)`
+                    ("scoped_identifier", _) => {
+                        let last = field(called, "name").map(|n| self.text(n))?;
+                        (last == "new" || last.starts_with("with_") || last.starts_with("from"))
+                            .then(|| named(By::Value))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
         }
     }
 
@@ -209,7 +296,15 @@ impl<'a> Walk<'a> {
             let name = field(*one, "name").map(|n| self.text(n));
             if let (Some(name), Some(_), Some(scope)) = (name, def, self.scopes.last_mut()) {
                 let ty = Ty::Unknown;
-                scope.insert(name, Local { ty, func: def });
+                let form = None;
+                scope.insert(
+                    name,
+                    Local {
+                        ty,
+                        func: def,
+                        form,
+                    },
+                );
             }
         }
         let mut last = Ty::Tuple(Vec::new());
@@ -248,6 +343,16 @@ impl<'a> Walk<'a> {
         }
         if let Some(this) = self.around.this.clone() {
             self.bind("self", this);
+            let itself = def.and_then(|def| self.rust.form_of_self((self.file, def)));
+            if let Some(local) = self.scopes.last_mut().and_then(|s| s.get_mut("self")) {
+                local.form = itself.filter(|_| {
+                    let all = field(node, "parameters").map(kids).unwrap_or_default();
+                    let first = all
+                        .first()
+                        .map_or("", |n| self.plain.get(n.byte_range()).unwrap_or(""));
+                    matches!(first.trim_start_matches("mut "), "self")
+                });
+            }
         }
         for one in field(node, "parameters").map(kids).unwrap_or_default() {
             // `self: Pin<&mut Self>`
@@ -259,6 +364,7 @@ impl<'a> Walk<'a> {
             if let Some(pattern) = field(one, "pattern").filter(|p| p.kind() != "self") {
                 let ty = self.type_at(field(one, "type"));
                 self.pattern(pattern, &ty);
+                self.shape(pattern, Some(Form::of(field(one, "type"))));
             }
         }
         self.returns = self.type_at(field(node, "return_type"));
@@ -750,6 +856,11 @@ impl<'a> Walk<'a> {
                 if let Some(pattern) = field(node, "pattern") {
                     // `Vec<_>` says less than what is on the right.
                     self.pattern(pattern, &fill(own, &found));
+                    let form = match field(node, "type") {
+                        Some(ty) => Some(Form::of(Some(ty))),
+                        None => value.and_then(|v| self.form(v)),
+                    };
+                    self.shape(pattern, form);
                 }
                 Ty::Unknown
             }
@@ -1114,7 +1225,12 @@ impl<'a> Walk<'a> {
             args = Some(types);
         }
         match found {
-            Callee::Funcs(ids, mut this) => {
+            Callee::Funcs(mut ids, mut this) => {
+                // `<&[T]>::read(tape)`
+                let on = field(callee, "path").filter(|p| p.kind() == "bracketed_type");
+                if let Some(on) = on.and_then(|p| p.named_child(0)).filter(|_| ids.len() > 1) {
+                    ids = self.rust.reached(ids, Form::of(Some(on)));
+                }
                 let first = ids[0];
                 self.site(name_node, name, ids, Bound::Known, Use::Call);
                 let args = args.unwrap_or_else(|| {
@@ -1279,7 +1395,12 @@ impl<'a> Walk<'a> {
             return made;
         }
         match found {
-            Method::Known(ids, on) => {
+            Method::Known(mut ids, on) => {
+                if ids.len() > 1 {
+                    if let Some(form) = self.form(value) {
+                        ids = self.rust.reached(ids, form);
+                    }
+                }
                 let first = ids[0];
                 self.site(name_node, name, ids, Bound::Known, Use::Call);
                 let args = args.unwrap_or_else(|| {

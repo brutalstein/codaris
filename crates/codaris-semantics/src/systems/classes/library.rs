@@ -34,8 +34,118 @@ const CLOSED: &[&str] = &[
     "UUID",
 ];
 
+/// `DateTime`, `Guid`: nothing extends them.
+pub(super) fn is_closed(name: &str) -> bool {
+    CLOSED.contains(&name)
+}
+
 pub(super) fn is_basic(name: &str) -> bool {
     BASIC.contains(&name)
+}
+
+/// Marks a number that may be missing: `Integer` beside `int`, `int?` in C#. It stands where a type argument would.
+pub(super) const BOXED: &str = "boxed@";
+
+pub(super) fn is_boxed(args: &[Ty]) -> bool {
+    matches!(args, [Ty::Ext(name, _)] if &**name == BOXED)
+}
+
+/// Java's names of the types that stand for basic ones.
+pub(super) fn boxes(name: &str) -> bool {
+    matches!(
+        name,
+        "Boolean" | "Integer" | "Character" | "Long" | "Double" | "Float" | "Short" | "Byte"
+    )
+}
+
+/// Java's types that need no import, where one with the same name inside another class would be written with that class.
+pub(super) fn everywhere(name: &str) -> bool {
+    boxes(name)
+        || matches!(
+            name,
+            "String"
+                | "Object"
+                | "Class"
+                | "Math"
+                | "System"
+                | "Thread"
+                | "Number"
+                | "Iterable"
+                | "Runnable"
+                | "Exception"
+                | "RuntimeException"
+        )
+}
+
+/// Library types whose constants and makers give the type itself: `TimeSpan.FromSeconds(3)`, `Instant.now()`, `Double.NaN`.
+fn makes_itself(holder: &str, name: &str) -> bool {
+    let number = NUMBERS.contains(&holder);
+    match name {
+        "MAX_VALUE" | "MIN_VALUE" | "MaxValue" | "MinValue" | "NaN" | "POSITIVE_INFINITY"
+        | "NEGATIVE_INFINITY" | "PositiveInfinity" | "NegativeInfinity" | "Epsilon"
+        | "MIN_NORMAL" => number || CLOSED.contains(&holder),
+        "Zero" | "One" | "MinusOne" | "ZERO" | "ONE" | "TWO" | "TEN" | "Empty" | "Now"
+        | "UtcNow" | "Today" | "NewGuid" | "now" | "randomUUID" | "fromString" | "valueOf"
+        | "between" | "Parse" | "parse" | "ParseExact" => {
+            number || CLOSED.contains(&holder) || matches!(holder, "BigDecimal" | "BigInteger")
+        }
+        "None" => holder == "CancellationToken",
+        name => {
+            let made =
+                name.starts_with("From") || name.starts_with("of") || name.starts_with("Add");
+            made && matches!(
+                holder,
+                "TimeSpan"
+                    | "DateTime"
+                    | "DateTimeOffset"
+                    | "Duration"
+                    | "Instant"
+                    | "LocalDate"
+                    | "LocalDateTime"
+                    | "Optional"
+            ) && holder != "Optional"
+        }
+    }
+}
+
+/// `MemoryStream` is a `Stream`, `ArrayList` a `List`, `Dictionary` an `IDictionary`: libraries name a type after what it is.
+fn kind_of(given: &str, wanted: &str) -> bool {
+    let bare = |name: &str| {
+        let interface = name.strip_prefix('I');
+        let interface = interface.filter(|n| n.starts_with(|c: char| c.is_ascii_uppercase()));
+        interface.map_or_else(|| name.to_owned(), str::to_owned)
+    };
+    let (given, wanted) = (bare(given), bare(wanted));
+    if wanted.len() < 3 {
+        return false;
+    }
+    if given == "Class" {
+        return matches!(
+            &*wanted,
+            "Type" | "GenericDeclaration" | "AnnotatedElement" | "Serializable"
+        );
+    }
+    let above = match &*given {
+        "StreamReader" | "StringReader" if wanted == "TextReader" => true,
+        "StreamWriter" | "StringWriter" if wanted == "TextWriter" => true,
+        _ => matches!(&*wanted, "Throwable") && given.ends_with("Exception"),
+    };
+    above || given.ends_with(&wanted)
+}
+
+/// The type of `a + b`: the wider number, and at least an `int`.
+pub(super) fn wider(left: Ty, right: Ty) -> Ty {
+    let rank = |ty: &Ty| match ty {
+        Ty::Ext(name, _) => NUMBERS.iter().position(|n| **n == **name),
+        _ => None,
+    };
+    match (rank(&left), rank(&right)) {
+        (Some(a), Some(b)) => {
+            let int = NUMBERS.iter().position(|n| *n == "int").unwrap_or(0);
+            Ty::ext(NUMBERS[a.max(b).max(int)], Vec::new())
+        }
+        _ => left.or(|| right),
+    }
 }
 
 /// Can a library value of one type be given where another is asked for? `None` where it cannot.
@@ -46,10 +156,21 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
     if wanted == "object" {
         return Some(1);
     }
+    // `java.lang.reflect.Type` is what a class is, and little else.
+    if wanted == "Type" {
+        return (given == "Class" || given.ends_with("Type")).then_some(2);
+    }
+    if wanted == "Appendable" {
+        let writes = ["Writer", "PrintStream", "Builder", "Buffer", "Appendable"];
+        return writes.iter().any(|w| given.ends_with(w)).then_some(2);
+    }
     let rank = |name: &str| NUMBERS.iter().position(|n| *n == name);
     match (rank(given), rank(wanted)) {
         // The nearest wider number wins.
-        (Some(a), Some(b)) => return (a < b).then(|| 3 - u32::from(b - a > 2)),
+        (Some(a), Some(b)) => {
+            // A character is a number, and no number a character without a cast.
+            return (a < b && wanted != "char").then(|| 3 - u32::from(b - a > 2));
+        }
         (Some(_), None) if is_basic(wanted) => return None,
         (None, Some(_)) if is_basic(given) => return None,
         (Some(_), None) => {
@@ -72,6 +193,8 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
     match (given, wanted) {
         ("string", other) => text(other).then_some(1),
         ("bool", _) | (_, "string" | "bool" | "void") => None,
+        ("Class", other) if !kind_of(given, other) => None,
+        ("Type", _) if !matches!(wanted, "MemberInfo" | "Type") => None,
         ("[]", other) => {
             let holds = matches!(
                 other,
@@ -91,7 +214,8 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
         (_, "[]") => None,
         // Nothing extends these, so only one of them can be given.
         (_, other) if CLOSED.contains(&other) => None,
-        // Which library type extends which is not known here.
+        (given, wanted) if kind_of(given, wanted) => Some(3),
+        // Which other library type extends which is not known here.
         _ => Some(0),
     }
 }
@@ -281,6 +405,14 @@ pub(super) fn handed_back(name: &Arc<str>, args: &[Ty]) -> Option<Ty> {
     }
 }
 
+/// Function types without a result.
+pub(super) fn gives_nothing(name: &str) -> bool {
+    matches!(
+        name,
+        "Action" | "Runnable" | "Consumer" | "BiConsumer" | "IntConsumer" | "ThreadStart"
+    )
+}
+
 /// What a lambda given to a library's method receives.
 pub(super) fn receives(on: &Ty, method: &str) -> Vec<Ty> {
     let Ty::Ext(name, args) = on else {
@@ -322,9 +454,101 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
             }
         }
     }
+    if method == "getClass" && given.is_empty() {
+        return Ty::ext("Class", vec![on.clone()]);
+    }
     let Ty::Ext(name, args) = on else {
         return Ty::Unknown;
     };
+    if makes_itself(name, method) {
+        return Ty::ext(name, Vec::new());
+    }
+    match (&**name, method) {
+        ("Optional", "isPresent" | "isEmpty") => return Ty::ext("bool", Vec::new()),
+        ("Optional", "orElse" | "orElseThrow" | "orElseGet") => return first(args),
+        ("OptionalInt", "getAsInt" | "orElse" | "orElseThrow") => {
+            return Ty::ext("int", Vec::new())
+        }
+        ("OptionalLong", "getAsLong" | "orElse" | "orElseThrow") => {
+            return Ty::ext("long", Vec::new())
+        }
+        ("OptionalDouble", "getAsDouble" | "orElse" | "orElseThrow") => {
+            return Ty::ext("double", Vec::new())
+        }
+        ("OptionalInt" | "OptionalLong" | "OptionalDouble", "isPresent" | "isEmpty") => {
+            return Ty::ext("bool", Vec::new())
+        }
+        (_, "toString" | "ToString") => return Ty::ext("string", Vec::new()),
+        (
+            "string",
+            "repeat" | "replace" | "replaceAll" | "replaceFirst" | "substring" | "trim" | "strip"
+            | "concat" | "format" | "join" | "valueOf" | "toLowerCase" | "toUpperCase" | "intern"
+            | "Replace" | "Substring" | "Trim" | "Format" | "Join" | "Concat" | "ToLower"
+            | "ToUpper" | "ToLowerInvariant" | "ToUpperInvariant" | "Insert" | "PadLeft"
+            | "PadRight" | "TrimEnd" | "TrimStart" | "Remove",
+        ) => return on.clone(),
+        ("string" | "StringBuilder", "charAt") => return Ty::ext("char", Vec::new()),
+        (
+            "string" | "StringBuilder",
+            "length"
+            | "indexOf"
+            | "lastIndexOf"
+            | "IndexOf"
+            | "LastIndexOf"
+            | "compareToIgnoreCase",
+        ) => return Ty::ext("int", Vec::new()),
+        (
+            "string",
+            "equals" | "isEmpty" | "startsWith" | "endsWith" | "contains" | "StartsWith"
+            | "EndsWith" | "Contains" | "Equals" | "matches",
+        ) => return Ty::ext("bool", Vec::new()),
+        ("string", "toCharArray" | "ToCharArray") => {
+            return Ty::ext("[]", vec![Ty::ext("char", Vec::new())])
+        }
+        ("Set" | "List", "of" | "copyOf") | ("EnumSet", _)
+            if !given.is_empty() || matches!(method, "of" | "noneOf") =>
+        {
+            let item = given
+                .first()
+                .filter(|_| &**name != "EnumSet")
+                .cloned()
+                .unwrap_or(Ty::Unknown);
+            return Ty::ext(name, vec![item]);
+        }
+        ("Map", "of" | "ofEntries" | "copyOf") => {
+            return Ty::ext("Map", vec![Ty::Unknown, Ty::Unknown])
+        }
+        ("Arrays", "asList") => {
+            return Ty::ext("List", vec![given.first().cloned().unwrap_or(Ty::Unknown)])
+        }
+        ("Convert", to) if to.starts_with("To") => {
+            let made = match &to[2..] {
+                "Int32" => "int",
+                "Int64" => "long",
+                "Double" => "double",
+                "Decimal" => "decimal",
+                "Boolean" => "bool",
+                "String" | "Base64String" => "string",
+                "Byte" => "byte",
+                "Char" => "char",
+                "Single" => "float",
+                "Int16" => "short",
+                "DateTime" => "DateTime",
+                _ => return opaque(on),
+            };
+            return Ty::ext(made, Vec::new());
+        }
+        ("Task", "Delay" | "WhenAll" | "Yield") => return Ty::ext("Task", Vec::new()),
+        ("string", "getBytes") => return Ty::ext("[]", vec![Ty::ext("byte", Vec::new())]),
+        ("Class", "forName") => return Ty::ext("Class", vec![Ty::Unknown]),
+        ("int", "parseInt" | "intValue") => return Ty::ext("int", Vec::new()),
+        (_, "intValue" | "hashCode" | "GetHashCode" | "compareTo" | "CompareTo") => {
+            return Ty::ext("int", Vec::new())
+        }
+        (_, "longValue") | ("long", "parseLong") => return Ty::ext("long", Vec::new()),
+        (_, "doubleValue") | ("double", "parseDouble") => return Ty::ext("double", Vec::new()),
+        _ => {}
+    }
     if &**name == "Class" && method == "cast" {
         return first(args);
     }
@@ -474,7 +698,16 @@ pub(super) fn field(on: &Ty, name: &str) -> Ty {
     let Ty::Ext(holder, args) = on else {
         return Ty::Unknown;
     };
+    if makes_itself(holder, name) {
+        return Ty::ext(holder, Vec::new());
+    }
     match (&**holder, name) {
+        (holder, "TYPE") if is_basic(holder) => Ty::ext("Class", Vec::new()),
+        ("string", "Empty") => on.clone(),
+        ("CancellationTokenSource", "Token") => Ty::ext("CancellationToken", Vec::new()),
+        ("TimeSpan" | "DateTime", "Ticks") => Ty::ext("long", Vec::new()),
+        ("TimeSpan", name) if name.starts_with("Total") => Ty::ext("double", Vec::new()),
+        ("Task" | "ValueTask", "CompletedTask") => Ty::ext(holder, Vec::new()),
         ("Entry" | "KeyValuePair" | "IGrouping", "Key") => first(args),
         ("Entry" | "KeyValuePair", "Value") => last(args),
         ("Task" | "ValueTask", "Result")

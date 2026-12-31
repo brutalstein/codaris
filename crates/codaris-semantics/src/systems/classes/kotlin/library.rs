@@ -2,7 +2,7 @@
 //! and those of collections. The rest is the library of Java's.
 
 use super::super::super::Ty;
-use super::super::{library, outside};
+use super::super::{is_outside, library, outside};
 
 fn ext(name: &str, args: Vec<Ty>) -> Ty {
     Ty::ext(name, args)
@@ -288,7 +288,7 @@ pub(super) fn call(on: &Ty, name: &str, given: &[Ty], back: Option<&Ty>) -> Ty {
 
 fn java(on: &Ty, name: &str, given: &[Ty], back: Option<&Ty>) -> Ty {
     match library::call(on, name, given, back) {
-        Ty::Unknown if *on == outside() => outside(),
+        Ty::Unknown if is_outside(on) => outside(),
         ty => ty,
     }
 }

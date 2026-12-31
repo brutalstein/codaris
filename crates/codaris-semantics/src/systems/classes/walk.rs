@@ -3,8 +3,11 @@
 use super::super::{
     arc, field, kids, line, text, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH,
 };
+use super::choose::Back;
 use super::read::{dotted, params, plain, written, Reader, TYPES};
-use super::{keyed, library, missing, outside, At, Classes, Import, Methods, Named};
+use super::{
+    hinted, is_outside, keyed, library, missing, outside, At, Classes, Import, Methods, Named, NULL,
+};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -25,6 +28,8 @@ pub(super) struct Walk<'a, const SHARP: bool> {
     /// What a lambda handed over next receives.
     awaited: Vec<Ty>,
     depth: u32,
+    /// Lambdas that are gone through only to see what they hand back.
+    trying: u32,
 }
 
 /// Arguments of a call: lambdas wait until it is known what they receive.
@@ -42,6 +47,22 @@ impl Given<'_> {
         all.map(|(ty, name)| if name.is_some() { Ty::Unknown } else { ty })
             .collect()
     }
+}
+
+/// Whether a block returns a value; `None` where all it does is throw.
+fn gives(block: Node) -> Option<bool> {
+    let mut open = kids(block);
+    let only_throws = matches!(&open[..], [one] if one.kind() == "throw_statement");
+    while let Some(node) = open.pop() {
+        match node.kind() {
+            "return_statement" => return Some(!kids(node).is_empty()),
+            kind if LAMBDAS.contains(&kind)
+                || kind == "local_function_statement"
+                || kind == "class_body" => {}
+            _ => open.extend(kids(node)),
+        }
+    }
+    (!only_throws).then_some(false)
 }
 
 const LAMBDAS: &[&str] = &["lambda_expression", "anonymous_method_expression"];
@@ -71,6 +92,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             near: Vec::new(),
             awaited: Vec::new(),
             depth: 0,
+            trying: 0,
         }
     }
 
@@ -330,10 +352,15 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         let own = all.methods.get(&id).and_then(|m| m.get(&name));
         let own = own.into_iter().flatten().copied();
         let own: Vec<Id> = own
-            .filter(|m| all.func(*m).is_some_and(|f| f.marks.makes))
+            // `static Shop()` runs by itself.
+            .filter(|m| {
+                all.func(*m)
+                    .is_some_and(|f| f.marks.makes && !f.marks.fixed)
+            })
             .collect();
         let found: Vec<(Id, Names)> = own.iter().map(|m| (*m, names.clone())).collect();
         let picked = all.pick(found, &given.types, &given.names, 0);
+        let picked = self.settle(&given, picked, 0);
         self.lambdas(&given, &picked, 0);
         let mut to: Vec<Id> = picked.iter().map(|p| p.0).collect();
         if to.is_empty() {
@@ -359,7 +386,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                     .collect();
             }
         }
-        self.site(node, to, Bound::Known, Use::Call);
+        self.one_of(node, to);
         if let Some(site) = self.sites.last_mut() {
             site.name = name;
         }
@@ -390,9 +417,11 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             }
             let ty = match LAMBDAS.contains(&node.kind()) {
                 true => {
-                    let count = self.lambda_names(node).len();
-                    Ty::Fn(vec![Ty::Unknown; count], Box::new(Ty::Unknown))
+                    let names = self.lambda_names(node);
+                    let takes = names.iter().map(|(_, ty)| self.resolve(ty)).collect();
+                    Ty::Fn(takes, Box::new(Ty::Unknown))
                 }
+                false if node.kind() == "null_literal" => Ty::ext(NULL, Vec::new()),
                 false => self.go(node),
             };
             nodes.push(node);
@@ -465,6 +494,79 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             types[index] = self.lambda(*node, receives);
         }
         types
+    }
+
+    /// Of several methods that fit, those that the lambdas among the arguments leave: by what they hand back.
+    fn settle(&mut self, given: &Given, picked: Vec<(Id, Names)>, skip: usize) -> Vec<(Id, Names)> {
+        let lambda = |n: &&Node| LAMBDAS.contains(&n.kind());
+        if !(2..=12).contains(&picked.len())
+            || self.trying > 1
+            || !given.nodes.iter().any(|n| lambda(&n))
+        {
+            return picked;
+        }
+        self.trying += 1;
+        let (mut best, mut most) = (Vec::new(), 0);
+        for one in &picked {
+            // Its calls are noted once it is known which one is meant.
+            let (count, awaited) = (self.sites.len(), self.awaited.clone());
+            let types = self.lambdas(given, std::slice::from_ref(one), skip);
+            self.sites.truncate(count);
+            self.awaited = awaited;
+            let mut score = Some(0);
+            for (index, node) in given.nodes.iter().enumerate().filter(|(_, n)| lambda(n)) {
+                let Ty::Fn(_, result) = &types[index] else {
+                    continue;
+                };
+                let (back, waits) = self.hands(*node);
+                let called = given.names.get(index).copied().flatten();
+                let func = self.all.func(one.0);
+                let place = func.and_then(|f| Classes::<SHARP>::place(f, called, index, skip));
+                let wanted = place.map_or(Ty::Unknown, |p| self.all.param(one.0, p, &one.1));
+                let fits = self.all.hands_back(back, waits, result, &wanted);
+                score = score.zip(fits).map(|(a, b)| a + b);
+            }
+            let Some(score) = score else { continue };
+            if best.is_empty() || score > most {
+                (best, most) = (vec![one.clone()], score);
+            } else if score == most {
+                best.push(one.clone());
+            }
+        }
+        self.trying -= 1;
+        match best.is_empty() {
+            true => picked,
+            false => best,
+        }
+    }
+
+    /// Whether a lambda hands a value back, as far as it is written, and whether it is `async`.
+    fn hands(&self, node: Node) -> (Back, bool) {
+        let waits = self.text(node).trim_start().starts_with("async");
+        let block = kids(node).into_iter().rfind(|n| n.kind() == "block");
+        let body = field(node, "body").or(block);
+        let back = match body {
+            Some(body) if body.kind() == "block" => match gives(body) {
+                Some(true) => Back::Value,
+                Some(false) => Back::Nothing,
+                None => Back::Either,
+            },
+            Some(body) => match body.kind() {
+                "invocation_expression"
+                | "method_invocation"
+                | "assignment_expression"
+                | "await_expression"
+                | "postfix_unary_expression"
+                | "update_expression"
+                | "object_creation_expression"
+                | "conditional_access_expression"
+                | "throw_expression"
+                | "prefix_unary_expression" => Back::Either,
+                _ => Back::Value,
+            },
+            None => Back::Either,
+        };
+        (back, waits)
     }
 
     /// Parameters of the function that a type stands for.
@@ -653,6 +755,17 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 Ty::ext("[]", vec![item])
             }
             "null_literal" => Ty::Unknown,
+            "unary_expression"
+            | "prefix_unary_expression"
+            | "postfix_unary_expression"
+            | "update_expression" => {
+                let inner = kids(node).into_iter().next();
+                let ty = inner.map_or(Ty::Unknown, |n| self.go(n));
+                match self.text(node).starts_with('!') {
+                    true => basic("bool"),
+                    false => ty,
+                }
+            }
             "this" => self.this.clone(),
             "super" | "base" => self.above(),
             "identifier" => self.name(node),
@@ -734,7 +847,8 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                     Some("+") if [&left, &right].iter().any(|t| **t == basic("string")) => {
                         basic("string")
                     }
-                    _ => left.or(|| right),
+                    Some("<<" | ">>" | ">>>" | "??") => left,
+                    _ => library::wider(left, right),
                 }
             }
             "instanceof_expression" => {
@@ -905,7 +1019,8 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 Ty::ext("Class", vec![of])
             }
             "typeof_expression" => basic("Type"),
-            "sizeof_expression" | "default_expression" => Ty::Unknown,
+            "sizeof_expression" => basic("int"),
+            "default_expression" => field(node, "type").map_or(Ty::Unknown, |t| self.type_of(t)),
             "tuple_expression" => {
                 let given = self.given(node);
                 let fields = given.types.into_iter().enumerate();
@@ -1187,6 +1302,11 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             Named::Own(id) => Some(Ty::Own(id, args)),
             Named::Outside => {
                 let last = path.last()?.split('`').next()?;
+                // `Shape.ROUND` is a value.
+                let constant = last.len() > 1 && !last.contains(|c: char| c.is_lowercase());
+                if path.len() > 1 && (constant || last == "NaN") {
+                    return None;
+                }
                 last.starts_with(|c: char| c.is_uppercase())
                     .then(|| Ty::ext(plain(last), args))
             }
@@ -1244,6 +1364,13 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 None => Ty::Unknown,
             },
             Ty::Record(..) => Ty::Unknown,
+            // A constant of a library's type is most often one of its values.
+            Ty::Ext(holder, _) => match library::field(on, word) {
+                ty if ty == outside() && word.starts_with(|c: char| c.is_ascii_uppercase()) => {
+                    hinted(holder)
+                }
+                ty => ty,
+            },
             _ => library::field(on, word),
         }
     }
@@ -1548,12 +1675,18 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             last.outside |= methods.outside;
             last.unknown |= methods.unknown;
         }
+        // Several static imports can bring in methods of one name; the arguments choose among all.
         let imported: Vec<Ty> = self.imported(word).collect();
+        let mut all = Methods::default();
         for ty in imported {
-            let methods = self.all.methods(&ty, word);
-            if !methods.found.is_empty() {
-                return self.finish(name, methods, given, explicit, None);
+            for one in self.all.methods(&ty, word).found {
+                if !all.found.iter().any(|(id, _)| *id == one.0) {
+                    all.found.push(one);
+                }
             }
+        }
+        if !all.found.is_empty() {
+            return self.finish(name, all, given, explicit, None);
         }
         if SHARP {
             if let Some(on) = self.value(word) {
@@ -1563,6 +1696,10 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             }
         }
         last.outside |= self.imported_from_outside(word);
+        if !SHARP && word == "getClass" && given.nodes.is_empty() {
+            self.site(name, Vec::new(), Bound::External, Use::Call);
+            return Ty::ext("Class", vec![self.this.clone()]);
+        }
         self.lambdas(&given, &[], 0);
         let bound = missing(&last);
         self.site(name, Vec::new(), bound, Use::Call);
@@ -1575,6 +1712,10 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
     fn call_on(&mut self, name: Node, on: &Ty, list: Node, explicit: Vec<Ty>) -> Ty {
         let word = self.text(name);
         let given = self.given(list);
+        if !SHARP && word == "getClass" && given.nodes.is_empty() {
+            self.site(name, Vec::new(), Bound::External, Use::Call);
+            return Ty::ext("Class", vec![on.clone()]);
+        }
         let methods = self.all.methods(on, word);
         if !methods.found.is_empty() {
             let fits = !self
@@ -1587,12 +1728,14 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             }
         }
         if SHARP {
+            let spaces = self.all.spaces_around(self.at());
             let found: Vec<(Id, Names)> = self
                 .all
                 .extensions
                 .get(word)
                 .into_iter()
                 .flatten()
+                .filter(|id| self.all.reached(**id, self.at(), &spaces))
                 .filter(|id| {
                     let func = self.all.func(**id);
                     let mut names = Names::new();
@@ -1603,16 +1746,19 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                     // A receiver that is not known fits everything, which says nothing.
                     let open = matches!(first, Ty::Param(..));
                     on.is_known()
-                        && (open || *on != outside())
+                        && (open || !is_outside(on))
                         && self.all.fits(on, &first).is_some()
                 })
                 .map(|id| (*id, Names::new()))
                 .collect();
+            let found = self
+                .all
+                .typed(found, explicit.len(), &given.types, &given.names, 1);
             let picked = self.all.pick(found, &given.types, &given.names, 1);
+            let picked = self.settle(&given, picked, 1);
             if !picked.is_empty() {
                 let types = self.lambdas(&given, &picked, 1);
-                let ids: Vec<Id> = picked.iter().map(|p| p.0).collect();
-                self.site(name, ids, Bound::Known, Use::Call);
+                self.one_of(name, picked.iter().map(|p| p.0).collect());
                 let (id, names) = &picked[0];
                 let mut whole = vec![on.clone()];
                 whole.extend(given.in_line(types));
@@ -1659,7 +1805,8 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         self.site(name, Vec::new(), bound, Use::Call);
         match (bound, on) {
             (Bound::External, Ty::Ext(..)) => match library::call(on, word, &types, back) {
-                Ty::Unknown if *on == outside() => outside(),
+                Ty::Unknown if is_outside(on) => outside(),
+                ty if ty == outside() => hinted(word),
                 ty => ty,
             },
             (Bound::External, Ty::Own(..)) => self.inherited(on, word, &types, back),
@@ -1689,7 +1836,11 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         _on: Option<&Ty>,
     ) -> Ty {
         let ids: Vec<Id> = methods.found.iter().map(|f| f.0).collect();
-        let picked = self.all.pick(methods.found, &given.types, &given.names, 0);
+        let found = self
+            .all
+            .typed(methods.found, explicit.len(), &given.types, &given.names, 0);
+        let picked = self.all.pick(found, &given.types, &given.names, 0);
+        let picked = self.settle(&given, picked, 0);
         let types = self.lambdas(&given, &picked, 0);
         let types = given.in_line(types);
         if picked.is_empty() {
@@ -1708,9 +1859,16 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             }
             return Ty::Unknown;
         }
-        let ids = picked.iter().map(|p| p.0).collect();
-        self.site(name, ids, Bound::Known, Use::Call);
+        self.one_of(name, picked.iter().map(|p| p.0).collect());
         let (id, names) = &picked[0];
         self.all.returned(*id, names, &explicit, &types, 0)
+    }
+
+    /// A call of one of these. Among more than a few nothing is known but the name.
+    fn one_of(&mut self, name: Node, ids: Vec<Id>) {
+        match ids.len() > super::choose::MAX_LEFT {
+            true => self.site(name, Vec::new(), Bound::Unknown, Use::Call),
+            false => self.site(name, ids, Bound::Known, Use::Call),
+        }
     }
 }

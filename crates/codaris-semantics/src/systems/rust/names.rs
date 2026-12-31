@@ -3,7 +3,7 @@
 use super::super::{arc, text, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
 use super::library::{ext, is_holder, is_list, is_map, is_primitive, is_range};
 use super::walk::Walk;
-use super::{last_name, macros, tree, Decl, Func, Generics, Home, Impl, Reader, Shape, Type};
+use super::{last_name, macros, tree, Decl, Form, Func, Generics, Home, Impl, Reader, Shape, Type};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -748,6 +748,28 @@ impl Rust {
             method.filter(|_| &*one == of)
         });
         found.next().filter(|_| found.next().is_none())
+    }
+
+    /// What the type around a method is written as.
+    pub(super) fn form_of_self(&self, id: Id) -> Option<Form> {
+        match self.func(id)?.home {
+            Home::Impl(at) => self.an_impl((id.0, at)).map(|i| i.form),
+            _ => None,
+        }
+    }
+
+    /// Of the same method for `Tape`, `&Tape` and `&mut Tape`, the one that a value written this way reaches first.
+    pub(super) fn reached(&self, found: Vec<Id>, value: Form) -> Vec<Id> {
+        let steps = |id: &Id| match self.func(*id).map(|f| f.home) {
+            Some(Home::Impl(at)) => {
+                let form = self.an_impl((id.0, at)).map(|i| i.form);
+                form.map_or(u8::MAX, |form| form.steps_from(value))
+            }
+            _ => u8::MAX,
+        };
+        let least = found.iter().map(steps).min();
+        let near = found.iter().copied();
+        near.filter(|id| Some(steps(id)) == least).collect()
     }
 
     /// The same method under different `#[cfg]`s.

@@ -6,6 +6,7 @@
 mod library;
 mod read;
 mod walk;
+mod ways;
 
 use super::{
     arc, kids, parse, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written, MAX_ALIKE,
@@ -14,6 +15,7 @@ use read::{join, Func, Reader, Type};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, OnceLock};
+use ways::{weigh, By, Held, Way};
 
 pub(super) use read::Decl;
 
@@ -116,6 +118,15 @@ struct Space {
     values: HashMap<Arc<str>, Vec<Ref>>,
 }
 
+/// The arguments of a call.
+#[derive(Clone, Debug, Default)]
+struct Given {
+    types: Vec<Ty>,
+    held: Vec<Held>,
+    /// `{1, 2}`: fills a type that has no constructor, without a call.
+    braces: bool,
+}
+
 /// Functions of one name that can be meant, with what type parameters stand for.
 #[derive(Default)]
 struct Found {
@@ -127,6 +138,8 @@ struct Found {
 #[derive(Default)]
 pub(super) struct Native {
     files: Vec<Arc<Decl>>,
+    /// Names such as `const_reference`, where all types that have one mean the same by it.
+    ways: HashMap<Arc<str>, Option<Way>>,
     paths: Vec<String>,
     edges: Vec<Vec<u32>>,
     /// Files that a file takes in, itself among them; worked out when first asked for.
@@ -512,17 +525,18 @@ impl Native {
         out
     }
 
-    fn field(&self, ty: &Ty, name: &str) -> Option<Ty> {
+    fn field(&self, ty: &Ty, name: &str) -> Option<(Ty, Way)> {
         for one in self.line(ty) {
             let Ty::Own(id, args) = &one else { continue };
             let Some(own) = self.ty(*id) else { continue };
-            if let Some((_, written)) = own.fields.iter().find(|(n, _)| &**n == name) {
+            if let Some((_, written, way)) = own.fields.iter().find(|f| &*f.0 == name) {
                 let at = At {
                     file: id.0,
                     space: self.path_of(*id),
                     ..At::default()
                 };
-                return Some(self.resolve(written, &at, &self.given(*id, args), 0));
+                let ty = self.resolve(written, &at, &self.given(*id, args), 0);
+                return Some((ty, *way));
             }
         }
         None
@@ -578,8 +592,19 @@ impl Native {
         if own.iter().any(local) {
             seen.retain(|r| r.0 == from || !local(r));
         }
+        // Written in the calling file itself, and not kept to it: a stand-in for a system without one.
+        let stand_in = |r: &Ref| {
+            let own = self.func(*r);
+            own.is_some_and(|f| library::is_system(&f.name) && f.marks.body && f.space.is_empty())
+                && !local(r)
+                && !self.declared.contains_key(r)
+        };
         if !seen.is_empty() {
+            seen.retain(|r| !stand_in(r));
             return seen;
+        }
+        if all.iter().any(stand_in) {
+            return Vec::new();
         }
         // Not declared where it can be seen: a header that is made by the build, or none at all.
         let open: Vec<Ref> = all.into_iter().filter(|r| !local(r)).collect();
@@ -677,13 +702,31 @@ impl Native {
         })
     }
 
-    /// Can a value of this type be made from one other value?
-    fn takes_one(&self, id: Id) -> bool {
+    /// Can a value of this type be made from another where nothing asks for it by name?
+    fn turns_into(&self, given: &Ty, id: Id, names: &Names) -> bool {
         let name = self.ty(id).map(|t| t.name.clone());
         let own = name.and_then(|n| self.members.get(&id)?.get(&n));
         own.into_iter().flatten().any(|r| {
-            self.func(*r)
-                .is_some_and(|f| f.least <= 1 && (!f.params.is_empty() || f.any))
+            let Some(func) = self.func(*r) else {
+                return false;
+            };
+            if func.least > 1 || func.params.is_empty() && !func.any || func.marks.explicit {
+                return false;
+            }
+            let mut names = names.clone();
+            for name in &func.generics {
+                names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
+            }
+            // One such step is allowed, not two.
+            match self.param(*r, 0, &names) {
+                Ty::Own(other, _) => {
+                    let line = self.line(given);
+                    line.iter()
+                        .any(|t| matches!(t, Ty::Own(o, _) if *o == other))
+                        && other != id
+                }
+                wanted => self.fits(given, &wanted).is_some(),
+            }
         })
     }
 
@@ -695,19 +738,26 @@ impl Native {
             (_, Ty::Unknown) => Some(1),
             (_, Ty::Param(..)) => Some(3),
             (Ty::Param(..), _) => Some(0),
-            (Ty::Own(a, _), Ty::Own(b, _)) if a == b => Some(4),
-            (Ty::Own(..), Ty::Own(b, _)) => {
+            (Ty::Own(a, own), Ty::Own(b, theirs)) if a == b => {
+                let other = own
+                    .iter()
+                    .zip(theirs)
+                    .any(|(a, b)| settled(a) && settled(b) && a != b);
+                (!other).then_some(4)
+            }
+            (Ty::Own(..), Ty::Own(b, args)) => {
                 let line = self.line(given);
                 if line.iter().any(|t| matches!(t, Ty::Own(id, _) if id == b)) {
                     return Some(3);
                 }
-                let open = line.contains(&Ty::Unknown) || self.takes_one(*b);
+                let open = line.contains(&Ty::Unknown)
+                    || self.turns_into(given, *b, &self.given(*b, args));
                 open.then_some(0)
             }
             (Ty::Ext(star, a), Ty::Ext(other, b)) if &**star == "*" && star == other => {
                 match (a.first(), b.first()) {
                     (Some(Ty::Unknown) | None, _) | (_, Some(Ty::Unknown) | None) => Some(1),
-                    (_, Some(Ty::Param(..))) => Some(2),
+                    (_, Some(Ty::Param(..))) => Some(3),
                     (Some(a), Some(b)) if a == b => Some(4),
                     (_, Some(Ty::Ext(void, _))) if &**void == "void" => Some(1),
                     (Some(a @ Ty::Own(..)), Some(b @ Ty::Own(id, _))) => {
@@ -731,16 +781,33 @@ impl Native {
                     let turns = turns.is_some_and(|m| m.keys().any(|k| k.starts_with("operator ")));
                     return (choice || turns).then_some(0);
                 }
+                if library::is_text(name) || library::holds_items(name) {
+                    let turns = self.line(given).iter().any(|t| match t {
+                        Ty::Own(id, _) => self
+                            .members
+                            .get(id)
+                            .is_some_and(|m| m.keys().any(|k| k.starts_with("operator "))),
+                        Ty::Ext(..) | Ty::Fn(..) | Ty::Tuple(_) | Ty::Record(..) => false,
+                        Ty::Param(..) | Ty::Unknown => true,
+                    });
+                    return turns.then_some(0);
+                }
                 (&**name != "*").then_some(0)
             }
-            (_, Ty::Own(id, _)) => self.takes_one(*id).then_some(0),
+            (_, Ty::Own(id, args)) => self
+                .turns_into(given, *id, &self.given(*id, args))
+                .then_some(0),
             (Ty::Ext(a, _), Ty::Ext(b, _)) => match a == b {
                 true => Some(4),
                 false => library::converts(a, b),
             },
-            (Ty::Fn(..), Ty::Ext(name, _)) => match &**name {
-                "*" => Some(1),
-                name if library::is_number(name) => None,
+            (Ty::Fn(own, _), Ty::Ext(name, args)) => match (&**name, args.first()) {
+                ("*", _) => Some(1),
+                (name, _) if library::is_number(name) => None,
+                ("function" | "move_only_function" | "function_ref", Some(Ty::Fn(asked, _))) => {
+                    (own.len() == asked.len()).then_some(2)
+                }
+                _ if library::is_text(name) || library::holds_items(name) => None,
                 _ => Some(1),
             },
             (Ty::Fn(a, _), Ty::Fn(b, _)) => (a.len() == b.len()).then_some(3),
@@ -748,39 +815,131 @@ impl Native {
         }
     }
 
-    /// Picks among functions of one name by the arguments given.
-    fn pick(&self, found: Vec<(Ref, Names)>, args: &[Ty]) -> Vec<(Ref, Names)> {
-        let count = args.len();
+    /// Those of `found` that a call with these arguments can mean, on a value held as `on`.
+    fn pick(&self, found: Vec<(Ref, Names)>, given: &Given, on: Held) -> Vec<(Ref, Names)> {
+        let picked = self.best(&found, given, on, true);
+        match picked.is_empty() {
+            // What was understood of `const` and `&` may be wrong; the types count more.
+            true => self.best(&found, given, on, false),
+            false => picked,
+        }
+    }
+
+    fn best(
+        &self,
+        found: &[(Ref, Names)],
+        given: &Given,
+        on: Held,
+        strict: bool,
+    ) -> Vec<(Ref, Names)> {
+        let count = given.types.len();
         let mut best: Vec<(Ref, Names)> = Vec::new();
-        let mut most = 0;
-        for (at, mut names) in found {
-            let Some(func) = self.func(at) else { continue };
+        let mut most = (0, 0, false, false);
+        for (at, names) in found {
+            let Some(func) = self.func(*at) else { continue };
+            if strict && (func.marks.gone || func.marks.special && found.len() > 1) {
+                continue;
+            }
             // Defaults stand where a function is declared.
-            let first = self.declared.get(&at).and_then(|d| self.func(*d));
+            let first = self.declared.get(at).and_then(|d| self.func(*d));
             let least = first.map_or(func.least, |f| f.least.min(func.least));
             let any = func.any || first.is_some_and(|f| f.any);
             if count < least || count > func.params.len() && !any {
                 continue;
             }
+            let mut names = names.clone();
             for name in &func.generics {
                 names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
             }
             let mut score = Some(0);
-            for (index, given) in args.iter().enumerate() {
-                let fit = self.fits(given, &self.param(at, index, &names));
-                score = score.zip(fit).map(|(a, b)| a + b);
+            let mut ways = match (func.marks.steady, on.steady) {
+                (false, Some(true)) if !func.marks.fixed && !func.marks.makes => None,
+                (false, Some(false)) => Some(2),
+                _ => Some(1),
+            };
+            match (func.marks.on, on.stays) {
+                (By::Right, Some(true)) => ways = None,
+                (By::Left, Some(false)) if !func.marks.steady => ways = None,
+                (By::Right, Some(false)) | (By::Left, Some(true)) => {
+                    ways = ways.map(|w| w + 1);
+                }
+                _ => {}
+            }
+            for (index, ty) in given.types.iter().enumerate() {
+                let wanted = self.param(*at, index, &names);
+                score = score.zip(self.fits(ty, &wanted)).map(|(a, b)| a + b);
+                let way = self.way_of(func, index);
+                let bare = matches!(&wanted, Ty::Param(name, _) if func.generics.contains(name));
+                let pointer = matches!(&wanted, Ty::Ext(star, _) if &**star == "*");
+                let held = given.held.get(index).copied().unwrap_or_default();
+                let fit = weigh(way, held, pointer, bare);
+                ways = ways.zip(fit).map(|(a, b)| a + b);
             }
             let Some(score) = score else { continue };
+            let ways = match (ways, strict) {
+                (Some(ways), true) => ways,
+                (None, true) => continue,
+                (_, false) => 0,
+            };
             // One written for these types before a template, and either before `...`.
-            let score = score * 4 + u32::from(func.generics.is_empty()) * 2 + u32::from(!any);
+            let score = (score, ways, func.generics.is_empty(), !any);
             if best.is_empty() || score > most {
                 most = score;
-                best = vec![(at, names)];
+                best = vec![(*at, names)];
             } else if score == most {
-                best.push((at, names));
+                best.push((*at, names));
             }
         }
         best
+    }
+
+    /// How a parameter is declared, also where `reference` or another name says it.
+    fn way_of(&self, func: &Func, index: usize) -> Way {
+        let index = index.min(func.ways.len().saturating_sub(1));
+        let way = func.ways.get(index).copied().unwrap_or_default();
+        func.params
+            .get(index)
+            .map_or(way, |ty| self.named_way(way, ty))
+    }
+
+    fn named_way(&self, way: Way, ty: &Written) -> Way {
+        match ty {
+            Written::Path(path, _) if way == Way::default() => {
+                let named = path.last().and_then(|n| self.ways.get(n));
+                named.copied().flatten().unwrap_or(way)
+            }
+            _ => way,
+        }
+    }
+
+    /// What an operator of a type gives for a value held this way.
+    fn applied(&self, on: &Ty, held: Held, name: &str) -> Option<(Ty, Held)> {
+        let found = self.methods(on, name).all;
+        let steady = |r: &&(Ref, Names)| {
+            let own = self.func(r.0).is_some_and(|f| f.marks.steady);
+            held.steady.is_none_or(|s| s == own)
+        };
+        let (at, names) = found.iter().find(steady).or_else(|| found.first())?;
+        let ty = self.returned(*at, names, &[], &[]);
+        Some((ty, self.held_after(&[(*at, Names::new())])))
+    }
+
+    /// What is known of the value that any of these functions gives back.
+    fn held_after(&self, picked: &[(Ref, Names)]) -> Held {
+        let each = picked.iter().map(|(at, _)| match self.func(*at) {
+            Some(f) if f.marks.makes => Held::MADE,
+            Some(f) if f.result != Written::Unknown => {
+                let mut held = Held::given_back(self.named_way(f.back, &f.result));
+                let open = |name: &Arc<str>| f.generics.contains(name);
+                let named = matches!(&f.result, Written::Path(path, _) if path.len() == 1 && (open(&path[0]) || &*path[0] == "auto"));
+                if named {
+                    held.steady = held.steady.filter(|s| *s);
+                }
+                held
+            }
+            _ => Held::default(),
+        });
+        each.reduce(Held::or).unwrap_or_default()
     }
 
     fn returned(&self, at: Ref, names: &Names, explicit: &[Ty], args: &[Ty]) -> Ty {
@@ -856,6 +1015,19 @@ impl Native {
             })
     }
 
+    /// Whether `const`, `&` and `&&` stand in the same places of two functions of one shape.
+    fn same_ways(&self, a: Ref, b: Ref) -> bool {
+        let (Some(left), Some(right)) = (self.func(a), self.func(b)) else {
+            return false;
+        };
+        let all = left.ways.iter().zip(&right.ways).zip(&left.params);
+        left.marks.steady == right.marks.steady
+            && all.into_iter().all(|((l, r), ty)| {
+                let star = matches!(ty, Written::Path(path, _) if &*path[0] == "*");
+                l.by == r.by && (l.steady == r.steady || l.by == By::Value && !star)
+            })
+    }
+
     /// Joins what is declared in one place and written out in another.
     fn join_declared(&mut self) {
         let mut pairs: Vec<(Ref, Ref)> = Vec::new();
@@ -917,6 +1089,12 @@ impl Native {
                 (all.len() == 1).then_some(all)?
             }
             false => alike,
+        };
+        let ways = |r: &&Ref| self.same_ways(one, **r);
+        let exact: Vec<Ref> = alike.iter().filter(ways).copied().collect();
+        let alike = match exact.is_empty() {
+            true => alike,
+            false => exact,
         };
         // Several programs in one project may each have their own.
         let near = |r: &&Ref| {
@@ -1029,6 +1207,14 @@ impl Native {
 }
 
 /// Puts types in the place of type parameters.
+/// Is a type known through and through?
+fn settled(ty: &Ty) -> bool {
+    match ty {
+        Ty::Own(_, args) | Ty::Ext(_, args) => args.iter().all(settled),
+        _ => false,
+    }
+}
+
 fn put(ty: &Ty, names: &Names, depth: u32) -> Ty {
     if depth > 16 {
         return Ty::Unknown;
@@ -1084,6 +1270,9 @@ impl Index for Native {
                 let space = own.spaces.entry(alias.space.clone()).or_default();
                 let all = space.aliases.entry(alias.name.clone()).or_default();
                 all.push((file, at as u32));
+                let way = own.ways.entry(alias.name.clone());
+                let way = way.or_insert(Some(alias.way));
+                *way = way.filter(|w| *w == alias.way);
             }
             for (at, (space, name, _)) in decl.values.iter().enumerate() {
                 let space = own.spaces.entry(space.clone()).or_default();

@@ -67,11 +67,67 @@ struct Type {
     shape: Shape,
 }
 
+/// What a type is written as beside its name, which is all that sets `impl Read for Tape` and `impl Read for &Tape` apart.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Form {
+    held: By,
+    list: List,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum By {
+    #[default]
+    Value,
+    Shared,
+    Mut,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum List {
+    #[default]
+    Named,
+    Array,
+    Slice,
+}
+
+impl Form {
+    fn of(node: Option<Node>) -> Self {
+        let mut held = By::Value;
+        let mut node = node;
+        if let Some(one) = node.filter(|n| n.kind() == "reference_type") {
+            let changes = kids(one).iter().any(|n| n.kind() == "mutable_specifier");
+            held = if changes { By::Mut } else { By::Shared };
+            node = field(one, "type");
+        }
+        let list = match node.filter(|n| n.kind() == "array_type") {
+            Some(one) if field(one, "length").is_some() => List::Array,
+            Some(_) => List::Slice,
+            None => List::Named,
+        };
+        Form { held, list }
+    }
+
+    /// How far a method written for `self` is from a value of this form: first the type itself, then a reference to it,
+    /// then what it leads to.
+    fn steps_from(self, value: Form) -> u8 {
+        let same = self.list == value.list;
+        match (self.held == value.held, same) {
+            (true, true) => 0,
+            (_, true) if value.held == By::Value => self.held as u8,
+            (_, true) => 3 + self.held as u8,
+            // `[T; 3]` and `Vec<T>` lead to `[T]`.
+            _ if self.list == List::Slice => 6 + self.held as u8,
+            _ => 9,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Impl {
     module: u32,
     generics: Generics,
     this: Written,
+    form: Form,
     of: Option<Written>,
     /// Associated types, and constants with a colon after their name.
     assoc: Fields,
@@ -518,6 +574,7 @@ impl<'a> Reader<'a> {
                     module: self.module,
                     generics: generics(node, self.source),
                     this,
+                    form: Form::of(field(node, "type")),
                     of: field(node, "trait").map(|t| written(t, self.source)),
                     assoc: Vec::new(),
                 });

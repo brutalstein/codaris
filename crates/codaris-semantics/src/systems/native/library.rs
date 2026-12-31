@@ -25,7 +25,7 @@ pub(super) fn is_number(name: &str) -> bool {
         || name.ends_with("_t") && (name.starts_with("int") || name.starts_with("uint"))
 }
 
-fn is_text(name: &str) -> bool {
+pub(super) fn is_text(name: &str) -> bool {
     matches!(
         name,
         "string" | "string_view" | "basic_string" | "basic_string_view" | "wstring"
@@ -64,6 +64,149 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
         (a, "*") if is_text(a) || holds_items(a) => None,
         _ => Some(0),
     }
+}
+
+/// Functions of C and POSIX. A project that writes one of these keeps it for systems that lack it, so a call means the
+/// system's own where nothing of the project declares it.
+pub(super) fn is_system(name: &str) -> bool {
+    let name = name.strip_prefix("pthread_").map_or(name, |_| "pthread");
+    matches!(
+        name,
+        "pthread"
+            | "fopen"
+            | "fclose"
+            | "fread"
+            | "fwrite"
+            | "fgets"
+            | "fputs"
+            | "fgetc"
+            | "fputc"
+            | "getc"
+            | "putc"
+            | "ferror"
+            | "feof"
+            | "clearerr"
+            | "fflush"
+            | "fseek"
+            | "ftell"
+            | "rewind"
+            | "setvbuf"
+            | "remove"
+            | "rename"
+            | "tmpfile"
+            | "printf"
+            | "fprintf"
+            | "sprintf"
+            | "snprintf"
+            | "vprintf"
+            | "vfprintf"
+            | "vsprintf"
+            | "vsnprintf"
+            | "vasprintf"
+            | "asprintf"
+            | "scanf"
+            | "sscanf"
+            | "fscanf"
+            | "puts"
+            | "getline"
+            | "getdelim"
+            | "malloc"
+            | "calloc"
+            | "realloc"
+            | "free"
+            | "abort"
+            | "exit"
+            | "atexit"
+            | "getenv"
+            | "setenv"
+            | "unsetenv"
+            | "qsort"
+            | "bsearch"
+            | "strtol"
+            | "strtoul"
+            | "strtoll"
+            | "strtoull"
+            | "strtod"
+            | "strtof"
+            | "atoi"
+            | "atol"
+            | "atof"
+            | "memcpy"
+            | "memmove"
+            | "memset"
+            | "memcmp"
+            | "memchr"
+            | "memrchr"
+            | "memmem"
+            | "strlen"
+            | "strnlen"
+            | "strcpy"
+            | "strncpy"
+            | "strcat"
+            | "strncat"
+            | "strlcpy"
+            | "strlcat"
+            | "strcmp"
+            | "strncmp"
+            | "strcasecmp"
+            | "strncasecmp"
+            | "strchr"
+            | "strrchr"
+            | "strstr"
+            | "strcasestr"
+            | "strtok"
+            | "strtok_r"
+            | "strsep"
+            | "strdup"
+            | "strndup"
+            | "strerror"
+            | "strspn"
+            | "strcspn"
+            | "strpbrk"
+            | "strptime"
+            | "strftime"
+            | "time"
+            | "timegm"
+            | "mktime"
+            | "gmtime"
+            | "gmtime_r"
+            | "localtime"
+            | "localtime_r"
+            | "gettimeofday"
+            | "clock_gettime"
+            | "usleep"
+            | "sleep"
+            | "nanosleep"
+            | "open"
+            | "close"
+            | "read"
+            | "write"
+            | "lseek"
+            | "pread"
+            | "pwrite"
+            | "stat"
+            | "fstat"
+            | "lstat"
+            | "mkdir"
+            | "rmdir"
+            | "unlink"
+            | "access"
+            | "isatty"
+            | "mmap"
+            | "munmap"
+            | "poll"
+            | "select"
+            | "socket"
+            | "accept"
+            | "getopt"
+            | "getopt_long"
+            | "ftruncate"
+            | "fsync"
+            | "mkstemp"
+            | "realpath"
+            | "basename"
+            | "dirname"
+    )
 }
 
 /// Types that hold one kind of item, or stand for one.
@@ -196,6 +339,11 @@ pub(super) fn free(name: &Arc<str>, explicit: &[Ty], args: &[Ty]) -> Ty {
         "to_string" => plain("string"),
         "addressof" => Ty::Ext(arc("*"), vec![first()]),
         "declval" => explicit.first().cloned().unwrap_or(Ty::Unknown),
+        // `std::vector<Shelf>()`
+        name if is_text(name) => plain("string"),
+        made if !explicit.is_empty() && (holds_items(made) || maps(made)) => {
+            Ty::Ext(name.clone(), explicit.to_vec())
+        }
         _ => Ty::Unknown,
     }
 }

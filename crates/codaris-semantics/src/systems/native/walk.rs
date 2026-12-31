@@ -4,7 +4,8 @@ use super::super::{
     arc, field, kids, line, text, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH,
 };
 use super::read::{declared, dotted, generics, join, params, shaped, written, Reader, TYPES};
-use super::{library, missing, At, Found, Named, Native, Near, Ref};
+use super::ways::{way, By, Held, Way};
+use super::{library, missing, At, Found, Given, Named, Native, Near, Ref};
 use crate::lower::has_token;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -15,7 +16,11 @@ pub(super) struct Walk<'a> {
     file: u32,
     source: &'a str,
     reader: &'a Reader<'a>,
-    scopes: Vec<HashMap<&'a str, Ty>>,
+    scopes: Vec<HashMap<&'a str, (Ty, Held)>>,
+    /// What is known of the value that was just looked at.
+    held: Held,
+    /// The method around promises not to change its object.
+    steady: bool,
     pub sites: Vec<Site>,
     from: Option<u32>,
     space: Arc<str>,
@@ -41,6 +46,8 @@ impl<'a> Walk<'a> {
             source,
             reader,
             scopes: vec![HashMap::new()],
+            held: Held::default(),
+            steady: false,
             sites: Vec::new(),
             from: None,
             space: arc(""),
@@ -71,13 +78,13 @@ impl<'a> Walk<'a> {
         self.resolve(&written(node, self.source))
     }
 
-    fn bind(&mut self, name: &'a str, ty: Ty) {
+    fn bind(&mut self, name: &'a str, ty: Ty, held: Held) {
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name, ty);
+            scope.insert(name, (ty, held));
         }
     }
 
-    fn local(&self, name: &str) -> Option<&Ty> {
+    fn local(&self, name: &str) -> Option<&(Ty, Held)> {
         self.scopes.iter().rev().find_map(|s| s.get(name))
     }
 
@@ -219,8 +226,10 @@ impl<'a> Walk<'a> {
             self.space.clone(),
             self.this.clone(),
             self.names.clone(),
+            self.steady,
         );
         if let Some(at) = at {
+            self.steady = self.all.func(at).is_some_and(|f| f.marks.steady);
             self.space = self.all.at_of(at).space;
             if let Some(holder) = self.all.holder.get(&at) {
                 let own = self.all.given(*holder, &[]);
@@ -256,14 +265,19 @@ impl<'a> Walk<'a> {
                 walk.go(body);
             }
         });
-        (self.from, self.space, self.this, self.names) = before;
+        (self.from, self.space, self.this, self.names, self.steady) = before;
     }
 
     fn parameters(&mut self, list: Node) {
         for one in params(list, self.source) {
             let ty = self.resolve(&one.ty);
             if let Some(name) = one.name {
-                self.bind(name, ty);
+                let mut held = Held::named(one.way);
+                if matches!(ty, Ty::Param(..) | Ty::Unknown) {
+                    // The type that is put in can say `const` itself.
+                    held.steady = held.steady.filter(|s| *s);
+                }
+                self.bind(name, ty, held);
             }
         }
         for one in kids(list) {
@@ -285,7 +299,7 @@ impl<'a> Walk<'a> {
         let given = self.given(*list);
         let word = self.text(*name);
         let ty = match self.all.field(&self.this, word) {
-            Some(ty) => ty,
+            Some((ty, _)) => ty,
             None => self.type_of(*name),
         };
         if let Ty::Own(id, args) = &ty {
@@ -299,6 +313,8 @@ impl<'a> Walk<'a> {
         let ty = front.map_or(Ty::Unknown, |t| self.type_of(t));
         let it = declared(one);
         let value = field(one, "value");
+        let way = way(node, Some(one), self.source);
+        let mut held = Held::named(way);
         let mut ty = match (&it.held, it.pointers) {
             (None, 0) => ty,
             (None, times) => (0..times).fold(ty, |ty, _| star(ty)),
@@ -323,6 +339,7 @@ impl<'a> Walk<'a> {
                 if auto {
                     // `auto *item = find();` has its star from the value.
                     ty = got;
+                    held = self.taken(&ty, way);
                 }
             }
             None => {}
@@ -337,10 +354,10 @@ impl<'a> Walk<'a> {
                         1 => other.clone(),
                         _ => Ty::Unknown,
                     };
-                    self.bind(self.text(name), ty);
+                    self.bind(self.text(name), ty, Held::default());
                 }
             } else if it.func.is_none() {
-                self.bind(self.text(name), ty);
+                self.bind(self.text(name), ty, held);
             }
         }
     }
@@ -371,16 +388,19 @@ impl<'a> Walk<'a> {
                 });
                 if let (true, Some(list)) = (bare, list) {
                     let ty = self.type_of(front);
-                    let types = kids(list).into_iter().map(|p| {
-                        let name = field(p, "type").map_or("", |t| self.text(t));
-                        self.value(name).unwrap_or(Ty::Unknown)
-                    });
-                    let given: Vec<Ty> = types.collect();
+                    let mut given = Given::default();
+                    for one in kids(list) {
+                        let name = field(one, "type").map_or("", |t| self.text(t));
+                        let (ty, held) = self.value(name).unwrap_or((Ty::Unknown, Held::default()));
+                        given.types.push(ty);
+                        given.held.push(held);
+                    }
                     if let Ty::Own(id, args) = &ty {
                         self.construct(front, *id, args, &given);
                     }
                     if let Some(name) = it.name {
-                        self.bind(self.text(name), ty);
+                        let held = Held::named(way(node, None, self.source));
+                        self.bind(self.text(name), ty, held);
                     }
                 }
                 continue;
@@ -404,23 +424,43 @@ impl<'a> Walk<'a> {
         self.type_body(node);
     }
 
-    fn given(&mut self, list: Node) -> Vec<Ty> {
-        kids(list)
-            .into_iter()
-            .filter(|n| n.kind() != "comment")
-            .map(|n| self.go(n))
-            .collect()
+    fn given(&mut self, list: Node) -> Given {
+        let mut out = Given {
+            braces: list.kind() == "initializer_list",
+            ..Given::default()
+        };
+        for one in kids(list).into_iter().filter(|n| n.kind() != "comment") {
+            out.types.push(self.go(one));
+            out.held.push(self.held);
+        }
+        out
+    }
+
+    /// What `auto`, declared this way, holds of the value that was just looked at.
+    fn taken(&self, ty: &Ty, way: Way) -> Held {
+        let pointer = matches!(ty, Ty::Ext(star, _) if &**star == "*");
+        Held::fixed(match (way.steady, way.by, pointer) {
+            (true, ..) => Some(true),
+            // A copy can be changed, whatever it was copied from.
+            (_, By::Value, false) => ty.is_known().then_some(false),
+            _ => self.held.steady,
+        })
     }
 
     /// Notes a constructor call: the constructor, or the type where it declares none.
-    fn construct(&mut self, node: Node, id: Id, args: &[Ty], given: &[Ty]) -> Ty {
+    fn construct(&mut self, node: Node, id: Id, args: &[Ty], given: &Given) -> Ty {
         let names = self.all.given(id, args);
         let word = self.all.ty(id).map(|t| t.name.clone());
         let own = word.and_then(|w| self.all.members.get(&id)?.get(&w));
+        let made = own.is_some_and(|own| !own.is_empty());
         let found = own.into_iter().flatten().map(|r| (*r, names.clone()));
-        let picked = self.all.pick(found.collect(), given);
+        let picked = self.all.pick(found.collect(), given, Held::default());
         let mut to = self.ids(&picked);
         if to.is_empty() {
+            if given.braces && !made {
+                self.held = Held::MADE;
+                return Ty::Own(id, args.to_vec());
+            }
             to.push(id);
         }
         let node = match node.kind() {
@@ -434,6 +474,7 @@ impl<'a> Walk<'a> {
             _ => node,
         };
         self.site(node, to, Bound::Known, Use::Call);
+        self.held = Held::MADE;
         Ty::Own(id, args.to_vec())
     }
 
@@ -450,14 +491,25 @@ impl<'a> Walk<'a> {
     }
 
     /// The value of a name: a local, a field of a type around, or a global.
-    fn value(&self, name: &str) -> Option<Ty> {
-        if let Some(ty) = self.local(name) {
-            return Some(ty.clone());
+    fn value(&self, name: &str) -> Option<(Ty, Held)> {
+        if let Some(found) = self.local(name) {
+            return Some(found.clone());
         }
-        if let Some(ty) = self.all.field(&self.this, name) {
-            return Some(ty);
+        if let Some((ty, way)) = self.all.field(&self.this, name) {
+            let held = Self::inside(&ty, way, Some(self.steady));
+            return Some((ty, held));
         }
-        self.global(name, &self.at())
+        let ty = self.global(name, &self.at())?;
+        Some((ty, Held::fixed(None)))
+    }
+
+    /// A field of a value: `const` in a `const` value, unless it only points elsewhere.
+    fn inside(ty: &Ty, way: Way, around: Option<bool>) -> Held {
+        let pointer = matches!(ty, Ty::Ext(star, _) if &**star == "*");
+        Held::fixed(match way.steady || pointer || way.by != By::Value {
+            true => Some(way.steady),
+            false => around,
+        })
     }
 
     fn global(&self, name: &str, at: &At) -> Option<Ty> {
@@ -518,7 +570,55 @@ impl<'a> Walk<'a> {
             false => self.go_inner(node),
         };
         self.depth -= 1;
+        // The kinds that say themselves what they hold, or hold what stands inside them.
+        self.held = match node.kind() {
+            "identifier"
+            | "field_identifier"
+            | "qualified_identifier"
+            | "field_expression"
+            | "call_expression"
+            | "parenthesized_expression"
+            | "subscript_expression"
+            | "conditional_expression"
+            | "comma_expression" => self.held,
+            "pointer_expression" => match has_token(node, "&") {
+                true => Held {
+                    stays: Some(false),
+                    ..self.held
+                },
+                false => Held::fixed(self.held.steady),
+            },
+            "this" => Held {
+                steady: Some(self.steady),
+                stays: Some(false),
+            },
+            "string_literal" | "raw_string_literal" | "concatenated_string" => {
+                Held::fixed(Some(true))
+            }
+            "assignment_expression" => Held::fixed(Some(false)),
+            "number_literal"
+            | "char_literal"
+            | "true"
+            | "false"
+            | "null"
+            | "nullptr"
+            | "new_expression"
+            | "compound_literal_expression"
+            | "lambda_expression"
+            | "sizeof_expression" => Held::MADE,
+            "binary_expression" | "unary_expression" if matches!(ty, Ty::Ext(..)) => Held::MADE,
+            "cast_expression" => match field(node, "type") {
+                Some(to) => self.cast(to),
+                None => Held::default(),
+            },
+            _ => Held::default(),
+        };
         ty
+    }
+
+    /// What a value holds after it was turned into a type written out: `static_cast<T &&>(value)`.
+    fn cast(&self, to: Node) -> Held {
+        Held::given_back(way(to, field(to, "declarator"), self.source))
     }
 
     fn part(&mut self, node: Node, name: &str) -> Ty {
@@ -579,9 +679,16 @@ impl<'a> Walk<'a> {
                     return Ty::Unknown;
                 };
                 let word = self.text(name);
+                let around = self.held.steady;
                 match self.all.field(&on, word) {
-                    Some(ty) => ty,
-                    None => library::field(&on, word),
+                    Some((ty, way)) => {
+                        self.held = Self::inside(&ty, way, around);
+                        ty
+                    }
+                    None => {
+                        self.held = Held::fixed(around);
+                        library::field(&on, word)
+                    }
                 }
             }
             "call_expression" => self.call(node),
@@ -677,7 +784,9 @@ impl<'a> Walk<'a> {
             "conditional_expression" => {
                 self.part(node, "condition");
                 let one = self.part(node, "consequence");
+                let before = self.held;
                 let other = self.part(node, "alternative");
+                self.held = before.or(self.held);
                 one.or(|| other)
             }
             "comma_expression" => {
@@ -686,13 +795,19 @@ impl<'a> Walk<'a> {
             }
             "subscript_expression" => {
                 let on = self.part(node, "argument");
+                let before = self.held;
                 if let Some(list) = field(node, "indices").or_else(|| field(node, "index")) {
                     self.go(list);
                 }
-                let found = self.all.methods(&on, "operator[]");
-                match found.all.first() {
-                    Some((at, names)) => self.all.returned(*at, names, &[], &[]),
-                    None => library::index(&on),
+                match self.all.applied(&on, before, "operator[]") {
+                    Some((ty, held)) => {
+                        self.held = held;
+                        ty
+                    }
+                    None => {
+                        self.held = Held::fixed(before.steady);
+                        library::index(&on)
+                    }
                 }
             }
             "lambda_expression" => self.lambda(node),
@@ -716,11 +831,18 @@ impl<'a> Walk<'a> {
                 self.scoped(|walk| {
                     walk.part(node, "initializer");
                     let over = walk.part(node, "right");
+                    let around = walk.held.steady;
                     let item = walk.item(&over);
                     if let Some(one) = field(node, "declarator") {
                         let it = declared(one);
                         let front = field(node, "type");
                         let auto = front.is_none_or(|f| walk.text(f) == "auto");
+                        let way = way(node, Some(one), walk.source);
+                        walk.held.steady = around;
+                        let held = match auto {
+                            true => walk.taken(&item, way),
+                            false => Held::named(way),
+                        };
                         let ty = match auto {
                             true => item,
                             false => {
@@ -733,10 +855,10 @@ impl<'a> Walk<'a> {
                                 for (at, name) in kids(names).into_iter().enumerate() {
                                     let part = ["first", "second"].get(at);
                                     let ty = part.map_or(Ty::Unknown, |p| library::field(&ty, p));
-                                    walk.bind(walk.text(name), ty);
+                                    walk.bind(walk.text(name), ty, Held::fixed(held.steady));
                                 }
                             }
-                            Some(name) => walk.bind(walk.text(name), ty),
+                            Some(name) => walk.bind(walk.text(name), ty, held),
                             None => {}
                         }
                     }
@@ -807,23 +929,25 @@ impl<'a> Walk<'a> {
     }
 
     /// What `*value` is, `operator*` of the project's own types among it.
-    fn behind(&self, on: &Ty) -> Ty {
+    fn behind(&mut self, on: &Ty) -> Ty {
         if let Ty::Own(..) = on {
-            let found = self.all.methods(on, "operator*");
-            return found.all.first().map_or(Ty::Unknown, |(at, names)| {
-                self.all.returned(*at, names, &[], &[])
-            });
+            let found = self.all.applied(on, self.held, "operator*");
+            let (ty, held) = found.unwrap_or((Ty::Unknown, Held::default()));
+            self.held = held;
+            return ty;
+        }
+        if !matches!(on, Ty::Ext(star, _) if &**star == "*") {
+            // What a smart pointer leads to can be changed, `const` or not.
+            self.held = Held::fixed(None);
         }
         library::behind(on)
     }
 
     /// One item of what a loop runs over.
-    fn item(&self, over: &Ty) -> Ty {
+    fn item(&mut self, over: &Ty) -> Ty {
         if let Ty::Own(..) = over {
-            let found = self.all.methods(over, "begin");
-            let begin = found.all.first().map_or(Ty::Unknown, |(at, names)| {
-                self.all.returned(*at, names, &[], &[])
-            });
+            let found = self.all.applied(over, self.held, "begin");
+            let begin = found.map_or(Ty::Unknown, |f| f.0);
             return self.behind(&begin);
         }
         library::items(over)
@@ -836,24 +960,25 @@ impl<'a> Walk<'a> {
             return on;
         }
         match &on {
-            Ty::Own(..) => {
-                let found = self.all.methods(&on, "operator->");
-                let to = found
-                    .all
-                    .first()
-                    .map(|(at, names)| self.all.returned(*at, names, &[], &[]));
-                // Without one the star of a declaration went unseen.
-                to.map_or(on, |to| library::behind(&to))
-            }
-            on => library::behind(on),
+            Ty::Own(..) => match self.all.applied(&on, self.held, "operator->") {
+                Some((to, held)) => {
+                    self.held = Held::fixed(held.steady);
+                    library::behind(&to)
+                }
+                // The star of a declaration went unseen.
+                None => on,
+            },
+            on => self.behind(on),
         }
     }
 
     fn name(&mut self, node: Node) -> Ty {
         let word = self.text(node);
-        if let Some(ty) = self.value(word) {
+        if let Some((ty, held)) = self.value(word) {
+            self.held = held;
             return ty;
         }
+        self.held = Held::default();
         // A function handed over: `sort(items, by_name)`.
         if !self.all.known_funcs.contains(word) {
             return Ty::Unknown;
@@ -881,6 +1006,7 @@ impl<'a> Walk<'a> {
 
     /// `Shelf::open`, `detail::limit`
     fn qualified(&mut self, node: Node) -> Ty {
+        self.held = Held::default();
         let (path, _) = dotted(node, self.source);
         let path: Vec<Arc<str>> = path.into_iter().map(arc).collect();
         let Some((last, before)) = path.split_last() else {
@@ -889,7 +1015,7 @@ impl<'a> Walk<'a> {
         let at = self.at();
         if let Named::Own(id) = self.all.find(before, &[], &at, 0) {
             let on = Ty::Own(id, Vec::new());
-            if let Some(ty) = self.all.field(&on, last) {
+            if let Some((ty, _)) = self.all.field(&on, last) {
                 return ty;
             }
             let found = self.all.methods(&on, last);
@@ -932,7 +1058,20 @@ impl<'a> Walk<'a> {
             self.children(captures);
         }
         let mut result = Ty::Unknown;
+        // `[item]` keeps a copy that a lambda does not change.
+        let copies: Vec<&str> = field(node, "captures")
+            .map(kids)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|n| n.kind() == "identifier")
+            .map(|n| self.text(n))
+            .collect();
         self.scoped(|walk| {
+            for name in copies {
+                if let Some((ty, _)) = walk.local(name).cloned() {
+                    walk.bind(name, ty, Held::fixed(None));
+                }
+            }
             if let Some(list) = list {
                 walk.parameters(list);
             }
@@ -952,6 +1091,14 @@ impl<'a> Walk<'a> {
     }
 
     fn call(&mut self, node: Node) -> Ty {
+        let ty = self.call_inner(node);
+        if !ty.is_known() {
+            self.held.steady = self.held.steady.filter(|s| *s);
+        }
+        ty
+    }
+
+    fn call_inner(&mut self, node: Node) -> Ty {
         let (Some(callee), Some(list)) = (field(node, "function"), field(node, "arguments")) else {
             self.children(node);
             return Ty::Unknown;
@@ -968,6 +1115,7 @@ impl<'a> Walk<'a> {
             "qualified_identifier" => self.call_path(callee, list),
             "field_expression" => {
                 let on = self.receiver(callee);
+                let held = self.held;
                 let Some(name) = field(callee, "field") else {
                     self.given(list);
                     return Ty::Unknown;
@@ -984,7 +1132,8 @@ impl<'a> Walk<'a> {
                         let before = &path[..path.len().saturating_sub(1)];
                         if let Named::Own(id) = self.all.find(before, &[], &self.at(), 0) {
                             let name = field(name, "name").unwrap_or(name);
-                            return self.call_on(name, &Ty::Own(id, Vec::new()), Vec::new(), list);
+                            let on = Ty::Own(id, Vec::new());
+                            return self.call_on(name, (&on, held), Vec::new(), list);
                         }
                         (name, Vec::new())
                     }
@@ -995,15 +1144,17 @@ impl<'a> Walk<'a> {
                     "template_method" => field(name, "name").unwrap_or(name),
                     _ => name,
                 };
-                self.call_on(name, &on, explicit, list)
+                self.call_on(name, (&on, held), explicit, list)
             }
             "primitive_type" => {
                 self.given(list);
+                self.held = Held::MADE;
                 self.type_of(callee)
             }
             _ => {
                 let on = self.go(callee);
                 self.given(list);
+                self.held = Held::default();
                 self.invoked(&on)
             }
         }
@@ -1035,13 +1186,18 @@ impl<'a> Walk<'a> {
     fn call_name(&mut self, name: Node, explicit: Vec<Ty>, list: Node) -> Ty {
         let word = self.text(name);
         let given = self.given(list);
+        self.held = Held::default();
         if matches!(
             word,
             "static_cast" | "dynamic_cast" | "reinterpret_cast" | "const_cast"
         ) {
+            let to = name.parent().and_then(|p| field(p, "arguments"));
+            if let Some(to) = to.and_then(|l| kids(l).into_iter().next()) {
+                self.held = self.cast(to);
+            }
             return explicit.into_iter().next().unwrap_or(Ty::Unknown);
         }
-        if let Some(on) = self.local(word).cloned() {
+        if let Some((on, _)) = self.local(word).cloned() {
             self.site(name, Vec::new(), Bound::External, Use::Call);
             return self.invoked(&on);
         }
@@ -1065,20 +1221,21 @@ impl<'a> Walk<'a> {
             }
         }
         if !found.all.is_empty() {
-            return self.finish(name, found, &explicit, &given);
+            let on = Held::fixed(Some(self.steady));
+            return self.finish(name, found, &explicit, &given, on);
         }
         let unknown = found.unknown;
-        if let Some(on) = self.all.field(&self.this, word) {
+        if let Some((on, _)) = self.all.field(&self.this, word) {
             self.site(name, Vec::new(), Bound::External, Use::Call);
             return self.invoked(&on);
         }
-        let free = self.all.plain(word, &self.at(), &given);
+        let free = self.all.plain(word, &self.at(), &given.types);
         if !free.is_empty() {
             let found = Found {
                 all: free.into_iter().map(|r| (r, Names::new())).collect(),
                 ..Found::default()
             };
-            return self.finish(name, found, &explicit, &given);
+            return self.finish(name, found, &explicit, &given, Held::default());
         }
         // `Shelf(3)`
         let written = Written::Path(vec![arc(word)], Vec::new());
@@ -1100,12 +1257,13 @@ impl<'a> Walk<'a> {
             false => Bound::External,
         };
         self.site(name, Vec::new(), bound, Use::Call);
-        library::free(&arc(word), &explicit, &given)
+        library::free(&arc(word), &explicit, &given.types)
     }
 
     /// `shelf::total(order)`, `Shelf::open(3)`
     fn call_path(&mut self, callee: Node, list: Node) -> Ty {
         let given = self.given(list);
+        self.held = Held::default();
         let (path, args) = dotted(callee, self.source);
         let path: Vec<Arc<str>> = path.into_iter().map(arc).collect();
         let explicit: Vec<Ty> = args.iter().map(|a| self.resolve(a)).collect();
@@ -1125,7 +1283,7 @@ impl<'a> Walk<'a> {
                 outside: true,
                 ..Found::default()
             };
-            return self.finish(name, found, &explicit, &given);
+            return self.finish(name, found, &explicit, &given, Held::default());
         }
         let param = matches!(before, [one] if self.names.contains_key(one));
         let holder = match param {
@@ -1139,7 +1297,7 @@ impl<'a> Walk<'a> {
         if let Ty::Own(..) = holder {
             let found = self.all.methods(&holder, last);
             if !found.all.is_empty() {
-                return self.finish(name, found, &explicit, &given);
+                return self.finish(name, found, &explicit, &given, Held::default());
             }
         }
         let mut free: Vec<Ref> = Vec::new();
@@ -1160,7 +1318,7 @@ impl<'a> Walk<'a> {
                 all: free.into_iter().map(|r| (r, Names::new())).collect(),
                 ..Found::default()
             };
-            return self.finish(name, found, &explicit, &given);
+            return self.finish(name, found, &explicit, &given, Held::default());
         }
         let written = Written::Path(path.clone(), args);
         if let Ty::Own(id, args) = self.resolve(&written) {
@@ -1175,7 +1333,18 @@ impl<'a> Walk<'a> {
         };
         self.site(name, Vec::new(), bound, Use::Call);
         match &*before[0] == "std" {
-            true => library::free(last, &explicit, &given),
+            true => {
+                if matches!(
+                    &**last,
+                    "move" | "make_unique" | "make_shared" | "to_string"
+                ) {
+                    self.held = Held::MADE;
+                }
+                if matches!(&**last, "as_const") {
+                    self.held = Held::fixed(Some(true));
+                }
+                library::free(last, &explicit, &given.types)
+            }
             false => Ty::Unknown,
         }
     }
@@ -1194,15 +1363,22 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn call_on(&mut self, name: Node, on: &Ty, explicit: Vec<Ty>, list: Node) -> Ty {
+    fn call_on(
+        &mut self,
+        name: Node,
+        (on, held): (&Ty, Held),
+        explicit: Vec<Ty>,
+        list: Node,
+    ) -> Ty {
         let word = self.text(name);
         let given = self.given(list);
+        self.held = Held::default();
         let found = self.all.methods(on, word);
         if !found.all.is_empty() {
-            return self.finish(name, found, &explicit, &given);
+            return self.finish(name, found, &explicit, &given, held);
         }
         // A function in a field.
-        if let Some(ty) = self.all.field(on, word) {
+        if let Some((ty, _)) = self.all.field(on, word) {
             self.site(name, Vec::new(), Bound::External, Use::Call);
             return self.invoked(&ty);
         }
@@ -1215,16 +1391,20 @@ impl<'a> Walk<'a> {
             _ => Bound::External,
         };
         self.site(name, Vec::new(), bound, Use::Call);
+        if matches!(word, "front" | "back" | "at" | "top") {
+            self.held = Held::fixed(held.steady);
+        }
         library::call(on, word)
     }
 
-    fn finish(&mut self, name: Node, found: Found, explicit: &[Ty], given: &[Ty]) -> Ty {
+    fn finish(&mut self, name: Node, found: Found, explicit: &[Ty], given: &Given, on: Held) -> Ty {
         let all = found.all.clone();
-        let mut picked = self.all.pick(found.all, given);
+        let mut picked = self.all.pick(found.all, given, on);
         if picked.is_empty() && all.len() == 1 && !found.outside {
             // The name is right, and what was understood of the arguments is not.
             picked = all;
         }
+        self.held = self.all.held_after(&picked);
         let ids = self.ids(&picked);
         if ids.is_empty() {
             // Only declared in the project, or nothing fits.
@@ -1234,11 +1414,11 @@ impl<'a> Walk<'a> {
             };
             self.site(name, Vec::new(), bound, Use::Call);
             return picked.first().map_or(Ty::Unknown, |(at, names)| {
-                self.all.returned(*at, names, explicit, given)
+                self.all.returned(*at, names, explicit, &given.types)
             });
         }
         self.site(name, ids, Bound::Known, Use::Call);
         let (at, names) = &picked[0];
-        self.all.returned(*at, names, explicit, given)
+        self.all.returned(*at, names, explicit, &given.types)
     }
 }

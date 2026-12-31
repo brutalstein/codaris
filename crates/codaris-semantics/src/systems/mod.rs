@@ -5,6 +5,7 @@
 
 mod classes;
 mod go;
+mod host;
 mod native;
 mod php;
 mod ruby;
@@ -296,6 +297,8 @@ struct Held<L: Index> {
     decls: Vec<Arc<L::Decl>>,
     infos: Vec<Arc<Vec<DefInfo>>>,
     spans: Vec<Vec<Span>>,
+    /// Lines that are written for another system.
+    away: Vec<host::Lines>,
     by_name: HashMap<Arc<str>, Vec<Id>>,
     index: L,
     sites: HashMap<u32, Arc<Vec<Site>>>,
@@ -312,6 +315,7 @@ impl<L: Index> Default for Held<L> {
             decls: Vec::new(),
             infos: Vec::new(),
             spans: Vec::new(),
+            away: Vec::new(),
             by_name: HashMap::new(),
             index: L::default(),
             sites: HashMap::new(),
@@ -380,7 +384,7 @@ impl<L: Index> Held<L> {
             return Self::default();
         }
         let mut old = self;
-        type Kept<D> = (Arc<D>, Arc<Vec<DefInfo>>, Vec<Span>);
+        type Kept<D> = (Arc<D>, Arc<Vec<DefInfo>>, Vec<Span>, host::Lines);
         let mut slots: Vec<Option<Kept<L::Decl>>> = Vec::with_capacity(paths.len());
         let mut versions = Vec::with_capacity(paths.len());
         let mut wanted = Vec::new();
@@ -396,6 +400,7 @@ impl<L: Index> Held<L> {
                     old.decls[n].clone(),
                     old.infos[n].clone(),
                     std::mem::take(&mut old.spans[n]),
+                    std::mem::take(&mut old.away[n]),
                 ))),
                 None => {
                     slots.push(None);
@@ -424,16 +429,19 @@ impl<L: Index> Held<L> {
                     }
                 }
             }
-            let read = spread(&texts, |(at, text)| L::read(&paths[*at], text));
-            for ((at, _), (decl, infos, spans)) in texts.iter().zip(read) {
-                slots[*at] = Some((Arc::new(decl), Arc::new(infos), spans));
+            let read = spread(&texts, |(at, text)| {
+                let away = host::elsewhere(&paths[*at], text);
+                (L::read(&paths[*at], text), away)
+            });
+            for ((at, _), ((decl, infos, spans), away)) in texts.iter().zip(read) {
+                slots[*at] = Some((Arc::new(decl), Arc::new(infos), spans, away));
             }
         }
         // With the same declarations everywhere, only calls in edited files have to be bound again.
         let same = old.paths == paths
             && !capped
             && slots.iter().enumerate().all(|(n, slot)| {
-                slot.as_ref().is_some_and(|(decl, infos, _)| {
+                slot.as_ref().is_some_and(|(decl, infos, ..)| {
                     !changed.contains(&n) || (*old.decls[n] == **decl && *old.infos[n] == **infos)
                 })
             });
@@ -444,10 +452,11 @@ impl<L: Index> Held<L> {
             ..Self::default()
         };
         for slot in slots {
-            let (decl, infos, spans) = slot.unwrap_or_else(|| {
+            let (decl, infos, spans, away) = slot.unwrap_or_else(|| {
                 let (decl, infos, spans) = L::read("", "");
-                (Arc::new(decl), Arc::new(infos), spans)
+                (Arc::new(decl), Arc::new(infos), spans, host::Lines::new())
             });
+            held.away.push(away);
             held.decls.push(decl);
             held.infos.push(infos);
             held.spans.push(spans);
@@ -476,6 +485,36 @@ impl<L: Index> Held<L> {
 
     fn info(&self, id: Id) -> Option<&DefInfo> {
         self.infos.get(id.0 as usize)?.get(id.1 as usize)
+    }
+
+    /// Is it written for another system than this one?
+    fn is_away(&self, id: Id) -> bool {
+        let away = self.away.get(id.0 as usize);
+        away.is_some_and(|away| {
+            let span = self
+                .spans
+                .get(id.0 as usize)
+                .and_then(|s| s.get(id.1 as usize));
+            let line = span.map_or(0, |s| s.line);
+            away.iter().any(|(from, to)| (*from..=*to).contains(&line))
+        })
+    }
+
+    /// What a call is told to mean. Of one function written for several systems that is the one for this machine, unless
+    /// the question is about another.
+    fn meant(&self, site: &Site, asked: Option<Id>) -> Vec<Id> {
+        if site.to.len() > 1 && !asked.is_some_and(|id| self.is_away(id)) {
+            let here: Vec<Id> = site
+                .to
+                .iter()
+                .filter(|id| !self.is_away(**id))
+                .copied()
+                .collect();
+            if !here.is_empty() {
+                return here;
+            }
+        }
+        site.to.clone()
     }
 
     /// Binds the calls of these files, unless that is done already.
@@ -735,8 +774,11 @@ impl Systems {
                     let named = names.contains(&site.name);
                     let unknown = site.bound == Bound::Unknown && named;
                     if bound.is_some() || via.is_some() || unknown || (others && named) {
-                        let usage = Self::usage(held, tongue, *file, site, via.map(|(_, id, _)| id));
-                        found.push((usage, bound.or(via).map(|(.., def)| def)));
+                        let def = bound.or(via).map(|(.., def)| def);
+                        let asked = bound.map(|(_, id, _)| id);
+                        let via = via.map(|(_, id, _)| id);
+                        let usage = Self::usage(held, tongue, *file, site, via, asked);
+                        found.push((usage, def));
                     }
                 }
             }
@@ -750,6 +792,7 @@ impl Systems {
         file: u32,
         site: &Site,
         via: Option<Id>,
+        asked: Option<Id>,
     ) -> Usage {
         let whole = |(file, index)| Def {
             tongue,
@@ -760,7 +803,7 @@ impl Systems {
             path: held.paths[file as usize].clone(),
             line: site.line,
             from: site.from.map(|index| whole((file, index))),
-            to: site.to.iter().copied().map(whole).collect(),
+            to: held.meant(site, asked).into_iter().map(whole).collect(),
             name: site.name.clone(),
             bound: site.bound,
             kind: site.kind,
@@ -789,7 +832,7 @@ impl Systems {
             };
             let sites = sites.into_iter().flat_map(|s| s.iter()).filter(within);
             sites
-                .map(|site| Self::usage(held, def.tongue, def.file, site, None))
+                .map(|site| Self::usage(held, def.tongue, def.file, site, None, None))
                 .collect()
         })
     }
@@ -807,7 +850,7 @@ impl Systems {
             let sites = held.sites.get(&file).into_iter().flat_map(|s| s.iter());
             sites
                 .filter(|site| site.kind == Use::Call)
-                .map(|site| Self::usage(held, tongue, file, site, None))
+                .map(|site| Self::usage(held, tongue, file, site, None, None))
                 .collect()
         })
     }
@@ -1032,6 +1075,8 @@ fn first_branches(source: &str, tree: &tree_sitter::Tree) -> Option<String> {
     Some(out)
 }
 
+#[cfg(test)]
+mod overloads;
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests;

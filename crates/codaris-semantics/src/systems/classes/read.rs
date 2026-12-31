@@ -1,6 +1,7 @@
 //! What a Java or C# file declares: packages and namespaces, imports, types, their members and signatures.
 
 use super::super::{arc, field, kids, span, text, DefInfo, Span, Written};
+use super::library;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tree_sitter::Node;
@@ -10,6 +11,8 @@ pub(super) struct Marks {
     /// Belongs to the type, not to a value of it.
     pub fixed: bool,
     pub private: bool,
+    /// C#: written for one interface, and called through that alone.
+    pub hidden: bool,
     /// A constructor.
     pub makes: bool,
     /// C#: `static R M(this T value)`.
@@ -189,7 +192,18 @@ pub(super) fn written(node: Node, source: &str) -> Written {
             });
             (0..shape).fold(element, |inner, _| word("[]", vec![inner]))
         }
-        "nullable_type" | "ref_type" | "scoped_type" => of("type"),
+        "nullable_type" => match of("type") {
+            // `int?` is another type than `int`; `string?` is not.
+            Written::Path(path, args)
+                if args.is_empty()
+                    && matches!(&path[..], [name] if !matches!(&**name, "string" | "object")
+                        && (library::is_basic(name) || library::is_closed(name))) =>
+            {
+                Written::Path(path, vec![word(library::BOXED, Vec::new())])
+            }
+            ty => ty,
+        },
+        "ref_type" | "scoped_type" => of("type"),
         "annotated_type" | "type_bound" | "catch_type" => kids(node)
             .into_iter()
             .rfind(|n| !matches!(n.kind(), "annotation" | "marker_annotation"))
@@ -640,6 +654,9 @@ impl<'a> Reader<'a> {
         let marks = Marks {
             fixed: marked(node, self.source, "static"),
             // `void IShape.Draw()` can only be reached through the interface.
+            hidden: kids(node)
+                .iter()
+                .any(|n| n.kind() == "explicit_interface_specifier"),
             private: marked(node, self.source, "private"),
             makes,
             extends: false,

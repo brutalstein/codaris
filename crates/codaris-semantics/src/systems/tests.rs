@@ -2,7 +2,7 @@
 
 use super::*;
 
-struct Files(BTreeMap<String, String>);
+pub(super) struct Files(BTreeMap<String, String>);
 
 impl Source for Files {
     fn paths(&self) -> Vec<String> {
@@ -16,12 +16,12 @@ impl Source for Files {
     }
 }
 
-fn files(all: &[(&str, &str)]) -> Files {
+pub(super) fn files(all: &[(&str, &str)]) -> Files {
     let all = all.iter().map(|(p, t)| ((*p).to_owned(), (*t).to_owned()));
     Files(all.collect())
 }
 
-fn one(systems: &Systems, symbol: &str) -> Def {
+pub(super) fn one(systems: &Systems, symbol: &str) -> Def {
     let found = match symbol.rsplit_once('.') {
         Some((owner, name)) => systems.named(name, Some(owner), None),
         None => systems.named(symbol, None, None),
@@ -55,7 +55,7 @@ pub(super) fn check(all: &[(&str, &str)], symbol: &str, wanted: &[&str]) {
 }
 
 /// Every definition of a name, by where it stands, with its uses.
-fn each(all: &[(&str, &str)], name: &str) -> Vec<(String, Vec<String>)> {
+pub(super) fn each(all: &[(&str, &str)], name: &str) -> Vec<(String, Vec<String>)> {
     let files = files(all);
     let mut systems = Systems::default().renew(&files);
     let mut out = Vec::new();
@@ -625,7 +625,7 @@ pub struct Item;
 impl Item { fn hit(&self) {} }
 pub struct Table { map: BTreeMap<String, Item> }
 impl Table { fn values(&self) -> btree_map::Values<'_, String, Item> { self.map.values() } }
-fn each(t: &Table) { for i in t.values() { i.hit(); } t.values().filter(|i| { i.hit(); true }); }
+pub(super) fn each(t: &Table) { for i in t.values() { i.hit(); } t.values().filter(|i| { i.hit(); true }); }
 trait Clean { fn hit(&self); }
 impl Clean for std::path::Path { fn hit(&self) {} }
 fn path(p: PathBuf) { p.join(\"a\").hit(); }

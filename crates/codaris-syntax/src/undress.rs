@@ -253,6 +253,20 @@ fn no_value(argument: &[Token], text: &[u8]) -> bool {
         })
 }
 
+/// `Error &`, `const shelf::Error &`
+fn is_reference(argument: &[Token], text: &[u8]) -> bool {
+    let names = |token: &Token| token.kind != Kind::Sign || text[token.from] == b':';
+    let ends = |token: &Token| token.kind == Kind::Sign && text[token.from] == b'&';
+    match argument {
+        [] => true,
+        [path @ .., last] => {
+            !path.is_empty()
+                && path.iter().all(names)
+                && (ends(last) || path.len() > 1 && names(last))
+        }
+    }
+}
+
 const BEFORE: &[&[u8]] = &[
     b"static",
     b"inline",
@@ -311,6 +325,7 @@ fn undress(source: &str) -> Option<String> {
     let mut gone: Vec<(usize, usize)> = Vec::new();
     let mut numbers: Vec<(usize, usize)> = Vec::new();
     let mut named: Vec<usize> = Vec::new();
+    let mut empty: Vec<(usize, usize)> = Vec::new();
     let mut last_gone = false;
     let mut at = 0;
     // Where the parameters of the last `template <` end.
@@ -342,6 +357,14 @@ fn undress(source: &str) -> Option<String> {
                 && all[at + 1].from > token.to
             {
                 named.push(all[at + 1].from - 1);
+            }
+            // `Row row = {}` as a parameter: the grammar wants a value there.
+            if word == b"="
+                && sign(at + 1) == b'{'
+                && sign(at + 2) == b'}'
+                && matches!(sign(at + 3), b',' | b')')
+            {
+                empty.push((all[at + 1].from, all[at + 2].to));
             }
             // `extern template class Shelf<int>;` asks the compiler to write it out: nothing is declared or called.
             let written_out = word == b"template"
@@ -580,6 +603,54 @@ fn undress(source: &str) -> Option<String> {
                         && (sign(one - 1) == b'(' || text_at(one - 1) || sign(one - 1) == b')')
                 })
         };
+        // `TRY {` and `} CATCH(Error &) {` open a block. A call before a block is left: `EACH(item, list) {`.
+        let opens = sign(next) == b'{'
+            && before.is_some_and(|b| {
+                b.kind == Kind::Sign
+                    && match text[b.from] {
+                        b'}' => {
+                            next == bare || {
+                                let given = &all[bare + 1..next - 1];
+                                no_value(given, text) || is_reference(given, text)
+                            }
+                        }
+                        b';' | b'{' => next == bare,
+                        _ => false,
+                    }
+            });
+        if opens {
+            gone.push((token.from, all[next - 1].to));
+            last_gone = false;
+            at = next;
+            continue;
+        }
+        // `int API open(void);`
+        let between = next == bare
+            && at > 0
+            && all[at - 1].kind == Kind::Word
+            && all[at - 1].first
+            && !BEFORE.contains(&word_before)
+            && !matches!(
+                word_before,
+                b"return" | b"case" | b"new" | b"throw" | b"goto" | b"delete" | b"else"
+            )
+            && all
+                .get(next)
+                .is_some_and(|n| n.kind == Kind::Word && !n.first)
+            && sign(next + 1) == b'(';
+        if between {
+            gone.push((token.from, token.to));
+            last_gone = false;
+            at = next;
+            continue;
+        }
+        // `THROWS_AS(read(3), shelf::error &)`: the grammar wants a value behind `&`.
+        let given = all.iter().enumerate().take(next.max(1) - 1).skip(bare + 1);
+        for (one, token) in given {
+            if sign(one) == b'&' && matches!(sign(one + 1), b')' | b',') && is_word(one - 1) {
+                gone.push((token.from, token.to));
+            }
+        }
         // `PRIVATE_UNLESS_TESTED:` stands for `private:`.
         let part = token.first
             && sign(next) == b':'
@@ -604,7 +675,7 @@ fn undress(source: &str) -> Option<String> {
         last_gone = is_gone;
         at = if is_gone { next } else { at + 1 };
     }
-    if gone.is_empty() && numbers.is_empty() && named.is_empty() {
+    if gone.is_empty() && numbers.is_empty() && named.is_empty() && empty.is_empty() {
         return None;
     }
     let mut out = text.to_vec();
@@ -613,6 +684,10 @@ fn undress(source: &str) -> Option<String> {
         if out[at] == b' ' {
             out[at] = b'_';
         }
+    }
+    for (from, to) in empty {
+        out[from] = b'0';
+        out[to - 1] = b' ';
     }
     for (from, to) in numbers {
         out[from..to].fill(b' ');
@@ -796,8 +871,21 @@ fn unfold(source: &str) -> Option<String> {
                     let full = |part: &&(usize, usize)| {
                         out[part.0..part.1].iter().any(|b| !b.is_ascii_whitespace())
                     };
-                    let skip = usize::from(never);
-                    let kept = parts.iter().skip(skip).find(full).copied();
+                    // Of a branch for Windows and one for the rest, the one for this machine.
+                    let text = &source[lines[branches[0]].from..lines[branches[0]].to];
+                    let windows = ["_WIN32", "WIN32", "_MSC_VER", "_WIN64"]
+                        .iter()
+                        .any(|w| text.contains(w))
+                        && !text.contains("ifndef")
+                        && !text.contains('!');
+                    let windows = windows && !cfg!(windows);
+                    let skip = usize::from(never || windows);
+                    let kept = parts
+                        .iter()
+                        .skip(skip)
+                        .chain(&parts[..usize::from(windows)]);
+                    let mut kept = kept;
+                    let kept = kept.find(|p| full(p)).copied();
                     for part in &parts {
                         if Some(*part) != kept {
                             blank(&mut out, part.0, part.1);

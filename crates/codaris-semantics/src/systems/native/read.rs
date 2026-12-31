@@ -1,6 +1,7 @@
 //! What a C or C++ file declares: namespaces, types with their members, functions, aliases and includes.
 
 use super::super::{arc, field, kids, line, span, text, DefInfo, Span, Written};
+use super::ways::{way, By, Way};
 use crate::lower::has_token;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -18,6 +19,16 @@ pub(super) struct Marks {
     pub makes: bool,
     /// Written out here, not only declared.
     pub body: bool,
+    /// `int count() const`
+    pub steady: bool,
+    /// `Row take() &&`, `Row &look() &`: what kind of value it can be called on.
+    pub on: By,
+    /// `= delete`: written down so that no call may mean it.
+    pub gone: bool,
+    /// Used only where it is written out: `explicit Shelf(int size)`.
+    pub explicit: bool,
+    /// `void Printer<int>::run()`: for those arguments of the template alone.
+    pub special: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +44,9 @@ pub(super) struct Func {
     pub owner: Option<u32>,
     pub generics: Vec<Arc<str>>,
     pub params: Vec<Written>,
+    pub ways: Vec<Way>,
+    /// How its result is given back.
+    pub back: Way,
     pub least: usize,
     /// Takes any number of arguments after those.
     pub any: bool,
@@ -50,7 +64,7 @@ pub(super) struct Type {
     pub special: bool,
     pub choice: bool,
     pub supers: Vec<Written>,
-    pub fields: Vec<(Arc<str>, Written)>,
+    pub fields: Vec<(Arc<str>, Written, Way)>,
 }
 
 /// Another name for a type, a namespace or a function.
@@ -60,6 +74,7 @@ pub(super) struct Alias {
     pub space: Arc<str>,
     pub generics: Vec<Arc<str>>,
     pub to: Written,
+    pub way: Way,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -81,6 +96,7 @@ pub(crate) struct Decl {
 pub(super) struct Param<'a> {
     pub name: Option<&'a str>,
     pub ty: Written,
+    pub way: Way,
     pub optional: bool,
     pub any: bool,
 }
@@ -177,7 +193,7 @@ pub(super) fn written(node: Node, source: &str) -> Written {
     match node.kind() {
         "primitive_type" => Written::Path(vec![arc(text(node, source))], Vec::new()),
         "sized_type_specifier" => Written::Path(vec![arc(number(text(node, source)))], Vec::new()),
-        "type_identifier" | "namespace_identifier" | "identifier" => {
+        "type_identifier" | "namespace_identifier" | "identifier" | "field_identifier" => {
             Written::Path(vec![arc(text(node, source))], Vec::new())
         }
         "qualified_identifier" | "template_type" | "template_function" => {
@@ -352,6 +368,7 @@ pub(super) fn params<'a>(list: Node, source: &'a str) -> Vec<Param<'a>> {
         out.push(Param {
             name,
             ty,
+            way: way(one, declarator, source),
             optional: kind != "parameter_declaration",
             any: kind == "variadic_parameter_declaration",
         });
@@ -360,6 +377,7 @@ pub(super) fn params<'a>(list: Node, source: &'a str) -> Vec<Param<'a>> {
         out.push(Param {
             name: None,
             ty: Written::Unknown,
+            way: Way::default(),
             optional: true,
             any: true,
         });
@@ -491,7 +509,7 @@ impl<'a> Reader<'a> {
                 let to = kids(node).into_iter().last();
                 if let (Some(name), Some(to)) = (name, to) {
                     let path = dotted(to, self.source).0.into_iter().map(arc).collect();
-                    self.alias(name, place, Written::Path(path, Vec::new()));
+                    self.alias(name, place, Written::Path(path, Vec::new()), Way::default());
                 }
             }
             "using_declaration" => {
@@ -503,7 +521,7 @@ impl<'a> Reader<'a> {
                 if has_token(node, "namespace") {
                     self.decl.opened.push((place.space.clone(), path));
                 } else if let (Some(name), true) = (path.last().cloned(), path.len() > 1) {
-                    self.alias(name, place, Written::Path(path, Vec::new()));
+                    self.alias(name, place, Written::Path(path, Vec::new()), Way::default());
                 }
             }
             "alias_declaration" => {
@@ -513,7 +531,9 @@ impl<'a> Reader<'a> {
                 }
                 let to = ty.map_or(Written::Unknown, |t| written(t, self.source));
                 if let Some(name) = field(node, "name") {
-                    self.alias(arc(text(name, self.source)), place, to);
+                    let way = ty.map(|t| way(t, field(t, "declarator"), self.source));
+                    let way = way.unwrap_or_default();
+                    self.alias(arc(text(name, self.source)), place, to, way);
                 }
             }
             "type_definition" => self.type_definition(node, place),
@@ -563,12 +583,13 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn alias(&mut self, name: Arc<str>, place: &Place, to: Written) {
+    fn alias(&mut self, name: Arc<str>, place: &Place, to: Written, way: Way) {
         self.decl.aliases.push(Alias {
             name,
             space: place.space.clone(),
             generics: place.generics.clone(),
             to,
+            way,
         });
     }
 
@@ -608,7 +629,7 @@ impl<'a> Reader<'a> {
                 None => shaped(base, &it, self.source),
             };
             if to != Written::Path(vec![arc(name)], Vec::new()) {
-                self.alias(arc(name), place, to);
+                self.alias(arc(name), place, to, Way::default());
             }
         }
     }
@@ -708,7 +729,11 @@ impl<'a> Reader<'a> {
             let ty = shaped(base.clone(), &it, self.source);
             let word = arc(text(name, self.source));
             match place.owner {
-                Some(owner) => self.decl.types[owner as usize].fields.push((word, ty)),
+                Some(owner) => self.decl.types[owner as usize].fields.push((
+                    word,
+                    ty,
+                    way(node, Some(one), self.source),
+                )),
                 None => self.decl.values.push((place.space.clone(), word, ty)),
             }
         }
@@ -778,14 +803,30 @@ impl<'a> Reader<'a> {
             .any(|n| n.kind() == "delete_method_clause");
         let def = (body || place.owner.is_some())
             .then(|| self.define(word, holder.as_deref(), kind, node));
-        let result = kids(func)
+        let late = kids(func)
             .into_iter()
             .find(|n| n.kind() == "trailing_return_type")
-            .and_then(|n| kids(n).into_iter().last())
-            .map_or_else(
-                || shaped(ty.clone(), it, self.source),
-                |t| written(t, self.source),
-            );
+            .and_then(|n| kids(n).into_iter().last());
+        let result = late.map_or_else(
+            || shaped(ty.clone(), it, self.source),
+            |t| written(t, self.source),
+        );
+        let back = match late {
+            Some(late) => way(late, field(late, "declarator"), self.source),
+            None => way(node, field(node, "declarator"), self.source),
+        };
+        let on = kids(func)
+            .into_iter()
+            .find(|n| n.kind() == "ref_qualifier")
+            .map_or(By::Value, |n| match text(n, self.source) {
+                "&&" => By::Right,
+                _ => By::Left,
+            });
+        let scope = field(name, "scope").filter(|s| s.kind() == "template_type");
+        let special = scope.is_some() && place.generics.is_empty();
+        let steady = kids(func)
+            .into_iter()
+            .any(|n| n.kind() == "type_qualifier" && text(n, self.source) == "const");
         let fixed = has_word(node, self.source, "static");
         let open = has_word(node, self.source, "virtual")
             || kids(func).iter().any(|n| n.kind() == "virtual_specifier");
@@ -798,6 +839,8 @@ impl<'a> Reader<'a> {
             generics: place.generics.clone(),
             least: list.iter().filter(|p| !p.optional).count(),
             any: list.last().is_some_and(|p| p.any),
+            ways: list.iter().map(|p| p.way).collect(),
+            back,
             params: list.into_iter().map(|p| p.ty).collect(),
             result,
             marks: Marks {
@@ -806,6 +849,11 @@ impl<'a> Reader<'a> {
                 open,
                 makes,
                 body: body && !gone,
+                steady,
+                on,
+                gone,
+                explicit: has_word(node, self.source, "explicit"),
+                special,
             },
         });
     }

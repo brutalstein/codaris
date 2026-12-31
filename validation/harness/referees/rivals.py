@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
 """Call graphs of several tools against a compiler's, on the same projects.
 
-usage: rivals.py read  <repository> <out dir> [--codegraph <bin>] [--repowise <bin>] [--systems <codaris example `systems`>]
-       rivals.py score <repository> <referee.json> <out dir>
+usage: rivals.py read  <repository> <out dir> [--codegraph <bin>] [--repowise <bin>] [--codaris <example `systems`, or `links` for TypeScript, JavaScript and Python>]
+       rivals.py score <repository> <referee.json> <out dir> [--show <tool>]
 
 A tool's graph is a set of edges: a function (file, first and last line) calls a function (file, first and last line). It is read from the tool's
 own database after its own full index, so no display limit counts against it. `read` indexes a copy; the repository is only read.
 
-Truth is one call site at a time, as the referee binds it (see README.md). Sites outside functions are left out, since tools differ in what
-they take for the caller there.
-recall: of the sites bound to a function of the project, those inside a caller that has an edge to that function.
-precision: of the edges, those with such a site. An edge is judged when its caller holds sites of the target's name and the referee knows where they
-all lead; others are left out. Another function of that name in the right folder (an overload, the twin for another platform) counts as
-right here and as wrong in `strict_precision`."""
-import argparse, bisect, collections, json, os, re, shutil, sqlite3, subprocess, tempfile, time
+Rules. They are strict and the same for every tool; no tool's own output says what is asked or counted.
+truth       a call that the referee binds to one definition of the project, inside a named function. Which function a line is in, and which definition a
+            line belongs to, comes from a plain Tree-sitter parse (outline.py); in C, C++ and Kotlin, where that parse misses functions, from the compiler as well.
+            Bodies that a macro makes a function of (`TEST_CASE("…") {`) have no name to tell and are left out.
+edge        a function and a definition that it calls, counted once. A call in a nested function may be told of any function around it.
+right       the very definition the referee names. The class stands for its constructor. Signatures of one TypeScript or Python function are one definition.
+recall      of the edges the referee has, those the tool has.
+precision   of the tool's edges that can be judged, those that are right. Wrong is another function, also an overload of the right one, a library's
+            function taken for the project's, and a function that nothing in the caller names. An edge is left out only when the referee does
+            not know where a call of that name in the caller leads, when the caller names the target without calling it (a reference), when the
+            compiler makes the call or the constructor by itself, or when the caller is no function or no file of the referee's, or the target is a constant or a file. How many are left out is told for each tool.
+lenient     precision when an overload of the right function counts as right. Told apart, never the main number.
+rescore.py counts all of it again in another way; test_call_scoring.py holds both to small projects with known answers."""
+import argparse, collections, functools, json, os, re, shutil, sqlite3, subprocess, tempfile, time
 from pathlib import Path
+
+from outline import Outline, bare, ending
 
 
 def run(command, at, home):
@@ -29,7 +38,9 @@ def codegraph(exe, at, home):
     run([exe, "init", "-y", "."], at, home)
     db = sqlite3.connect(at / ".codegraph/codegraph.db")
     nodes = {i: (f, a, b, n) for i, f, a, b, n in db.execute("select id,file_path,start_line,end_line,name from nodes where kind != 'file'")}
-    return [nodes[a] + nodes[b] for a, b in db.execute("select distinct source,target from edges where kind='calls'") if a in nodes and b in nodes]
+    # A constructor call is an edge of its own kind there.
+    rows = db.execute("select source,target,max(cast(json_extract(metadata,'$.confidence') as real)) from edges where kind in ('calls','instantiates') group by 1,2")
+    return [nodes[a] + nodes[b] + (sure,) for a, b, sure in rows if a in nodes and b in nodes]
 
 
 def repowise(exe, at, home):
@@ -39,24 +50,34 @@ def repowise(exe, at, home):
     db = sqlite3.connect(at / ".repowise/wiki.db")
     rows = db.execute("select node_id,file_path,start_line,end_line,name from graph_nodes where start_line is not null and file_path is not null")
     nodes = {i: (f, a, b or a, re.split(r"\.|::", n or "")[-1]) for i, f, a, b, n in rows}
-    return [nodes[a] + nodes[b] for a, b in db.execute("select distinct source_node_id,target_node_id from graph_edges where edge_type='calls'") if a in nodes and b in nodes]
+    rows = db.execute("select source_node_id,target_node_id,max(confidence) from graph_edges where edge_type='calls' group by 1,2")
+    return [nodes[a] + nodes[b] + (sure,) for a, b, sure in rows if a in nodes and b in nodes]
 
 
-def systems(exe, at, home):
-    defs, edges = {}, set()
-    for row in run([exe, at, "--sites"], at, home).split("\n"):
-        part = row.split("\t")
-        if row.startswith("#"):
+def codaris(exe, at, home):
+    """The last field: among how many definitions the call is told to be bound; the product calls it `possible` when there is more than one."""
+    if exe.name == "links":
+        run([exe, at, home / "links.json"], at, home)
+        found = {}
+        for kind, path, line, _, name, caller, to, first, last, target, sure, around, end in json.loads((home / "links.json").read_text())["links"]:
+            if kind == "call" and caller:
+                found[(path, caller, end, around or "", to, first, last, target)] = sure
+        return [edge + (sure,) for edge, sure in found.items()]
+    defs, edges = {}, {}
+    rows = [row.split("\t") for row in run([exe, at, "--sites"], at, home).split("\n") if row]
+    for part in rows:
+        if part[0].startswith("#"):
             defs[(part[0][1:], int(part[1]))] = (part[0][1:], int(part[1]), int(part[2]), part[3].split(".")[-1])
-        elif len(part) > 5 and part[3] == "Known" and part[5]:
-            file, line = part[5].rsplit(":", 1)
-            for to in filter(None, part[4].split(",")):
-                path, first, last = to.rsplit(":", 2)
-                target = defs.get((path, int(first)))
-                source = defs.get((file, int(line)))
-                if source:
-                    edges.add(source + (path, int(first), int(last), target[3] if target else part[2]))
-    return sorted(edges), sorted(set(defs.values()))
+    for part in rows:
+        if part[0].startswith("#") or len(part) < 6 or part[3] != "Known" or not part[5]:
+            continue
+        file, line = part[5].rsplit(":", 1)
+        source, targets = defs.get((file, int(line))), [t for t in part[4].split(",") if t]
+        for to in targets if source else ():
+            path, first, last = to.rsplit(":", 2)
+            edge = source + (path, int(first), int(last), defs.get((path, int(first)), (0, 0, 0, part[2]))[3])
+            edges[edge] = min(edges.get(edge, 99), len(targets))
+    return [edge + (among,) for edge, among in edges.items()]
 
 
 def read(repository, out, tools):
@@ -70,72 +91,213 @@ def read(repository, out, tools):
             shutil.copytree(repository, at, symlinks=True)
             began = time.monotonic()
             found = globals()[name](exe.resolve(), at, home)
-            found, defs = found if name == "systems" else (found, None)
-            (out / f"{name}.json").write_text(json.dumps({"s": round(time.monotonic() - began, 1), "edges": found, "defs": defs}))
+            (out / f"{name}.json").write_text(json.dumps({"s": round(time.monotonic() - began, 1), "edges": sorted(found, key=str)}))
 
 
-def score(repository, referee, out):
-    truth, defs = json.loads(referee.read_text()), collections.defaultdict(list)
-    for file, first, last, _ in json.loads((out / "systems.json").read_text())["defs"]:
-        defs[file].append((first, last))
-    files, texts = set(truth["files"]), {}
+CONSTRUCTORS = {"constructor", "__construct", "__init__", "initialize", "<init>", "new"}
+# What a call of a constructor can be written as, beside the name of the class.
+AS_CONSTRUCTOR = CONSTRUCTORS | {"this", "super", "self", "static", "parent", "base", "class"}
 
-    def spelled(file, line, name):
-        if file not in texts:
-            texts[file] = (repository / file).read_text(errors="replace").split("\n")
-        return re.search(r"\b" + re.escape(name) + r"\s*[(<{]", " ".join(texts[file][line - 1:line + 1]))
 
-    sites = collections.defaultdict(list)  # line, name, target; None: a library's, "?": not known to the referee
-    for file, line, name, to, *_ in truth["sites"]:
-        if "units" in truth and (not re.match(r"\w+$", name) or not spelled(file, line, name)):
+class Project:
+    """Which definition is meant by a line, for the referee and for every tool."""
+
+    def __init__(self, repository):
+        self.repository = repository
+
+    @functools.lru_cache(None)
+    def outline(self, file):
+        try:
+            data = (self.repository / file).read_bytes()
+        except OSError:
+            data = b""
+        found = Outline(file, data)
+        found.lines = data.decode("utf-8", "replace").split("\n")
+        found.one = list(range(len(found.defs)))  # signatures stand for the function that they describe
+        if ending(file) in (".ts", ".tsx", ".js", ".py"):
+            last = {}
+            for i in reversed(range(len(found.defs))):
+                d = found.defs[i]
+                described = not d.body if ending(file) != ".py" else re.search(r"@(\w+\.)?overload\b", "\n".join(found.lines[d.start - 1:d.head]))
+                if d.kind == "function" and d.name:
+                    if described and (d.name, d.parent) in last:
+                        found.one[i] = last[d.name, d.parent]
+                    else:
+                        last[d.name, d.parent] = i
+        return found
+
+    def definition(self, file, first, last, name, caller=False):
+        """`(file, number)` of the definition whose head the line is in; `(file, None, first, last, name)` where the parse shows none."""
+        found, name = self.outline(file), bare(name or "")
+        here = found.at.get(first, [])
+        named = [i for i in here if found.defs[i].name == name]
+        if not named and not here:  # a comment above belongs to what follows
+            named = [i for i, d in enumerate(found.defs) if first < d.start <= last and d.name == name][:1]
+        if name and not named and not caller and ending(file) == "C":
+            here = []  # what a type only declares is not the type, and after a macro the plain parse can take one function for another
+        # Two functions can start on one line, `open(done = () => {}) {`: without a name the one that ends there is meant.
+        pick = named or [i for i in here if found.defs[i].end == last and found.defs[i].start >= first] or here
+        return (file, found.one[pick[-1]]) if pick else (file, None, first, last, name)
+
+    def get(self, place):
+        return self.outline(place[0]).defs[place[1]] if place[1] is not None else None
+
+    def constructor_of(self, place):
+        """The class whose constructor it is."""
+        d = self.get(place)
+        if not d or d.kind != "function" or d.parent is None:
+            return None
+        around = self.outline(place[0]).defs[d.parent]
+        return (place[0], d.parent) if around.kind == "type" and d.name in (CONSTRUCTORS - {"new"}) | {around.name} else None
+
+    def same(self, truth, told):
+        if truth[0] != told[0]:
+            return False
+        if truth[1] is None or told[1] is None:
+            ours = truth[2] if truth[1] is None else self.get(truth).head
+            first, last = told[2:4] if told[1] is None else (self.get(told).start, self.get(told).head)
+            names = {truth[4] if truth[1] is None else self.get(truth).name, told[4] if told[1] is None else self.get(told).name}
+            return first - 1 <= ours <= min(last, first + 5) and len(names) == 1
+        return truth == told or self.constructor_of(truth) == told or self.constructor_of(told) == truth
+
+    def names(self, place):
+        d = self.get(place)
+        if d is None:
+            return {place[4]}
+        owner = place if d.kind == "type" else self.constructor_of(place)
+        return {d.name} | (AS_CONSTRUCTOR | {self.get(owner).name} if owner else set())
+
+
+def truth_of(project, referee):
+    """file: [(line, name, {definitions} | "library" | "?")] of the calls inside named functions."""
+    sites, seen, exact = collections.defaultdict(list), {}, referee.get("callers") == "exact"
+    clang = {(file, line): name for file, line, _, name in referee.get("defs", ())} if "units" in referee else None
+
+    def written(caller):
+        """A function that clang knows and whose name stands in the source; `TEST_CASE("…") {` makes one that has none, for no tool to tell."""
+        name = clang.get(tuple(caller[:2]))
+        return name and re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", " ".join(project.outline(caller[0]).lines[caller[1] - 1:caller[1] + 1]))
+
+    for file, line, name, to, *more in referee["sites"]:
+        caller = more[0] if more else None
+        inside = seen.get((file, line, str(caller) if exact else ""))
+        if inside is None:
+            defs = project.outline(file).defs
+            if exact:  # said by the referee: a decorator and a default value belong to what is around the function
+                here = [defs[i] for i in project.outline(file).at.get(caller[1], ()) if defs[i].name] if caller else []
+                inside = bool(here) and here[-1].kind == "function"
+            else:
+                around = [d for d in defs if d.start <= line <= d.end and d.name]
+                inside = bool(around) and around[-1].kind == "function"
+            seen[file, line, str(caller) if exact else ""] = inside
+        if not inside and not (caller and (written(caller) if clang else ending(file) == ".kt" and hidden(project, (file, None, caller[1])))):
             continue
-        if not any(a <= line <= b for a, b in defs[file]):
-            continue
-        if isinstance(to, list) and to and isinstance(to[0], list):  # seen with several types at run time
-            to = to[0] if len(to) == 1 else "?"
-        if isinstance(to, list) and len(to) > 1 and isinstance(to[1], int):
-            to = None if to[0].startswith("../") else (to[0], to[1])
-        else:
-            to = None if to == "library" else "?"
-        sites[file].append((line, name, to))
-    for all_ in sites.values():
-        all_.sort(key=lambda s: s[0])
-    total = {}
+        # Calls that the compiler makes (a conversion, a loop over a range), or by the other name of a type, are not asked for.
+        written_there = not clang or re.search(r"(?<!\w)" + re.escape(name) + r"\s*[(<{]", " ".join(project.outline(file).lines[line - 1:line + 1]))
+        spelled, name = name, name if written_there else None
+        to = [declared(project, t) if isinstance(t, list) and t[0] == "declared" else t for t in to] if isinstance(to, list) else to
+        many = to if isinstance(to, list) and to and isinstance(to[0], list) else [to]
+        places = {project.definition(t[0], t[1], t[1], t[2] if len(t) > 2 and t[2] else spelled) for t in many
+                  if isinstance(t, list) and len(t) > 1 and isinstance(t[1], int) and not t[0].startswith(("../", "<", "/"))}
+        library = to == "library" or to == ["library"] or (isinstance(to, list) and not places and "?" not in to)
+        sites[file].append((line, name and bare(name), places if places else "library" if library else "?"))
+    return sites
+
+
+def declared(project, target):
+    """What clang knows by its declaration alone. A method without a body (`= 0`) and one that is written `= default` or `= delete` are the definition that a
+    reader is led to; a constructor that nobody wrote is the compiler's; a function whose body no compiled file holds is left out, for the referee cannot place it."""
+    _, file, line, name, pure = target
+    head = " ".join(project.outline(file).lines[line - 1:line + 3])
+    head = head[:head.find(";") + 1] or head
+    if pure or re.search(r"=\s*(0|default|delete)\s*;", head):
+        return [file, line, name]
+    return "?" if "(" in project.outline(file).lines[line - 1] else "library"
+
+
+def hidden(project, place):
+    """A function that the plain parse does not see: behind a macro in C and C++, after a construct that Tree-sitter's Kotlin grammar does not read."""
+    file, _, first = place[:3]
+    head = " ".join(project.outline(file).lines[first - 1:first + 3])
+    return first > 0 and (ending(file) == "C" or ending(file) == ".kt" and re.search(r"\bfun\b[^=]*\(", head) is not None)
+
+
+def score(repository, referee, out, show=None):
+    referee, project, total = json.loads(referee.read_text()), Project(repository), {}
+    sites = truth_of(project, referee)
+    owners = collections.defaultdict(set)  # an edge of the referee: the functions around the call, and what it calls
+    for file, calls in sites.items():
+        for line, name, places in calls:
+            if name and isinstance(places, set) and len(places) == 1:
+                around = tuple(i for i, d in enumerate(project.outline(file).defs) if d.kind == "function" and d.name and d.start <= line <= d.end)
+                owners[file, around or line].add(next(iter(places)))
     for path in sorted(out.glob("*.json")):
         if path.name == "score.json":
             continue
-        data, hits, right, beside, wrong = json.loads(path.read_text()), set(), 0, 0, 0
-        for file, a, b, _, to, first, last, name in data["edges"]:
-            here = sites.get(file)
-            if not here:
+        data, count, has, judged = json.loads(path.read_text()), collections.Counter(), collections.defaultdict(set), set()
+        for file, a, b, name, to, first, last, target, *_ in data["edges"]:
+            source, told = project.definition(file, a, b, name, caller=True), project.definition(to, first, last, target)
+            known = project.get(source)
+            if known and known.kind != "function" or not known and not hidden(project, source):  # a class, a module: tools differ in what they put there
+                count["caller is no function"] += 1
                 continue
-            here = here[bisect.bisect_left(here, a, key=lambda s: s[0]):bisect.bisect_right(here, b, key=lambda s: s[0])]
-            own = [s for s in here if isinstance(s[2], tuple)]
-            found = [s for s in own if s[2][0] == to and first - 3 <= s[2][1] <= last]
-            hits.update((file, *s) for s in found)
-            if found:
-                right += 1
-            elif any(s[1] == name and s[2] == "?" for s in here):
+            if project.get(told) is None and not hidden(project, told):  # a constant, a file
+                count["target is no function"] += 1
                 continue
-            elif any(s[1] == name and s[2][0].rpartition("/")[0] == to.rpartition("/")[0] for s in own):
-                beside += 1  # another of that name in the same folder
-            elif any(s[1] == name for s in here):
-                wrong += 1
-        own = {(f, *s) for f, all_ in sites.items() for s in all_ if isinstance(s[2], tuple)}
-        recall, precision, strict = len(hits) / max(len(own), 1), (right + beside) / max(right + beside + wrong, 1), right / max(right + beside + wrong, 1)
-        total[path.stem] = {"sites": len(own), "found": len(hits), "right": right, "other overload": beside, "wrong": wrong, "recall": round(100 * recall, 1), "precision": round(100 * precision, 1),
-                            "f1": round(200 * recall * precision / max(recall + precision, 1e-9), 1), "strict_precision": round(100 * strict, 1), "index_s": data["s"]}
-    print(json.dumps(total))
+            if (source, told) in judged:
+                continue
+            judged.add((source, told))
+            has[source].add(told)
+            if file not in sites:
+                count["file not judged"] += 1
+                continue
+            a, b = (known.start, known.end) if known else (a, b)
+            here, names = [s for s in sites[file] if a <= s[0] <= b], project.names(told)
+            of_name = [s for s in here if s[1] in names]
+            meant = [s for s in here if isinstance(s[2], set) and any(project.same(t, told) for t in s[2])]
+            if any(s[1] for s in meant):
+                verdict = "right"
+            elif meant:
+                verdict = "not written as a call"
+            elif any(s[2] == "?" for s in of_name):
+                verdict = "referee does not know"
+            elif of_name and all(s[2] == "library" for s in of_name) and (project.get(told) or [""] * 5)[4] == "type":
+                verdict = "constructor that the compiler makes"
+            elif any(isinstance(s[2], set) and any(project.names(t) & names and (t[0].rpartition("/")[0] == told[0].rpartition("/")[0]) for t in s[2]) for s in of_name):
+                verdict = "overload"
+            elif of_name:
+                verdict = "wrong"
+            elif any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", row) for n in names - AS_CONSTRUCTOR for row in project.outline(file).lines[a - 1:b]):
+                verdict = "named, not called"
+            else:
+                verdict = "nothing there names it"
+            count[verdict] += 1
+            if show == path.stem and verdict in ("overload", "wrong", "nothing there names it"):
+                print(verdict, f"{file}:{a} {name} -> {to}:{first} {target}", [s[:2] + (str(s[2])[:90],) for s in of_name][:2], sep="\t")
+        found = edges = 0
+        for (file, around), targets in owners.items():
+            told = set().union(*(has.get((file, i), ()) for i in around)) if isinstance(around, tuple) else \
+                set().union(*(t for s, t in has.items() if s[0] == file and s[1] is None and s[2] <= around <= s[3]))
+            edges += len(targets)
+            found += sum(any(project.same(t, one) for one in told) for t in targets)
+        right, wrong = count["right"], count["wrong"] + count["nothing there names it"]
+        recall, precision = found / max(edges, 1), right / max(right + count["overload"] + wrong, 1)
+        lenient = (right + count["overload"]) / max(right + count["overload"] + wrong, 1)
+        total[path.stem] = {"edges": edges, "found": found, **count, "recall": round(100 * recall, 2), "precision": round(100 * precision, 2),
+                            "f1": round(200 * recall * precision / max(recall + precision, 1e-9), 2), "lenient_precision": round(100 * lenient, 2), "index_s": data["s"]}
+    if not show:
+        print(json.dumps(total))
 
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument("what", choices=("read", "score"))
     args.add_argument("rest", nargs="+", type=Path)
-    for tool in ("codegraph", "repowise", "systems"):
+    args.add_argument("--show")
+    for tool in ("codegraph", "repowise", "codaris"):
         args.add_argument("--" + tool, type=Path)
     given = args.parse_args()
     if given.what == "read":
-        read(given.rest[0].resolve(), given.rest[1].resolve(), {t: getattr(given, t) for t in ("systems", "codegraph", "repowise") if getattr(given, t)})
+        read(given.rest[0].resolve(), given.rest[1].resolve(), {t: getattr(given, t) for t in ("codaris", "codegraph", "repowise") if getattr(given, t)})
     else:
-        score(given.rest[0], given.rest[1], given.rest[2])
+        score(given.rest[0], given.rest[1], given.rest[2], given.show)
