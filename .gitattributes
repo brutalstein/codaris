@@ -11,3 +11,6 @@
 *.svg text eol=lf
 # Results are checksummed: store bytes exactly as written.
 validation/results/** -text
+# Measuring tools and test inputs are not what the project is written in.
+validation/** linguist-vendored
+docs/assets/*.py linguist-vendored

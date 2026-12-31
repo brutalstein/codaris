@@ -20,7 +20,8 @@ Both fetch the latest release and check its SHA-256. The same command updates. T
 
 Other ways:
 
-- **From source**, Rust 1.89 or newer: `cargo build --locked --release -p codaris`, the program is `target/release/codaris`.
+- **From source**, Rust 1.89 or newer: `cargo install --locked --git https://github.com/brutalstein/codaris codaris`, or `cargo build --locked --release -p codaris` in a copy of the
+  repository.
 - **cargo binstall**: `cargo binstall --git https://github.com/brutalstein/codaris codaris`.
 - **Homebrew and Scoop**: templates in [`packaging/homebrew`](../packaging/homebrew/codaris.rb) and [`packaging/scoop`](../packaging/scoop/codaris.json).
 - **Shell completions**: `codaris completions <bash|zsh|fish|powershell>`.
@@ -32,12 +33,19 @@ Other ways:
 | Claude Code | `claude plugin marketplace add brutalstein/codaris`, then `claude plugin install codaris@codaris-marketplace` |
 | Codex, macOS and Linux | from a copy of this repository: `./plugin/scripts/install-codex.sh --binary "$(command -v codaris)"` |
 | Codex, Windows | `.\plugin\scripts\install-codex.ps1 -Binary (Get-Command codaris.exe).Source` |
-| Antigravity | `codaris mcp-config antigravity`; put what it prints into `~/.gemini/config/mcp_config.json` for all projects, or `<project>/.agents/mcp_config.json` for one, and refresh the MCP servers |
-| Cursor | `codaris mcp-config cursor` prints the entry |
-| Any other MCP client | `codaris mcp-config other`: the command is `codaris mcp`, over standard input and output |
+| Antigravity | the entry below in `~/.gemini/config/mcp_config.json` for all projects, or `<project>/.agents/mcp_config.json` for one; then refresh the MCP servers |
+| Cursor | the entry below in `~/.cursor/mcp.json`, or `<project>/.cursor/mcp.json` |
+| Any other MCP client | the entry below, or the command `codaris mcp` over standard input and output |
+
+```json
+{ "mcpServers": { "codaris": { "command": "codaris", "args": ["mcp"] } } }
+```
+
+If the client does not find `codaris`, write its whole path. From 0.5.0 on, `codaris mcp-config <cursor|antigravity|other>` prints the entry with the path in it.
 
 **Which project is meant.** Codaris takes the folder it is started in. Some clients, Antigravity among them, start servers in the home folder; Codaris then uses
-the workspace that the client reports, or the folder that the model names. `codaris mcp --project <folder>` settles it for one project.
+the workspace that the client reports, or the folder that the model names. That is new in 0.5.0; with 0.4.0, and wherever you want it settled for one project, use
+`"args": ["mcp", "--project", "/path/to/project"]`.
 
 ## Check a download
 

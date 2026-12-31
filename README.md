@@ -28,7 +28,7 @@
 An agent that greps and reads whole files spends most of its tokens on code it does not need. Codaris keeps a private index on your machine and answers with
 places: ranked files, the functions a report is about, who calls what. It is one Rust program, a command line and an MCP server.
 
-- **Nothing leaves your machine.** No account, no telemetry, no model call. Your agent sees only the excerpts it asks for.
+- **Nothing is uploaded.** No account, no telemetry, no model call. Your agent sees only the excerpts it asks for.
 - **Never out of date.** Every line is checked against the file before it is shown, also right after an edit or a branch switch.
 - **Says what it does not know.** A call is `inferred`, `possible` or `unresolved`, and an answer that was cut says so.
 
@@ -53,20 +53,30 @@ codaris context "login fails when the token has expired"
 ```
 
 > [!NOTE]
-> The installer brings the latest release, 0.4.0. This page describes the coming 0.5.0: call graphs for Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby,
-> and the measurements below, are in `main` only. To try them today: `cargo build --locked --release -p codaris`.
+> The installer brings the latest release, 0.4.0. This page describes 0.5.0, which is not released yet: call graphs beyond TypeScript, JavaScript and Python, and the measurements below,
+> are in `main` only. If 0.4.0 stops finding things after a branch switch, `codaris forget` helps; `main` no longer needs it. To run `main` today, with Rust installed:
+> `cargo install --locked --git https://github.com/brutalstein/codaris codaris`
 
 [All platforms, checksums and other ways to install](docs/install.md)
 
 ## Connect your agent
 
-| Client | |
-|---|---|
-| **Claude Code** | `claude plugin marketplace add brutalstein/codaris`<br>`claude plugin install codaris@codaris-marketplace` |
-| **Codex** | [`install-codex.sh`](plugin/scripts/install-codex.sh) or [`install-codex.ps1`](plugin/scripts/install-codex.ps1) |
-| **Cursor, Antigravity, others** | `codaris mcp-config cursor`, `antigravity` or `other` prints the entry for the client's MCP settings |
+**Claude Code**
 
-The server is `codaris mcp`, over standard input and output. [Where each entry goes](docs/install.md#connect-a-client)
+```sh
+claude plugin marketplace add brutalstein/codaris
+claude plugin install codaris@codaris-marketplace
+```
+
+**Cursor, Antigravity and other MCP clients**: add this to the client's MCP settings.
+
+```json
+{ "mcpServers": { "codaris": { "command": "codaris", "args": ["mcp"] } } }
+```
+
+A client that starts servers in your home folder, as Antigravity does, needs the project named with release 0.4.0: `"args": ["mcp", "--project", "/path/to/project"]`.
+
+**Codex** has [a script](docs/install.md#connect-a-client). The same page says where each client keeps its settings.
 
 ## What you can ask
 
@@ -92,7 +102,7 @@ Call graphs: TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++,
 **Bug reports.** 1,148 reports from SWE-bench Multilingual, SWE-bench Lite and Loc-Bench, 210 projects. The order of files was frozen before these sets were opened.
 Codaris is ahead of [Semble](https://github.com/MinishLab/semble) on every measure and with every budget.
 
-**Who calls whom.** 475,297 calls of 50 open projects, checked against each language's own compiler. F1, the mean over projects:
+**Who calls whom.** 475,297 calls of 50 open projects, checked against each language's own compiler or analyser, for Ruby against its running tests. F1, the mean over projects:
 
 | | Go | C | PHP | Java | Kotlin | Rust | C# | C++ | Ruby |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -131,7 +141,7 @@ Codaris is ahead of [Semble](https://github.com/MinishLab/semble) on every measu
 | [Benchmarks](docs/BENCHMARKS.md) | rivals, methods, every table |
 | [Evidence](docs/EVIDENCE.md) | what is proven, what is not, and the raw runs |
 | [Trials](docs/engineering/TRIALS.md) | ideas tried on ranking, also those that failed |
-| [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md) | what changed, what comes |
+| [Changelog](CHANGELOG.md) | what changed |
 
 ## Contributing
 
