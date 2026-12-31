@@ -4,8 +4,8 @@ use super::{field, kids, text, tree, MAX_DEPTH};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-/// Bytes to blank.
-type Edit = (usize, usize);
+/// Bytes from here to there, and what they become.
+type Edit = (usize, usize, u8);
 
 /// One macro that was opened: where it is written, and which edits are its own.
 struct Unit {
@@ -38,6 +38,10 @@ impl Opened {
     }
 
     fn edit(&mut self, source: &str, name: Node, tokens: Node) -> bool {
+        // `quote!(call(x))` writes code and calls nothing.
+        if text(name, source).contains("quote") {
+            return false;
+        }
         let gap = source.get(name.end_byte()..tokens.start_byte());
         let Some(mark) = gap.and_then(|g| g.find('!')) else {
             return false;
@@ -50,22 +54,31 @@ impl Opened {
                     let at = tokens.start_byte() + at;
                     let rest = source[at + 1..].trim_start_matches(['r', '#']);
                     if source[..at].trim_end().ends_with(',') && rest.starts_with('"') {
-                        self.edits.push((at, at + 1));
+                        self.edits.push((at, at + 1, b' '));
                     }
                 }
-                self.edits.push((mark, mark + 1));
+                self.edits.push((mark, mark + 1, b' '));
                 self.names.insert(name.start_byte());
                 if text(name, source) == "matches" {
                     // The second argument is a pattern.
                     if let Some(comma) = first_comma(text(tokens, source)) {
                         let from = tokens.start_byte() + comma;
-                        self.edits.push((from, tokens.end_byte() - 1));
+                        self.edits.push((from, tokens.end_byte() - 1, b' '));
                     }
                 }
                 true
             }
             Some(b'[') => {
-                self.edits.push((name.start_byte(), mark + 1));
+                self.edits.push((name.start_byte(), mark + 1, b' '));
+                true
+            }
+            // `abort! { span, "…" }`
+            Some(b'{') => {
+                let (from, to) = (tokens.start_byte(), tokens.end_byte());
+                self.edits.push((mark, mark + 1, b' '));
+                self.edits.push((from, from + 1, b'('));
+                self.edits.push((to - 1, to, b')'));
+                self.names.insert(name.start_byte());
                 true
             }
             _ => false,
@@ -87,10 +100,10 @@ fn first_comma(tokens: &str) -> Option<usize> {
 
 fn blank<'e>(source: &str, edits: impl Iterator<Item = &'e Edit>) -> Option<String> {
     let mut out = source.as_bytes().to_vec();
-    for (from, to) in edits {
+    for (from, to, with) in edits {
         for byte in out.get_mut(*from..*to)? {
             if *byte != b'\n' {
-                *byte = b' ';
+                *byte = *with;
             }
         }
     }
@@ -158,10 +171,10 @@ pub(super) fn open(source: &str, root: Node) -> Option<(String, HashSet<usize>)>
     for unit in units.iter().rev() {
         let own = &edits[unit.edits.clone()];
         let before = body.get(unit.from..unit.to)?.to_vec();
-        for (from, to) in own {
+        for (from, to, with) in own {
             for byte in body.get_mut(*from..*to)? {
                 if *byte != b'\n' {
-                    *byte = b' ';
+                    *byte = *with;
                 }
             }
         }

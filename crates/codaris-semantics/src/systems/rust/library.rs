@@ -46,6 +46,11 @@ pub(super) fn is_list(name: &str) -> bool {
     )
 }
 
+/// Ranges that can be gone over.
+pub(super) fn is_range(name: &str) -> bool {
+    matches!(name, "Range" | "RangeInclusive" | "RangeFrom")
+}
+
 pub(super) fn is_map(name: &str) -> bool {
     matches!(name, "HashMap" | "BTreeMap" | "IndexMap" | "FxHashMap")
 }
@@ -206,6 +211,7 @@ impl Walk<'_> {
     pub(super) fn library_method(&mut self, asked: &Asked) -> Ty {
         let Asked { on, name, list, .. } = *asked;
         let of: Arc<str> = match on {
+            Ty::Ext(of, _) if is_range(of) => arc("Iterator"),
             Ty::Ext(of, _) => of.clone(),
             // An own iterator has the adapters of the trait.
             Ty::Own(..) | Ty::Param(..) if self.rust.item(on).is_known() => arc("Iterator"),

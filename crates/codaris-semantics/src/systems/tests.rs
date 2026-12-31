@@ -486,6 +486,68 @@ fn main() {
 }
 
 #[test]
+fn rust_what_the_standard_library_writes_with_a_projects_impl_is_a_use_of_it() {
+    let main = "\
+use std::{fmt, ops::{Range, RangeInclusive}, str::FromStr};
+mod r#match;
+struct Name(String);
+impl From<&'static str> for Name { fn from(s: &'static str) -> Self { Name(s.to_owned()) } }
+impl From<&&'static str> for Name { fn from(s: &&'static str) -> Self { Name(s.to_string()) } }
+impl fmt::Display for Name { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.pad(&self.0) } }
+impl FromStr for Name { type Err = (); fn from_str(s: &str) -> Result<Self, ()> { Ok(Name(s.into())) } }
+trait Par { fn par(self) -> Name; }
+impl Par for Range<usize> { fn par(self) -> Name { \"a\".into() } }
+impl Par for RangeInclusive<usize> { fn par(self) -> Name { \"b\".into() } }
+trait Bits { fn bits(self) -> u64; }
+impl Bits for f64 { fn bits(self) -> u64 { f64::bits(self) } }
+struct Args { name: Name }
+fn make() -> Result<Name, ()> { Ok(\"c\".into()) }
+macro_rules! stop { ($e:expr, $why:expr) => { { log($e); return } } }
+fn log(_: u64) {}
+fn main() {
+    let mut args = Args { name: Name::from(\"d\") };
+    args.name = \"e\".into();
+    let all: Vec<Name> = vec![\"f\".into()];
+    args.name.to_string();
+    let read = \"g\".parse::<Name>();
+    (0..3).par();
+    (0..=3).par();
+    1.5f64.bits();
+    r#match::of(2);
+    stop! { 1.5f64.bits(), \"no\" }
+}
+";
+    let of = "pub fn of(_: u8) {}\n";
+    // A file that never says `from`.
+    let other = "pub fn other() -> crate::Name { \"h\".into() }\n";
+    let main = main.replacen("mod r#match;", "mod r#match; mod z;", 1);
+    let all = [
+        CARGO,
+        ("src/main.rs", &*main),
+        ("src/match.rs", of),
+        ("src/z.rs", other),
+    ];
+    let at = |name: &str, lines: &[&str]| check(&all, name, lines);
+    let written = [
+        "main.rs:9",
+        "main.rs:10",
+        "main.rs:14",
+        "main.rs:18",
+        "main.rs:19",
+        "main.rs:20",
+        "z.rs:1",
+    ];
+    let written = written.map(|l| format!("src/{l}"));
+    let written = written.each_ref().map(String::as_str);
+    let from = [("src/main.rs:4", &written[..]), ("src/main.rs:5", &[])];
+    told_apart(&all, "from", &from);
+    at("Name.fmt", &["src/main.rs:21"]);
+    at("Name.from_str", &["src/main.rs:22"]);
+    at("f64.bits", &["src/main.rs:25", "src/main.rs:27"]);
+    at("of", &["src/main.rs:26"]);
+}
+
+#[test]
 fn rust_of_several_traits_the_one_in_scope_is_meant() {
     let lib = "\
 pub trait P { fn end(&self); }

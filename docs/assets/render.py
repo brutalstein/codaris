@@ -948,10 +948,42 @@ def chart_demo(m: dict, c: dict[str, str]) -> tuple[int, str]:
     return height, svg_wrap(height, "".join(out), c, title)
 
 
+def chart_issues(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    """1,148 real issues: the file that was fixed, and lines of the fix for the tokens they cost."""
+    _ = m
+    tools = load_json("20261231-real-issues/codaris-semble.json")["all"]["tools"]
+    names = [("codaris", "Codaris", "primary"), ("semble", "Semble 0.9.2", "rival")]
+    height, half = 330, WIDTH / 2
+    out = [txt(28, 38, "Finds the file that the fix changed", c["ink"], size=15, weight=700), txt(28, 58, "share of 1,148 issues", c["muted"], size=12)]
+    for nth, (key, label) in enumerate((("hit@1", "named first"), ("hit@5", "in the first five"), ("all@10", "all of them in the first ten"))):
+        y = 92 + nth * 72
+        out.append(txt(28, y, label, c["muted"], size=12.5))
+        for row, (tool, _, color) in enumerate(names):
+            value, top = tools[tool][key], y + 8 + row * 20
+            out.append(f'<rect x="28" y="{top}" width="{value * 3.3:.1f}" height="15" rx="3" fill="{c[color]}"/>')
+            out.append(txt(36 + value * 3.3, top + 12, f"{value:.0f}%", c["ink"] if row == 0 else c["muted"], size=12.5, weight=700 if row == 0 else 400))
+    left, base, tall = half + 40, 268, 170
+    out += [txt(left - 12, 38, "Shows a line of the fix, by tokens read", c["ink"], size=15, weight=700), txt(left - 12, 58, "share of the same issues", c["muted"], size=12)]
+    for nth, budget in enumerate((1000, 2000, 4000, 8000)):
+        x = left + nth * 100
+        for column, (tool, _, color) in enumerate(names):
+            value = tools[tool][f"issues@{budget}"]
+            high, at = value / 80 * tall, x + column * 36
+            out.append(f'<rect x="{at}" y="{base - high:.1f}" width="32" height="{high:.1f}" rx="3" fill="{c[color]}"/>')
+            out.append(txt(at + 16, base - high - 6, f"{value:.0f}%", c["ink"] if column == 0 else c["muted"], size=12, weight=700 if column == 0 else 400, anchor="middle"))
+        out.append(txt(x + 34, base + 18, f"{budget:,}", c["muted"], size=12, anchor="middle"))
+    out.append(f'<line x1="{left - 12}" y1="{base + 0.5}" x2="{left + 380}" y2="{base + 0.5}" stroke="{c["border"]}"/>')
+    for nth, (_, label, color) in enumerate(names):
+        out.append(f'<rect x="{28 + nth * 100}" y="304" width="11" height="11" rx="2" fill="{c[color]}"/>' + txt(45 + nth * 100, 314, label, c["muted"], size=12))
+    title = "On 1,148 real issues Codaris names the fixed file first in 64 % and Semble in 38 %; within 1,000 tokens a line of the fix is shown in 43 % against 18 %."
+    return height, svg_wrap(height, "".join(out), c, title)
+
+
 def main() -> int:
     metrics = load_all_metrics()
     builders = {
         "demo": chart_demo,
+        "issues": chart_issues,
         "cover": chart_cover,
         "competitive-scorecard": chart_scorecard,
         "benchmark-independent-accuracy": chart_independent_accuracy,

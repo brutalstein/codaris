@@ -41,6 +41,8 @@ struct Func {
     generics: Generics,
     /// Without `self`.
     params: Vec<Written>,
+    /// Takes a reference to a reference: `&&'static str`.
+    twice: bool,
     has_self: bool,
     result: Written,
 }
@@ -385,14 +387,18 @@ impl<'a> Reader<'a> {
         };
         let def = self.define(name, owner, kind, node);
         self.funcs.insert(node.start_byte(), def);
-        let (mut params, mut has_self) = (Vec::new(), false);
+        let (mut params, mut has_self, mut twice) = (Vec::new(), false, false);
         for one in field(node, "parameters").map(kids).unwrap_or_default() {
             let itself = one.kind() == "self_parameter"
                 || field(one, "pattern").is_some_and(|p| p.kind() == "self");
             if itself {
                 has_self = true;
             } else if one.kind() == "parameter" {
-                params.push(self.written(field(one, "type")));
+                let ty = field(one, "type");
+                let inner = ty.and_then(|t| field(t, "type"));
+                let refers = |n: Option<Node>| n.is_some_and(|n| n.kind() == "reference_type");
+                twice |= refers(ty) && refers(inner);
+                params.push(self.written(ty));
             }
         }
         let result = field(node, "return_type");
@@ -404,6 +410,7 @@ impl<'a> Reader<'a> {
             inner,
             generics: generics(node, self.source),
             params,
+            twice,
             has_self,
             result: result.map_or(Written::Tuple(Vec::new()), |r| written(r, self.source)),
         });
@@ -529,9 +536,17 @@ impl<'a> Reader<'a> {
                 }
             }
             "macro_definition" => {
-                if let Some(name) = name {
-                    let whole = arc(self.text(node));
-                    self.decl.macros.push((arc(name), whole));
+                // One that only says which feature it needs is the other side of a `#[cfg]`.
+                let whole = self.text(node);
+                let refuses = |rule: Node| {
+                    let body = field(rule, "right").map_or("", |b| self.text(b));
+                    let body = body.trim_matches(|c: char| "{}() \n\t".contains(c));
+                    body.starts_with("compile_error!") && body.matches(';').count() <= 1
+                };
+                let rules = kids(node).into_iter().filter(|n| n.kind() == "macro_rule");
+                let mut rules = rules.peekable();
+                if let Some(name) = name.filter(|_| rules.peek().is_none() || !rules.all(refuses)) {
+                    self.decl.macros.push((arc(name), arc(whole)));
                 }
             }
             "macro_invocation" | "expression_statement" if !inner => {

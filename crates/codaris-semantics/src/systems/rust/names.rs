@@ -1,7 +1,7 @@
 //! What the files of a project declare together: modules and crates, impls by type, and what a path or method stands for.
 
 use super::super::{arc, text, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
-use super::library::{ext, is_holder, is_list, is_map, is_primitive};
+use super::library::{ext, is_holder, is_list, is_map, is_primitive, is_range};
 use super::walk::Walk;
 use super::{last_name, macros, tree, Decl, Func, Generics, Home, Impl, Reader, Shape, Type};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -464,7 +464,7 @@ impl Rust {
         }
         if name == "Item" {
             match this {
-                Ty::Ext(own, args) if &**own == "Iterator" => {
+                Ty::Ext(own, args) if &**own == "Iterator" || is_range(own) => {
                     return args.first().cloned().unwrap_or(Ty::Unknown);
                 }
                 Ty::Param(_, bounds) => {
@@ -644,6 +644,11 @@ impl Rust {
             }
         }
         let mut found = if own.is_empty() { others } else { own };
+        // `From<&'static str>` beside `From<&&'static str>`: few values are behind two references.
+        let twice = |f: &Id| self.func(*f).is_some_and(|f| f.twice);
+        if found.len() > 1 && !found.iter().all(twice) {
+            found.retain(|f| !twice(f));
+        }
         if found.len() > 1 && !self.same_impl(&found) {
             if let Some(one) = from.and_then(|from| self.in_scope(&found, from)) {
                 return known(vec![one]);
@@ -846,7 +851,7 @@ impl Rust {
     }
 
     /// Tries a type and everything it gives access to.
-    fn through<T>(&self, ty: &Ty, mut find: impl FnMut(&Ty) -> Option<T>) -> Option<T> {
+    pub(super) fn through<T>(&self, ty: &Ty, mut find: impl FnMut(&Ty) -> Option<T>) -> Option<T> {
         let mut ty = ty.clone();
         for _ in 0..MAX_THROUGH {
             if let Some(found) = find(&ty) {
@@ -916,7 +921,9 @@ impl Rust {
     pub(super) fn item(&self, ty: &Ty) -> Ty {
         let found = self.through(ty, |ty| match ty {
             Ty::Ext(name, _) if is_map(name) => Some(Ty::Tuple(vec![ty.arg(0), ty.arg(1)])),
-            Ty::Ext(name, _) if is_list(name) || matches!(&**name, "Iterator" | "Option") => {
+            Ty::Ext(name, _)
+                if is_list(name) || is_range(name) || matches!(&**name, "Iterator" | "Option") =>
+            {
                 Some(ty.arg(0))
             }
             Ty::Param(_, bounds) => {
@@ -1060,6 +1067,20 @@ impl Index for Rust {
         types.into_iter().collect()
     }
 
+    fn called(&self, id: Id) -> Vec<Arc<str>> {
+        let Some((func, Home::Impl(at))) = self.func(id).map(|f| (f, f.home)) else {
+            return Vec::new();
+        };
+        let of = self.an_impl((id.0, at)).and_then(|i| i.of.as_ref());
+        let written = match (of.and_then(last_name).as_deref(), &*func.name) {
+            (Some("From"), "from") => "into",
+            (Some("Display"), "fmt") => "to_string",
+            (Some("FromStr"), "from_str") => "parse",
+            _ => return Vec::new(),
+        };
+        vec![arc(written)]
+    }
+
     fn aliases(&self, name: &str) -> Vec<Arc<str>> {
         let all = self.aliases.get(name).into_iter().flatten();
         all.cloned().collect()
@@ -1177,6 +1198,8 @@ impl Rust {
                 let flat = joined(dir, &inside);
                 for (name, given) in &module.files {
                     let mut tries = Vec::new();
+                    // `mod r#match;` is in `match.rs`.
+                    let plain = name.strip_prefix("r#").unwrap_or(name);
                     if let Some(given) = given {
                         tries.push(joined(&flat, given));
                         tries.push(joined(dir, given));
@@ -1189,8 +1212,8 @@ impl Rust {
                             [&own, &flat]
                         };
                         for base in order {
-                            tries.push(joined(base, &format!("{name}.rs")));
-                            tries.push(joined(base, &format!("{name}/mod.rs")));
+                            tries.push(joined(base, &format!("{plain}.rs")));
+                            tries.push(joined(base, &format!("{plain}/mod.rs")));
                         }
                     }
                     let found = tries.iter().find_map(|t| numbers.get(t.as_str()));

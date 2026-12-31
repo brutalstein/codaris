@@ -53,6 +53,24 @@ enum Callee {
     Unknown,
 }
 
+/// The type of `a..b`, `..=b` and the others.
+fn range(text: &str, node: Node, source: &str) -> &'static str {
+    let sides = kids(node);
+    let ends = |n: &Node| source.get(n.byte_range()).unwrap_or_default();
+    let left = sides.first().is_some_and(|n| text.starts_with(ends(n)));
+    let right = sides.last().is_some_and(|n| text.ends_with(ends(n)));
+    let mut cursor = node.walk();
+    let closed = node.children(&mut cursor).any(|n| n.kind() == "..=");
+    match (left, right, closed) {
+        (true, true, false) => "Range",
+        (true, true, true) => "RangeInclusive",
+        (true, false, _) => "RangeFrom",
+        (false, true, true) => "RangeToInclusive",
+        (false, true, false) => "RangeTo",
+        (false, false, _) => "RangeFull",
+    }
+}
+
 /// Of two branches, the one that says more.
 fn better(one: Ty, other: Ty) -> Ty {
     match &one {
@@ -481,7 +499,13 @@ impl<'a> Walk<'a> {
         if !this.is_known() {
             return Callee::Unknown;
         }
+        // `f64::to_bits(self)` inside the project's own `to_bits` for `f64` is the library's, not a call of itself.
+        let itself = |ids: &[Id]| {
+            matches!((ids, self.from), ([one], Some(def)) if *one == (self.file, def))
+                && matches!(this, Ty::Ext(..))
+        };
         match self.rust.on_type(&this, name, args, of, Some(&self.around)) {
+            Some(Method::Known(ids, _)) if itself(&ids) => {}
             Some(Method::Known(ids, this)) => return Callee::Funcs(ids, Some(this)),
             Some(Method::Unknown) => return Callee::Unknown,
             _ => {}
@@ -830,12 +854,19 @@ impl<'a> Walk<'a> {
             }
             "array_expression" | "range_expression" => {
                 let mut item = Ty::Unknown;
+                let each = match wanted {
+                    Ty::Ext(name, _) if is_list(name) => wanted.arg(0),
+                    _ => Ty::Unknown,
+                };
                 for one in kids(node) {
-                    let ty = self.go(one);
+                    let ty = self.wanted(one, &each);
                     item = item.or(|| ty);
                 }
-                let list = node.kind() == "array_expression";
-                Ty::ext(if list { "Vec" } else { "Iterator" }, vec![item])
+                let kind = match node.kind() {
+                    "array_expression" => "Vec",
+                    _ => range(self.text(node), node, self.source),
+                };
+                Ty::ext(kind, vec![item])
             }
             "struct_expression" => self.literal(node),
             "macro_invocation" => {
@@ -1101,7 +1132,10 @@ impl<'a> Walk<'a> {
                 fill(ty, wanted)
             }
             Callee::Makes(ty, _) => {
-                let args = args.unwrap_or_else(|| self.arguments(list, &[]));
+                let args = args.unwrap_or_else(|| {
+                    let expects = self.held(name, &ty);
+                    self.arguments(list, &expects)
+                });
                 self.made(name, ty, &args)
             }
             Callee::Value(ty) => {
@@ -1122,7 +1156,12 @@ impl<'a> Walk<'a> {
                     args = Some(types);
                 }
                 self.site(name_node, &name, Vec::new(), Bound::External, Use::Call);
-                let args = args.unwrap_or_else(|| self.arguments(list, &[]));
+                let expects = match (&holder, &*name) {
+                    (None, "Some" | "Ok") => vec![wanted.arg(0)],
+                    (None, "Err") => vec![wanted.arg(1)],
+                    _ => Vec::new(),
+                };
+                let args = args.unwrap_or_else(|| self.arguments(list, &expects));
                 self.rust.outside(holder.as_ref(), &name, &args, wanted)
             }
             Callee::Unknown => {
@@ -1136,6 +1175,26 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// The fields of a tuple struct or variant.
+    fn fields_of(&self, name: &str, id: Id) -> Option<&'a Fields> {
+        match &self.rust.ty(id)?.shape {
+            Shape::Struct(fields) => Some(fields),
+            Shape::Enum(all) => all.iter().find(|v| &*v.0 == name).map(|v| &v.1),
+            _ => None,
+        }
+    }
+
+    /// The types of the fields: what the arguments of `Wrapper(value)` have to be.
+    fn held(&self, name: &str, ty: &Ty) -> Vec<Ty> {
+        let Ty::Own(id, given) = ty else {
+            return Vec::new();
+        };
+        let around = self.rust.inside(*id, given);
+        let fields = self.fields_of(name, *id).into_iter().flatten();
+        let types = fields.map(|(_, one)| self.rust.resolve(one, &around, 0));
+        types.collect()
+    }
+
     /// `Wrapper(value)`: the arguments say what the type parameters are.
     fn made(&self, name: &str, ty: Ty, args: &[Ty]) -> Ty {
         let Ty::Own(id, given) = &ty else {
@@ -1144,11 +1203,7 @@ impl<'a> Walk<'a> {
         let Some(own) = self.rust.ty(*id).filter(|t| !t.generics.is_empty()) else {
             return ty;
         };
-        let fields = match &own.shape {
-            Shape::Struct(fields) => Some(fields),
-            Shape::Enum(all) => all.iter().find(|v| &*v.0 == name).map(|v| &v.1),
-            _ => None,
-        };
+        let fields = self.fields_of(name, *id);
         let Some(fields) = fields.filter(|_| !given.iter().any(Ty::is_known)) else {
             return ty;
         };
@@ -1160,6 +1215,47 @@ impl<'a> Walk<'a> {
         let all = own.generics.iter();
         let all = all.map(|(n, _)| found.get(n).cloned().unwrap_or(Ty::Unknown));
         Ty::Own(*id, all.collect())
+    }
+
+    fn written_behind(
+        &self,
+        found: &Method,
+        ty: &Ty,
+        name: &str,
+        list: &[Node],
+        explicit: &[Ty],
+        wanted: &Ty,
+    ) -> Option<(Vec<Id>, Ty)> {
+        if !list.is_empty() || matches!(found, Method::Known(..)) {
+            return None;
+        }
+        match (name, found) {
+            ("to_string", Method::Outside(_)) => {
+                let shown = |on: &Ty| self.rust.of_library(on, "Display", "fmt");
+                let shown = self.rust.through(ty, shown)?;
+                Some((vec![shown], ext("String")))
+            }
+            // `text.parse::<Kind>()`
+            ("parse", Method::Outside(Ty::Ext(of, _))) if matches!(&**of, "str" | "String") => {
+                let made = explicit.first().unwrap_or(&Ty::Unknown);
+                let made = made.clone().or(|| wanted.arg(0));
+                let read = self.rust.of_library(&made, "FromStr", "from_str")?;
+                let bad = self.rust.assoc(&made, None, "Err", 0);
+                Some((vec![read], Ty::ext("Result", vec![made, bad])))
+            }
+            ("into", _) if matches!(wanted, Ty::Own(..)) => {
+                let given = [ty.clone()];
+                let from = &self.around;
+                match self
+                    .rust
+                    .on_type(wanted, "from", &given, None, Some(from))?
+                {
+                    Method::Known(ids, on) => Some((ids, on)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     fn method_call(&mut self, callee: Node, list: &[Node], explicit: &[Ty], wanted: &Ty) -> Ty {
@@ -1175,6 +1271,12 @@ impl<'a> Walk<'a> {
             let types = self.arguments(list, &[]);
             found = self.rust.method(&ty, name, &types, &self.around);
             args = Some(types);
+        }
+        // Methods that the standard library writes with one of the project: `into` calls `From::from`, `to_string` calls
+        // `Display::fmt`.
+        if let Some((ids, made)) = self.written_behind(&found, &ty, name, list, explicit, wanted) {
+            self.site(name_node, name, ids, Bound::Known, Use::Call);
+            return made;
         }
         match found {
             Method::Known(ids, on) => {
