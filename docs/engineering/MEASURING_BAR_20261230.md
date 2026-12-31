@@ -51,6 +51,7 @@ Every tool gets the same questions on the same machine at its default settings, 
 
 | Set | Opened | For |
 |---|---|---|
+| Multilingual, Lite, Loc-Bench | 2026-12-31, once, at commit 8633494 | The final score of this round. The ranking was frozen before; what comes out changes no weight. |
 
 ## Result
 

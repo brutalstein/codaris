@@ -45,6 +45,8 @@ PUBLIC_DOCS_FILES = (
     "docs/architecture.md",
     "docs/reference.md",
     "docs/EVIDENCE.md",
+    "docs/BENCHMARKS.md",
+    "docs/install.md",
 )
 
 

@@ -1,0 +1,11 @@
+$ codaris context "Authorization header is sent after a redirect to another host"
+ranked files, most likely first: src/requests/sessions.py, src/requests/models.py, …
+match src/requests/sessions.py:186-247 [resolve_redirects]
+match src/requests/sessions.py:271-358 [rebuild_auth]
+… with the source of each, inside the token budget you give
+
+$ codaris trace callers should_strip_auth
+callers of method SessionRedirectMixin.should_strip_auth src/requests/sessions.py:154-184
+inferred call src/requests/sessions.py:324 [SessionRedirectMixin.rebuild_auth]
+inferred call tests/test_requests.py:1942 [TestRequests.test_should_strip_auth_host_change]
+… 8 more, all in the tests

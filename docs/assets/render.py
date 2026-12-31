@@ -920,9 +920,38 @@ def chart_independent_speed(m: dict, c: dict[str, str]) -> tuple[int, str]:
     return height, svg_wrap(height, "".join(out), c, "Independent speed and latency benchmarks comparing Codaris v0.3.0 and v0.4.0 against competitors")
 
 
+def chart_demo(m: dict, c: dict[str, str]) -> tuple[int, str]:
+    """A terminal with two real questions to psf/requests (demo.txt, shortened where it says so)."""
+    _ = m
+    lines = (ASSETS / "demo.txt").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    top, step = 76, 21
+    height = top + step * len(lines) + 18
+    out = [f'<path d="M1 44 H{WIDTH - 1}" stroke="{c["border"]}"/>']
+    out += [f'<circle cx="{26 + 20 * i}" cy="23" r="5.5" fill="{c["rival2"]}"/>' for i in range(3)]
+    out.append(txt(WIDTH / 2, 27, "psf/requests", c["subtle"], size=12.5, anchor="middle"))
+    place = re.compile(r"(src|tests)/[\w/]+\.py(:\d+(-\d+)?)?")
+    for nth, line in enumerate(lines):
+        y = top + nth * step
+        if line.startswith("$ "):
+            out.append(txt(26, y, "$", c["win"], size=13.5, weight=700, mono=True))
+            out.append(txt(43, y, line[2:], c["ink"], size=13.5, weight=700, mono=True))
+            continue
+        # Places in the accent color, the rest quiet: that is what an agent opens next.
+        parts, at = [], 0
+        for found in place.finditer(line):
+            parts += [(line[at:found.start()], c["muted"], 400), (found[0], c["primary"], 600)]
+            at = found.end()
+        parts.append((line[at:], c["muted"], 400))
+        spans = "".join(f'<tspan fill="{fill}" font-weight="{weight}">{escape(text)}</tspan>' for text, fill, weight in parts if text)
+        out.append(f'<text x="26" y="{y}" xml:space="preserve" font-family="{FONT_MONO}" font-size="13.5">{spans}</text>')
+    title = "Codaris in a terminal: a bug report leads to two functions of sessions.py, and the callers of should_strip_auth are listed with file and line."
+    return height, svg_wrap(height, "".join(out), c, title)
+
+
 def main() -> int:
     metrics = load_all_metrics()
     builders = {
+        "demo": chart_demo,
         "cover": chart_cover,
         "competitive-scorecard": chart_scorecard,
         "benchmark-independent-accuracy": chart_independent_accuracy,

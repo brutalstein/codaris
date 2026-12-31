@@ -1,0 +1,29 @@
+name: Something is wrong
+description: A crash, a wrong answer, or a client that does not see your project
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a wrong answer, please give the question and the file and line that should have come.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `codaris doctor`
+      description: It names your system and versions. Read it before you paste it, and take out folder names you would rather keep to yourself.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      placeholder: Claude Code, Codex, Cursor, Antigravity, terminal
+  - type: input
+    id: project
+    attributes:
+      label: Public repository that shows it, if there is one
+      placeholder: https://github.com/owner/name at commit

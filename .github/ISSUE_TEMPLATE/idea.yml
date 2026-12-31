@@ -1,0 +1,15 @@
+name: An idea
+description: A language, a client, a question Codaris should answer
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do, and what stands in the way today?
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: Public repository to try it on
+      description: Changes are measured on real projects; a good example helps the most.
