@@ -52,10 +52,7 @@ Then, in any project:
 codaris context "login fails when the token has expired"
 ```
 
-> [!NOTE]
-> The installer brings the latest release, 0.4.0. This page describes 0.5.0, which is not released yet: call graphs beyond TypeScript, JavaScript and Python, and the measurements below,
-> are in `main` only. If 0.4.0 stops finding things after a branch switch, `codaris forget` helps; `main` no longer needs it. To run `main` today, with Rust installed:
-> `cargo install --locked --git https://github.com/brutalstein/codaris codaris`
+This page describes 0.5.0. `codaris --version` says which one you have, and the install command also updates. An index from 0.4.0 is rebuilt by itself.
 
 [All platforms, checksums and other ways to install](docs/install.md)
 
@@ -74,7 +71,7 @@ claude plugin install codaris@codaris-marketplace
 { "mcpServers": { "codaris": { "command": "codaris", "args": ["mcp"] } } }
 ```
 
-A client that starts servers in your home folder, as Antigravity does, needs the project named with release 0.4.0: `"args": ["mcp", "--project", "/path/to/project"]`.
+Codaris finds the project that the client has open, also in clients that start servers in your home folder, as Antigravity does. `codaris mcp-config antigravity` prints the entry with the whole path in it.
 
 **Codex** has [a script](docs/install.md#connect-a-client). The same page says where each client keeps its settings.
 

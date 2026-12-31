@@ -392,7 +392,24 @@ jobs:
           cargo +1.89.0 test --locked --workspace --all-targets
 
   # ---------------------------------------------------------------------------
-  # 7. Multi-OS GitHub Release (version tags v*)
+  # 7. A release published on the web page has no files yet: a draft until job 8
+  # ---------------------------------------------------------------------------
+  hold-release:
+    name: Hold a release without files (v* tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Back to a draft until every file is there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-release.sh hold "$GITHUB_REF_NAME"
+
+  # ---------------------------------------------------------------------------
+  # 8. Multi-OS GitHub Release (version tags v*)
   # ---------------------------------------------------------------------------
   release:
     name: Publish Multi-OS GitHub Release (v* tags)
@@ -465,6 +482,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --title "Codaris $VERSION" --notes-file notes.md $prerelease
+          bash scripts/publish-release.sh publish "$GITHUB_REF_NAME" "Codaris $VERSION" notes.md assets

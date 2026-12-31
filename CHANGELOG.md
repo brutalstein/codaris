@@ -6,7 +6,7 @@ may change CLI output, MCP tool output and the index schema. An index written
 by a newer Codaris is refused, not misread; `codaris forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
-## [0.5.0] — unreleased
+## [0.5.0] — 2026-12-31
 
 An index that no longer breaks, call graphs for nine more languages, and an order of files learned from real issues.
 Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
@@ -52,6 +52,14 @@ Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
 - "Callers of" a name that is defined many times looks at each place once, not once for each definition.
 - The functions of a report are read on all cores, with the same answers.
 - Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
+
+### Where it is still behind
+
+- In more than a third of real bug reports the first file is not the right one; in 89 % a right one is among the first ten. In JavaScript, TypeScript and Go fewer than half of the
+  reports start at the right file.
+- Later answers in small and middle projects are slower than Semble's: 27 against 6 ms in Flask, 203 against 112 ms in Redis.
+- Ruby calls have an F1 of 82.7, against 96.6 or more in the other languages measured.
+- On its own Rust reports the new order is not better than the old one (52.2 % against 58.7 %, within chance).
 
 ## [0.4.0] — 2026-12-29
 

@@ -2,6 +2,6 @@
   "name": "codaris",
   "displayName": "Codaris — Local Code Navigation",
   "version": "0.5.0",
-  "description": "Local-first cross-platform code navigation for Claude Code (Windows, macOS, Linux): source-backed retrieval, exact symbols, static TS/JS/Python relationships, optional SCIP/LSP imports, and task-aware exploration.",
+  "description": "Local code search and call graphs for AI coding agents. Finds the file, the lines and the callers behind a bug report, inside a token budget. Runs on your machine; nothing is uploaded.",
   "author": {"name": "Codaris contributors"}
 }

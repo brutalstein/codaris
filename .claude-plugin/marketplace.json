@@ -1,12 +1,12 @@
 {
   "name": "codaris-marketplace",
-  "description": "Codaris native cross-platform code intelligence for Claude Code (Windows, macOS, Linux)",
+  "description": "Codaris: local code search and call graphs for AI coding agents (Windows, macOS, Linux)",
   "owner": {"name": "Codaris contributors"},
   "plugins": [
     {
       "name": "codaris",
       "source": "./plugin",
-      "description": "Local-first, evidence-backed code navigation and context orchestration for Claude Code"
+      "description": "Local code search and call graphs for AI coding agents. Finds the file, the lines and the callers behind a bug report, inside a token budget. Runs on your machine; nothing is uploaded."
     }
   ]
 }

@@ -60,7 +60,7 @@ All tools are exposed over standard JSON-RPC stdio:
 - `codaris_trace` — callers, callees, references, implementations, impact, and call paths in TypeScript, JavaScript, and Python, bound by static analysis and labelled `inferred`, `possible`, or `unresolved`.
 - `codaris_architecture` — inferred project components, packages, interfaces, entry points, and verified import edges.
 - `codaris_investigate` — multi-hop chains between definitions (or plain-language questions) with hash-checked step evidence.
-- `codaris_impact` — potential file impact from imported SCIP/LSP snapshots or static TS/JS/Python bindings.
+- `codaris_impact` — potential file impact from imported SCIP/LSP snapshots or the call graphs of the twelve supported languages.
 - `codaris_graph_symbol` — source-verified typed observations by exact opaque SCIP/LSP symbol identity or UTF-8 source position.
 - `codaris_capabilities` — zero-scan engine capability and safety-limit contract.
 - `codaris_overview` — bounded project inventory and hash-verified landmark candidates.

@@ -1,4 +1,6 @@
-# Codaris Release Readiness
+# Codaris Release Readiness (0.2.0, kept as history)
+
+What holds today: [EVIDENCE](../EVIDENCE.md) and [BENCHMARKS](../BENCHMARKS.md).
 
 Mark checks as passed only when evidence exists. `NOT MEASURED` or `UNKNOWN`
 is used when no data is available; never estimated.
