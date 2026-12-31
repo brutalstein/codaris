@@ -2845,7 +2845,11 @@ void render_duration() {}
             assert!(report.scope.contains("admitted indexed files"));
             assert!(report.scope.contains("BLAKE3"));
             assert!(report.scope.contains("not type-resolved"));
-            assert!(report.render().contains(report.scope));
+            let text = report.render();
+            assert!(
+                text.contains("not type-resolved") && text.contains("untrusted repository data")
+            );
+            assert!(text.contains("checked when read"));
         }
     }
 
