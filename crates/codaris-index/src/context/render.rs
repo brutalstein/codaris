@@ -1,6 +1,6 @@
 //! Token budget estimation and compact text / JSON rendering for `ContextReport`.
 
-use super::{ContextReport, Evidence, SHARE_OF_OTHERS};
+use super::{ContextReport, Evidence, LEAST_FOR_OTHERS, SHARE_OF_OTHERS};
 use crate::locate;
 use serde_json::json;
 
@@ -143,7 +143,8 @@ impl ContextReport {
         }
         // A file that a suspect already names is not named twice; a small budget names fewer.
         let named = |path: &String| self.suspects.iter().any(|s| s.path == *path);
-        let mut room = self.budget_tokens / SHARE_OF_OTHERS;
+        let small = LEAST_FOR_OTHERS.min(self.budget_tokens / 8);
+        let mut room = (self.budget_tokens / SHARE_OF_OTHERS).max(small);
         let others = self.ranked.iter().filter(|path| !named(path));
         let others = others.take_while(|path| {
             let cost = estimate(path) + 1;

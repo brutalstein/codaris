@@ -1545,6 +1545,8 @@ const MAX_FUNCTIONS: usize = 10;
 const SHARE_OF_FUNCTIONS: usize = 15;
 /// Files that are only named get at most one part in this many.
 const SHARE_OF_OTHERS: usize = 25;
+/// Tokens they get where that share is small: a name costs little, and one more file named is worth it.
+const LEAST_FOR_OTHERS: usize = 80;
 
 /// The files that compete for the lines of an answer to a report, with their signals.
 pub(crate) fn contenders(ranking: &ranker::Ranking) -> Vec<(&ranker::Ranked, FileSignals)> {
