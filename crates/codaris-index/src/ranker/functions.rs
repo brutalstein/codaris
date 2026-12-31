@@ -11,7 +11,7 @@ use super::closer::{self, CloserSignals};
 use super::function_weights::{ALONE, LEAVES, NODES, ROOTS};
 use super::trees::Trees;
 use super::{last_segment, saturate, squashed, stem, Query, Ranked, Ranking, FILLER};
-use crate::parallel::in_parallel;
+use crate::parallel::{in_parallel, in_parallel_with, QuickMap};
 use crate::{camel_parts, context, report, symbols, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
@@ -367,14 +367,45 @@ fn pair(terms: &[u16]) -> Option<(u16, u16)> {
 /// Words of one function: how often each word of the report is in it.
 #[derive(Default)]
 struct Bag {
-    counts: HashMap<u16, f32>,
-    own: HashMap<u16, f32>,
+    /// How often each term occurs, in term order: sums over them do not change from run to run.
+    counts: Vec<(u16, f32)>,
+    own: Vec<(u16, f32)>,
     length: f32,
     own_length: f32,
-    names: HashSet<u32>,
+    names: Vec<u32>,
     longest: usize,
-    lines: Vec<Vec<u16>>,
-    pairs: HashMap<(u16, u16), f32>,
+    /// The terms of its own lines one after the other, and where each line starts among them.
+    terms: Vec<u16>,
+    starts: Vec<usize>,
+    pairs: Vec<((u16, u16), f32)>,
+}
+
+impl Bag {
+    fn lines(&self) -> usize {
+        self.starts.len() - 1
+    }
+
+    /// The terms of `count` lines from this one, each once.
+    fn window(&self, at: usize, count: usize, out: &mut Vec<u16>) {
+        let last = (at + count).min(self.lines());
+        out.clear();
+        out.extend_from_slice(&self.terms[self.starts[at]..self.starts[last]]);
+        out.sort_unstable();
+        out.dedup();
+    }
+}
+
+/// How often each occurs, in order.
+fn counted<T: Ord + Copy>(mut all: Vec<T>) -> Vec<(T, f32)> {
+    all.sort_unstable();
+    let mut out: Vec<(T, f32)> = Vec::new();
+    for one in all {
+        match out.last_mut() {
+            Some((last, count)) if *last == one => *count += 1.0,
+            _ => out.push((one, 1.0)),
+        }
+    }
+    out
 }
 
 struct Line {
@@ -489,8 +520,15 @@ fn unmatched(conn: &Connection, ranking: &Ranking) -> Result<Vec<Ranked>> {
 }
 
 /// What every line of a file has of the report.
-fn lines_of(text: &str, clues: &Clues, names: &HashMap<&str, u32>) -> Vec<Line> {
-    let mut known: HashMap<&str, (Vec<u16>, Option<u32>)> = HashMap::new();
+/// The terms of the report that a word answers, and its place among the names written there.
+type Answered<'t> = QuickMap<&'t str, (Vec<u16>, Option<u32>)>;
+
+fn lines_of<'t>(
+    text: &'t str,
+    clues: &Clues,
+    names: &HashMap<&str, u32>,
+    known: &mut Answered<'t>,
+) -> Vec<Line> {
     let mut words: Vec<u64> = Vec::new();
     let mut lines = Vec::new();
     for line in text.lines() {
@@ -558,7 +596,6 @@ fn candidates(
     let eligible = ranking.files.iter().chain(&others).enumerate();
     let eligible =
         eligible.filter(|(_, f)| context::is_code_path(&f.path) && !context::is_test_path(&f.path));
-    let callable = |kind: &str| matches!(kind, "function" | "method" | "macro");
     let mut sources = Vec::new();
     for (place, (index, file)) in eligible.take(FILES).enumerate() {
         let defined = symbols::definitions_in_file(conn, &file.path, &file.hash, 2048)?;
@@ -575,136 +612,178 @@ fn candidates(
         }
         sources.push((place, index, file, spans, text));
     }
-    let read = in_parallel(&sources, |(.., text)| lines_of(text, clues, &name_index));
-    for ((place, index, file, spans, text), lines) in sources.into_iter().zip(read) {
+    let read = in_parallel_with(&sources, Answered::default, |answered, source| {
+        let (place, index, file, spans, text) = source;
+        let lines = lines_of(text, clues, &name_index, answered);
+        let known = Known {
+            file,
+            place: *place,
+            unmatched: *index >= ranking.files.len(),
+            best,
+            total,
+        };
+        functions_of(clues, &known, spans, text.len(), &lines)
+    });
+    for ((_, _, file, _, text), found) in sources.into_iter().zip(read) {
         if functions.len() > MAX_FUNCTIONS {
             break;
         }
-        let python = file.path.ends_with(".py") || file.path.ends_with(".pyi");
-        let mut group = File {
-            path: file.path.clone(),
-            functions: Vec::new(),
-        };
-        let role = file.signals[NOT_SOURCE];
-        let file_roles = role_of(&file.path);
-        for (at, span) in spans.iter().enumerate() {
-            if !callable(&span.kind) || span.start_line > lines.len() {
-                continue;
-            }
-            let (first, last) = (span.start_line, span.end_line.min(lines.len()));
-            let around: Vec<_> = spans[..at]
-                .iter()
-                .filter(|o| o.start_line <= first && o.end_line >= span.end_line)
-                .collect();
-            let nested = around.iter().any(|o| callable(&o.kind));
-            // A function inside a Python function is part of it.
-            if python && nested {
-                continue;
-            }
-            // Overloads and accessors of one name on the same lines are one place.
-            let same = |f: &usize| {
-                let f: &Function = &functions[*f];
-                f.first == first && f.last == last
-            };
-            if group.functions.iter().rev().take(2).any(same) {
-                continue;
-            }
-            let mut bag = Bag::default();
-            let inner: Vec<_> = spans[at + 1..]
-                .iter()
-                .take_while(|o| o.start_line <= last)
-                .filter(|o| callable(&o.kind) && o.end_line <= span.end_line)
-                .collect();
-            for number in first..=last {
-                let line = &lines[number - 1];
-                let own = !inner
-                    .iter()
-                    .any(|o| o.start_line <= number && number <= o.end_line);
-                for term in &line.terms {
-                    *bag.counts.entry(*term).or_default() += 1.0;
-                    if own {
-                        *bag.own.entry(*term).or_default() += 1.0;
-                    }
-                }
-                bag.length += line.words;
-                bag.own_length += if own { line.words } else { 0.0 };
-                bag.names.extend(&line.names);
-                if own {
-                    for key in line.terms.windows(2).filter_map(pair) {
-                        if clues.pairs.contains(&key) {
-                            *bag.pairs.entry(key).or_default() += 1.0;
-                        }
-                    }
-                    bag.longest = bag.longest.max(line.longest);
-                }
-                bag.lines
-                    .push(if own { line.terms.clone() } else { Vec::new() });
-            }
-            let container = around.last().map(|o| o.name.clone());
-            let name = last_segment(&span.name).to_owned();
-            let flag = |on: bool| f32::from(u8::from(on));
-            let mut signals = [0.0; own::ALL.len()];
-            signals[own::FILE_SCORE] = file.score - best;
-            signals[own::FILE_PLACE] = (1.0 + place as f32).ln();
-            signals[own::FILE_SHARE] = (file.score - best).exp() / total;
-            signals[own::FILE_POINTED] = file.signals[POINTED];
-            signals[own::AUXILIARY] = role;
-            let written = clues.written.get(&name).copied().unwrap_or(0.0);
-            let long = squashed(&name).len() > 2;
-            signals[own::NAME_WRITTEN] = if long { written.ln_1p() } else { 0.0 };
-            signals[own::NAME_CODE] = clues.code.get(&name).copied().unwrap_or(0.0).ln_1p();
-            signals[own::QUALIFIED] = flag(
-                container
-                    .as_ref()
-                    .is_some_and(|c| clues.qualified.contains(&(c.clone(), name.clone()))),
-            );
-            let class = container.as_ref().filter(|c| squashed(c).len() > 2);
-            signals[own::CLASS_WRITTEN] = class.map_or(0.0, |c| {
-                clues.written.get(c).copied().unwrap_or(0.0).ln_1p()
-            });
-            let inside = |line: &usize| (first..=last).contains(line);
-            signals[own::NAMED_LINE] = file
-                .lines
-                .iter()
-                .position(inside)
-                .map_or(0.0, |at| 1.0 / (1.0 + at as f32));
-            signals[own::IN_FRAME] = clues.frames.get(&name).map_or(0.0, |at| {
-                let sure = if file.signals[POINTED] > 0.0 {
-                    1.0
-                } else {
-                    0.3
-                };
-                sure / *at as f32
-            });
-            signals[own::PHRASE] = (bag.longest.min(8) as f32) / 8.0;
-            signals[own::LINES] = ((last + 1 - first) as f32).ln();
-            signals[own::METHOD] = flag(span.kind == "method");
-            signals[own::PRIVATE] = flag(name.starts_with('_') || name.starts_with('#'));
-            signals[own::UNMATCHED] = flag(index >= ranking.files.len());
-            signals[own::NAME_IN_TITLE] = flag(long && clues.title_names.contains(&name));
-            signals[own::CLASS_IN_TITLE] =
-                flag(class.is_some_and(|c| clues.title_names.contains(c)));
-            signals[own::ROLE_SAMPLE..=own::ROLE_DECLARED].copy_from_slice(&file_roles);
-            signals[own::OWN_SHARE] = share(bag.own_length, bag.length);
-            group.functions.push(functions.len());
-            functions.push(Function {
-                path: file.path.clone(),
-                hash: file.hash.clone(),
-                file_bytes: text.len(),
-                name,
-                kind: span.kind.clone(),
-                container,
-                first,
-                last,
-                signals,
-            });
+        let first = functions.len();
+        for (function, bag) in found {
+            functions.push(function);
             bags.push(bag);
         }
-        files.push(group);
+        files.push(File {
+            path: file.path.clone(),
+            functions: (first..functions.len()).collect(),
+        });
         cached_bodies.insert(file.path.clone(), text);
     }
     weigh(clues, &names, &mut functions, &bags, &files);
     Ok((functions, cached_bodies))
+}
+
+/// What is known of a file before its functions are read.
+struct Known<'f> {
+    file: &'f super::Ranked,
+    place: usize,
+    unmatched: bool,
+    /// Of all files: the best score, and the sum the shares are of.
+    best: f32,
+    total: f32,
+}
+
+fn callable(kind: &str) -> bool {
+    matches!(kind, "function" | "method" | "macro")
+}
+
+/// The functions of a file with the signals that need no other function, and their words.
+fn functions_of(
+    clues: &Clues,
+    known: &Known,
+    spans: &[symbols::DefinitionRow],
+    bytes: usize,
+    lines: &[Line],
+) -> Vec<(Function, Bag)> {
+    let Known {
+        file,
+        place,
+        unmatched,
+        best,
+        total,
+    } = known;
+    let python = file.path.ends_with(".py") || file.path.ends_with(".pyi");
+    let mut found: Vec<(Function, Bag)> = Vec::new();
+    let role = file.signals[NOT_SOURCE];
+    let file_roles = role_of(&file.path);
+    for (at, span) in spans.iter().enumerate() {
+        if !callable(&span.kind) || span.start_line > lines.len() {
+            continue;
+        }
+        let (first, last) = (span.start_line, span.end_line.min(lines.len()));
+        let around: Vec<_> = spans[..at]
+            .iter()
+            .filter(|o| o.start_line <= first && o.end_line >= span.end_line)
+            .collect();
+        let nested = around.iter().any(|o| callable(&o.kind));
+        // A function inside a Python function is part of it.
+        if python && nested {
+            continue;
+        }
+        // Overloads and accessors of one name on the same lines are one place.
+        let same = |(f, _): &(Function, Bag)| f.first == first && f.last == last;
+        if found.iter().rev().take(2).any(same) {
+            continue;
+        }
+        let mut bag = Bag::default();
+        bag.starts.push(0);
+        let (mut all, mut pairs) = (Vec::new(), Vec::new());
+        let inner: Vec<_> = spans[at + 1..]
+            .iter()
+            .take_while(|o| o.start_line <= last)
+            .filter(|o| callable(&o.kind) && o.end_line <= span.end_line)
+            .collect();
+        for number in first..=last {
+            let line = &lines[number - 1];
+            let own = !inner
+                .iter()
+                .any(|o| o.start_line <= number && number <= o.end_line);
+            all.extend_from_slice(&line.terms);
+            bag.length += line.words;
+            bag.own_length += if own { line.words } else { 0.0 };
+            bag.names.extend(&line.names);
+            if own {
+                let known = line.terms.windows(2).filter_map(pair);
+                pairs.extend(known.filter(|key| clues.pairs.contains(key)));
+                bag.longest = bag.longest.max(line.longest);
+                bag.terms.extend_from_slice(&line.terms);
+            }
+            bag.starts.push(bag.terms.len());
+        }
+        bag.names.sort_unstable();
+        bag.names.dedup();
+        bag.counts = counted(all);
+        bag.own = counted(bag.terms.clone());
+        bag.pairs = counted(pairs);
+        let container = around.last().map(|o| o.name.clone());
+        let name = last_segment(&span.name).to_owned();
+        let flag = |on: bool| f32::from(u8::from(on));
+        let mut signals = [0.0; own::ALL.len()];
+        signals[own::FILE_SCORE] = file.score - best;
+        signals[own::FILE_PLACE] = (1.0 + *place as f32).ln();
+        signals[own::FILE_SHARE] = (file.score - best).exp() / total;
+        signals[own::FILE_POINTED] = file.signals[POINTED];
+        signals[own::AUXILIARY] = role;
+        let written = clues.written.get(&name).copied().unwrap_or(0.0);
+        let long = squashed(&name).len() > 2;
+        signals[own::NAME_WRITTEN] = if long { written.ln_1p() } else { 0.0 };
+        signals[own::NAME_CODE] = clues.code.get(&name).copied().unwrap_or(0.0).ln_1p();
+        signals[own::QUALIFIED] = flag(
+            container
+                .as_ref()
+                .is_some_and(|c| clues.qualified.contains(&(c.clone(), name.clone()))),
+        );
+        let class = container.as_ref().filter(|c| squashed(c).len() > 2);
+        signals[own::CLASS_WRITTEN] = class.map_or(0.0, |c| {
+            clues.written.get(c).copied().unwrap_or(0.0).ln_1p()
+        });
+        let inside = |line: &usize| (first..=last).contains(line);
+        signals[own::NAMED_LINE] = file
+            .lines
+            .iter()
+            .position(inside)
+            .map_or(0.0, |at| 1.0 / (1.0 + at as f32));
+        signals[own::IN_FRAME] = clues.frames.get(&name).map_or(0.0, |at| {
+            let sure = if file.signals[POINTED] > 0.0 {
+                1.0
+            } else {
+                0.3
+            };
+            sure / *at as f32
+        });
+        signals[own::PHRASE] = (bag.longest.min(8) as f32) / 8.0;
+        signals[own::LINES] = ((last + 1 - first) as f32).ln();
+        signals[own::METHOD] = flag(span.kind == "method");
+        signals[own::PRIVATE] = flag(name.starts_with('_') || name.starts_with('#'));
+        signals[own::UNMATCHED] = flag(*unmatched);
+        signals[own::NAME_IN_TITLE] = flag(long && clues.title_names.contains(&name));
+        signals[own::CLASS_IN_TITLE] = flag(class.is_some_and(|c| clues.title_names.contains(c)));
+        signals[own::ROLE_SAMPLE..=own::ROLE_DECLARED].copy_from_slice(&file_roles);
+        signals[own::OWN_SHARE] = share(bag.own_length, bag.length);
+        let function = Function {
+            path: file.path.clone(),
+            hash: file.hash.clone(),
+            file_bytes: bytes,
+            name,
+            kind: span.kind.clone(),
+            container,
+            first,
+            last,
+            signals,
+        };
+        found.push((function, bag));
+    }
+    found
 }
 
 /// The signals that compare a function with the others.
@@ -716,11 +795,11 @@ fn weigh(
     files: &[File],
 ) {
     let count = functions.len() as f32;
-    let mut held: HashMap<u16, f32> = HashMap::new();
+    let mut held = vec![0.0f32; clues.weights.len()];
     let mut users: HashMap<u32, f32> = HashMap::new();
     for bag in bags {
-        for term in bag.counts.keys() {
-            *held.entry(*term).or_default() += 1.0;
+        for (term, _) in &bag.counts {
+            held[usize::from(*term)] += 1.0;
         }
         for name in &bag.names {
             *users.entry(*name).or_default() += 1.0;
@@ -730,15 +809,15 @@ fn weigh(
     let weights: Vec<f32> = clues
         .weights
         .iter()
-        .enumerate()
-        .map(|(i, weight)| match held.get(&(i as u16)) {
-            Some(found) if *weight > 0.0 => rarity(*found) * (1.0 + weight.ln_1p()),
-            _ => 0.0,
+        .zip(&held)
+        .map(|(weight, found)| match *found > 0.0 && *weight > 0.0 {
+            true => rarity(*found) * (1.0 + weight.ln_1p()),
+            false => 0.0,
         })
         .collect();
     let mut paired: HashMap<(u16, u16), f32> = HashMap::new();
     for bag in bags {
-        for key in bag.pairs.keys() {
+        for (key, _) in &bag.pairs {
             *paired.entry(*key).or_default() += 1.0;
         }
     }
@@ -749,14 +828,9 @@ fn weigh(
     for function in functions.iter() {
         *namesakes.entry(function.name.clone()).or_default() += 1.0;
     }
-    // Sums are taken in term order: the order of a hash map changes from run to run.
-    let sorted = |counts: &HashMap<u16, f32>| {
-        let mut all: Vec<(u16, f32)> = counts.iter().map(|(t, c)| (*t, *c)).collect();
-        all.sort_by_key(|(term, _)| *term);
-        all
-    };
-    for (function, bag) in functions.iter_mut().zip(bags) {
-        let counts = sorted(&bag.counts);
+    let jobs: Vec<(&Function, &Bag)> = functions.iter().zip(bags).collect();
+    let weighed = in_parallel(&jobs, |(function, bag)| {
+        let counts = &bag.counts;
         let score =
             |counts: &[(u16, f32)], length: f32, mean: f32, of: &dyn Fn(usize) -> bool| -> f32 {
                 let wanted = counts.iter().filter(|(t, _)| of(usize::from(*t)));
@@ -764,47 +838,32 @@ fn weigh(
                     .map(|(t, c)| weights[usize::from(*t)] * saturate(*c, length, mean))
                     .sum()
             };
-        let s = &mut function.signals;
-        s[own::TEXT] = score(&counts, bag.length, length, &|_| true);
-        let own = sorted(&bag.own);
-        s[own::OWN_TEXT] = score(&own, bag.own_length, own_length, &|_| true);
-        s[own::PROSE_TEXT] = score(&own, bag.own_length, own_length, &|t| clues.prose[t]);
+        let mut s = function.signals;
+        s[own::TEXT] = score(counts, bag.length, length, &|_| true);
+        let own = &bag.own;
+        s[own::OWN_TEXT] = score(own, bag.own_length, own_length, &|_| true);
+        s[own::PROSE_TEXT] = score(own, bag.own_length, own_length, &|t| clues.prose[t]);
         s[own::COVERAGE] = counts
             .iter()
             .map(|(t, _)| weights[usize::from(*t)])
             .sum::<f32>()
             / total;
-        s[own::TITLE_TEXT] = score(&counts, bag.length, length, &|t| clues.titled[t]);
-        let mut pairs: Vec<_> = bag.pairs.iter().collect();
-        pairs.sort_unstable_by_key(|(key, _)| **key);
-        s[own::PAIRS] = pairs
+        s[own::TITLE_TEXT] = score(counts, bag.length, length, &|t| clues.titled[t]);
+        s[own::PAIRS] = bag
+            .pairs
             .iter()
-            .map(|(key, c)| rarity(paired[*key]) * saturate(**c, bag.own_length, own_length))
+            .map(|(key, c)| rarity(paired[key]) * saturate(*c, bag.own_length, own_length))
             .sum();
         let mut window: Vec<u16> = Vec::new();
-        for at in 0..bag.lines.len() {
-            window.clear();
-            window.extend(
-                bag.lines[at..(at + 5).min(bag.lines.len())]
-                    .iter()
-                    .flatten(),
-            );
-            window.sort_unstable();
-            window.dedup();
-            s[own::WINDOW] =
-                s[own::WINDOW].max(window.iter().map(|t| weights[usize::from(*t)]).sum());
+        let mut weigh = |at: usize, count: usize| -> f32 {
+            bag.window(at, count, &mut window);
+            window.iter().map(|t| weights[usize::from(*t)]).sum()
+        };
+        for at in 0..bag.lines() {
+            s[own::WINDOW] = s[own::WINDOW].max(weigh(at, 5));
         }
-        for at in (0..bag.lines.len()).step_by(5) {
-            window.clear();
-            window.extend(
-                bag.lines[at..(at + 20).min(bag.lines.len())]
-                    .iter()
-                    .flatten(),
-            );
-            window.sort_unstable();
-            window.dedup();
-            s[own::WIDE_WINDOW] =
-                s[own::WIDE_WINDOW].max(window.iter().map(|t| weights[usize::from(*t)]).sum());
+        for at in (0..bag.lines()).step_by(5) {
+            s[own::WIDE_WINDOW] = s[own::WIDE_WINDOW].max(weigh(at, 20));
         }
         s[own::RAREST] = counts
             .iter()
@@ -846,17 +905,19 @@ fn weigh(
         s[own::FOLDER_WEIGHT] = known(folder.rsplit('/').next().unwrap_or_default()).0;
         s[own::NAMESAKES] = namesakes[&function.name].ln();
         // A name of the report used in the body, unless everybody uses it.
-        let mut used: Vec<u32> = bag.names.iter().copied().collect();
-        used.sort_unstable();
-        for name in used {
-            let word = names[name as usize];
+        for name in &bag.names {
+            let word = names[*name as usize];
             if *word == function.name || super::squashed(word).len() < 3 {
                 continue;
             }
-            let rare = rarity(users[&name]);
+            let rare = rarity(users[name]);
             s[own::USES_NAMES] += rare * clues.written[word].ln_1p();
             s[own::USES_CODE] += rare * clues.code.get(word).copied().unwrap_or(0.0).ln_1p();
         }
+        s
+    });
+    for (function, signals) in functions.iter_mut().zip(weighed) {
+        function.signals = signals;
     }
     for file in files {
         let best = file
