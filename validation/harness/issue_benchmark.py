@@ -184,12 +184,12 @@ def printed(answer: str, count: Counter) -> list:
     return units
 
 
-def repowise(exe: str, tree: Path, text: str, env: dict, count: Counter) -> dict:
+def repowise(exe: str, embedder: str, tree: Path, text: str, env: dict, count: Counter) -> dict:
     """Its index without prose or a model, and what its server's search for code gives. Without the history: it would run git for every file, for
     minutes on a large project, and its search has none here for any tool."""
     shutil.rmtree(tree / ".git", ignore_errors=True)
     env = {**env, "REPOWISE_SKIP_EDITOR_SETUP": "1"}
-    quiet = ["--no-prose", "--no-editor-setup", "--no-hook", "--no-distill-hook", "--no-claude-md", "--no-agents", "--embedder", "mock", "-y", "."]
+    quiet = ["--no-prose", "--no-editor-setup", "--no-hook", "--no-distill-hook", "--no-claude-md", "--no-agents", "--embedder", embedder, "-y", "."]
     subprocess.run([exe, "telemetry", "disable"], cwd=tree, env=env, capture_output=True, timeout=120)
     start = time.time()
     subprocess.run([exe, "init", *quiet], cwd=tree, env=env, capture_output=True, check=True, timeout=1800)
@@ -241,7 +241,7 @@ def ask_one(tool: str, tree: Path, text: str, env: dict, args, count: Counter) -
         found = [[os.path.relpath(file, tree) if os.path.isabs(file) else file, first, last] for file, first, last in found]
         return {"files": list(dict.fromkeys(file for file, *_ in found))[:20], "indexed": indexed, "asked": asked, "units": places(tree, found, count)}
     if tool == "repowise":
-        return repowise(args.repowise, tree, text, env, count)
+        return repowise(args.repowise, args.embedder, tree, text, env, count)
     start = time.time()
     files = {"bm25": bm25, "rg": ripgrep}[tool](tree, text)
     return {"files": files, "indexed": 0, "asked": time.time() - start, "units": places(tree, [[file, 0, 0] for file in files], count)}
@@ -249,7 +249,9 @@ def ask_one(tool: str, tree: Path, text: str, env: dict, args, count: Counter) -
 
 def ask(work: Path, tools: list[str], args) -> None:
     count, (mine, of) = Counter(), map(int, args.shard.split("/"))
-    for issue in sorted(load(work, args.sets), key=lambda i: i["repo"])[mine::of]:
+    only = set(Path(args.only).read_text().split()) if args.only else None
+    chosen = [i for i in load(work, args.sets) if only is None or i["id"] in only]
+    for issue in sorted(chosen, key=lambda i: i["repo"])[mine::of]:
         room = Path(tempfile.mkdtemp(prefix="issue-"))
         try:
             tree = room / "tree"
@@ -279,7 +281,7 @@ def seen(units: list, gold: list[str], lines: dict, budget: int) -> list[float]:
             break
         part, left = min(1, left / max(tokens, 1)), left - tokens
         for name in named.split("|"):
-            hit = [g for g in gold if g == name or name and "/" not in name and g.rsplit("/", 1)[-1] == name]
+            hit = [g for g in gold if g == name]
             files |= set(hit)
             if hit and first:
                 end = first + int((last - first + 1) * part)
@@ -339,6 +341,8 @@ def main() -> None:
     parser.add_argument("--exe", default="target/release/codaris")
     parser.add_argument("--python", default="python3")
     parser.add_argument("--repowise", default="repowise")
+    parser.add_argument("--embedder", default="mock", help="of Repowise: mock is what it takes without a key, fastembed a local model")
+    parser.add_argument("--only", help="ids of issues, one to a line")
     parser.add_argument("--label")
     parser.add_argument("--sets")
     parser.add_argument("--shard", default="0/1")
