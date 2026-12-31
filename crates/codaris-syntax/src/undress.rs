@@ -225,6 +225,11 @@ fn no_value(argument: &[Token], text: &[u8]) -> bool {
     {
         return true;
     }
+    // `WARNING_OFF(c++98-compat)`
+    let sign = |at: usize| argument.get(at).map(|t| word(t)) == Some(b"+");
+    if sign(1) && sign(2) && argument.get(3).is_some_and(|t| word(t)[0].is_ascii_digit()) {
+        return true;
+    }
     let signs = |token: &Token| {
         matches!(
             word(token),
@@ -285,6 +290,114 @@ const BEFORE: &[&[u8]] = &[
     b"do",
 ];
 
+/// Words that start a type or a declaration: no name of a type stands before them.
+const MAKE_TYPES: &[&[u8]] = &[
+    b"char",
+    b"double",
+    b"enum",
+    b"extern",
+    b"float",
+    b"inline",
+    b"int",
+    b"long",
+    b"short",
+    b"signed",
+    b"static",
+    b"struct",
+    b"union",
+    b"unsigned",
+    b"void",
+];
+
+/// Words behind which a name in capitals is a value or a type.
+const NO_TYPES: &[&[u8]] = &[
+    b"return",
+    b"case",
+    b"struct",
+    b"union",
+    b"enum",
+    b"class",
+    b"sizeof",
+    b"volatile",
+    b"unsigned",
+    b"new",
+    b"in",
+    b"typename",
+    b"delete",
+    b"goto",
+    b"throw",
+];
+
+/// Words of the languages that may stand before a type.
+const KEYWORDS: &[&[u8]] = &[
+    b"_Atomic",
+    b"_Noreturn",
+    b"_Thread_local",
+    b"alignas",
+    b"auto",
+    b"bool",
+    b"break",
+    b"case",
+    b"char",
+    b"class",
+    b"co_await",
+    b"co_return",
+    b"co_yield",
+    b"concept",
+    b"const",
+    b"consteval",
+    b"constexpr",
+    b"constinit",
+    b"continue",
+    b"default",
+    b"delete",
+    b"do",
+    b"double",
+    b"else",
+    b"enum",
+    b"explicit",
+    b"export",
+    b"extern",
+    b"final",
+    b"float",
+    b"friend",
+    b"goto",
+    b"if",
+    b"import",
+    b"inline",
+    b"int",
+    b"long",
+    b"module",
+    b"mutable",
+    b"namespace",
+    b"new",
+    b"operator",
+    b"private",
+    b"protected",
+    b"public",
+    b"register",
+    b"requires",
+    b"restrict",
+    b"return",
+    b"short",
+    b"signed",
+    b"sizeof",
+    b"static",
+    b"struct",
+    b"template",
+    b"thread_local",
+    b"throw",
+    b"typedef",
+    b"typename",
+    b"union",
+    b"unsigned",
+    b"using",
+    b"virtual",
+    b"void",
+    b"volatile",
+    b"wchar_t",
+];
+
 /// The same text with decorations blanked, or nothing where there are none.
 fn undress(source: &str) -> Option<String> {
     let text = source.as_bytes();
@@ -342,6 +455,49 @@ fn undress(source: &str) -> Option<String> {
         }
         if token.kind != Kind::Loud {
             let word = &text[token.from..token.to];
+            // `local size_t bound(size_t n) {`: no two names stand before a third, so the first is a macro.
+            let opens =
+                token.apart || at == 0 || last_gone || matches!(sign(at - 1), b';' | b'{' | b'}');
+            let opens = token.first && opens;
+            let given = at > 0 && matches!(sign(at - 1), b'(' | b',');
+            if token.kind == Kind::Word && (opens || given) && !KEYWORDS.contains(&word) {
+                let name = |one: usize| &text[all[one].from..all[one].to];
+                let fixed = |one: usize| matches!(name(one), b"const" | b"volatile");
+                let mut one = at + 1;
+                while all.get(one).is_some_and(|t| !t.first) && (is_word(one) || sign(one) == b'*')
+                {
+                    one += 1;
+                }
+                // Between the first word and the last, which is the name.
+                let between = || (at + 1..one.saturating_sub(1)).filter(|n| is_word(*n));
+                let types = || between().filter(|n| !fixed(*n));
+                let typed = types().any(|n| all[n].kind == Kind::Word)
+                    || between().any(fixed) && types().next().is_some();
+                let makes = is_word(at + 1) && MAKE_TYPES.contains(&name(at + 1));
+                let named = one > at + 1 && all[one - 1].kind == Kind::Word;
+                let ends = matches!(sign(one), b'(' | b'[' | b'=' | b';' | b',');
+                if named && ends && typed && opens || makes {
+                    gone.push((token.from, token.to));
+                    last_gone = true;
+                    at += 1;
+                    continue;
+                }
+            }
+            if (word.starts_with(b"PRI") || word.starts_with(b"SCN"))
+                && at > 0
+                && sign(at - 1) == b'"'
+            {
+                gone.push((token.from, token.to));
+            }
+            // `template <class T = Text<> >`: the grammar loses its way behind the empty pair.
+            let bare_pair = sign(at + 1) == b'<' && sign(at + 2) == b'>';
+            if bare_pair
+                && token.kind == Kind::Word
+                && !matches!(word, b"template" | b"operator")
+                && matches!(sign(at + 3), b'>' | b',')
+            {
+                gone.push((all[at + 1].from, all[at + 2].to));
+            }
             // `unsigned(size)` turns a value into a number; the grammar knows only `int(size)`.
             if matches!(word, b"unsigned" | b"signed" | b"long" | b"short")
                 && sign(at + 1) == b'('
@@ -498,6 +654,10 @@ fn undress(source: &str) -> Option<String> {
             if !is_word(one) {
                 return false;
             }
+            // `ENABLE_IF((is_shelf<T>), (bool)) operator==(const T &other) {`
+            if next > bare && word_at(one) == b"operator" {
+                return true;
+            }
             loop {
                 one += 1;
                 if sign(one) == b':' && sign(one + 1) == b':' && is_word(one + 2) {
@@ -523,7 +683,13 @@ fn undress(source: &str) -> Option<String> {
                         behind = skip(behind, b'(', b')', 40).unwrap_or(behind);
                     }
                 }
+                while matches!(word_at(behind), b"const" | b"override" | b"final") {
+                    behind += 1;
+                }
                 let named = classes.contains(word_at(one - 1));
+                if next > bare && sign(behind) == b'{' && !token.apart {
+                    return true;
+                }
                 return match sign(behind) {
                     b':' => sign(behind + 1) != b':',
                     b'=' => matches!(word_at(behind + 1), b"default" | b"delete"),
@@ -558,7 +724,19 @@ fn undress(source: &str) -> Option<String> {
                 one -= 1;
             }
             let closed = one > 0 && sign(one - 1) == b')' || last_gone;
-            closed && (sign(next) == b'{' || next == bare && matches!(sign(next), b';'))
+            // `Lock(Mutex *mu) ACQUIRE(mu) : mu_(mu) {`
+            let starts =
+                sign(next) == b':' && is_word(next + 1) && matches!(sign(next + 2), b'(' | b'{');
+            closed && (sign(next) == b'{' || starts || next == bare && matches!(sign(next), b';'))
+        };
+        // `VersionSet *const versions_ GUARDED_BY(mu);`: a type and a name stand before it.
+        let held = || {
+            let typed = at > 1 && (is_word(at - 2) || matches!(sign(at - 2), b'*' | b'&' | b'>'));
+            let named = at > 1
+                && all[at - 1].kind == Kind::Word
+                && !BEFORE.contains(&&text[all[at - 1].from..all[at - 1].to]);
+            let first = at > 1 && text[all[at - 2].from..all[at - 2].to] != *b"return";
+            next != bare && typed && named && first && matches!(sign(next), b';' | b'=')
         };
         // `class API Shelf {`
         let names = before.is_some_and(|b| {
@@ -624,20 +802,21 @@ fn undress(source: &str) -> Option<String> {
             at = next;
             continue;
         }
-        // `int API open(void);`
-        let between = next == bare
-            && at > 0
-            && all[at - 1].kind == Kind::Word
-            && all[at - 1].first
+        // `int API open(void);`, `extern int INTERNAL depth;`
+        let after = all
+            .get(next)
+            .is_some_and(|n| n.kind == Kind::Word && !n.first);
+        let held_by_type = before.is_some_and(|b| b.kind == Kind::Word)
             && !BEFORE.contains(&word_before)
-            && !matches!(
-                word_before,
-                b"return" | b"case" | b"new" | b"throw" | b"goto" | b"delete" | b"else"
-            )
-            && all
-                .get(next)
-                .is_some_and(|n| n.kind == Kind::Word && !n.first)
-            && sign(next + 1) == b'(';
+            && !NO_TYPES.contains(&word_before)
+            && word_before != b"else";
+        let between = next == bare
+            && !token.first
+            && after
+            && (held_by_type && matches!(sign(next + 1), b'(' | b';' | b'=' | b'[')
+                || at > 1 && sign(at - 1) == b'*' && is_word(at - 2) && sign(next + 1) == b'('
+                // `} FAR shelf;`
+                || sign(at.wrapping_sub(1)) == b'}' && sign(next + 1) == b';');
         if between {
             gone.push((token.from, token.to));
             last_gone = false;
@@ -663,13 +842,74 @@ fn undress(source: &str) -> Option<String> {
             at = next + 1;
             continue;
         }
+        // `WARNING_OFF(switch-enum)` under a directive or under another of its kind.
+        let setting = || {
+            let ends = all.get(next).is_none_or(|n| n.first || n.apart);
+            let mut within = bare + 1..next.saturating_sub(1);
+            let words = within.all(|n| is_word(n) || matches!(sign(n), b'-' | b'+'));
+            token.first && next > bare + 2 && ends && words && (token.apart || last_gone)
+        };
+        // `"%" PRId64 "\n"`
+        let joined = || next == bare && at > 0 && sign(at - 1) == b'"' && sign(next) == b'"';
+        // `struct state FAR *next;`, `code FAR * FAR *table`, `typedef uch FAR uchf;`
+        let reach = || {
+            let word = &word_before;
+            let given = at > 1
+                && (matches!(sign(at - 2), b'(' | b',')
+                    || text[all[at - 2].from..all[at - 2].to] == *b"const");
+            let typed = before.is_some_and(|b| {
+                (b.kind == Kind::Word && !b.apart || b.kind == Kind::Loud && given) && !token.first
+            }) && !BEFORE.contains(word)
+                && !NO_TYPES.contains(word);
+            let again = at > 1
+                && sign(at - 1) == b'*'
+                && gone
+                    .last()
+                    .is_some_and(|g| *g == (all[at - 2].from, all[at - 2].to));
+            let points = sign(next) == b'*'
+                && (is_word(next + 1) || matches!(sign(next + 1), b'*' | b')' | b','));
+            let names = at > 1 && text[all[at - 2].from..all[at - 2].to] == *b"typedef";
+            let ends = names && is_word(next) && sign(next + 1) == b';';
+            next == bare && (typed && (points || ends) || again && points)
+        };
+        // `SHELF_FIELDS` or `ALL_FIELDS(ONE)`, each alone on a line, the last of them at the end of a type.
+        let fields = || {
+            let opened = last_gone
+                || matches!(word_before, b"")
+                    && matches!(before.map_or(0, |b| text[b.from]), b'{' | b';' | b'}');
+            let loud = |one: usize| all.get(one).is_some_and(|t| t.kind == Kind::Loud);
+            let capital = |one: usize| {
+                all.get(one)
+                    .is_some_and(|t| text[t.from..t.to].iter().all(u8::is_ascii_uppercase))
+            };
+            let follows = all.get(next + 1).is_some_and(|t| t.first);
+            let whole = next == bare || next == bare + 3 && capital(bare + 1);
+            let more = loud(next) && (follows || sign(next + 1) == b'(');
+            let ends = all.get(next).is_some_and(|n| n.first) && (sign(next) == b'}' || more);
+            token.first && whole && ends && opened
+        };
+        // `const U8 FAR *p`
+        let is_type = next == bare
+            && all
+                .get(next)
+                .is_some_and(|n| n.kind == Kind::Loud && !n.first)
+            && sign(next + 1) == b'*';
         let is_gone = names
+            || fields()
+            || reach()
+            || joined()
+            || setting()
             || foreign()
             || last()
             || front && makes()
-            || front && (declares() || alone())
-            || behind();
+            || front && !is_type && (declares() || alone())
+            || behind()
+            || held();
         if is_gone {
+            // `friend ENABLE_IF((is<T>), (bool)) operator==(…) {`: without a type the grammar knows no friend.
+            if word_before == b"friend" && next > bare && word_at(next) == b"operator" {
+                gone.extend(before.map(|b| (b.from, b.to)));
+            }
             gone.push((token.from, all[next - 1].to));
         }
         last_gone = is_gone;
@@ -703,11 +943,28 @@ fn undress(source: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// Comments in a macro of several lines end it for the grammar: blanks take their place.
+/// Does a line that is given open an `enum`, whose names follow on lines of their own?
+fn opens_enum(line: &[u8]) -> bool {
+    let mut words = line.split(|b| !(b.is_ascii_alphanumeric() || *b == b'_'));
+    let first = words.next().unwrap_or(b"");
+    (first == b"enum" || first == b"typedef" && words.next() == Some(b"enum"))
+        && line.ends_with(b"{")
+}
+
+/// `ALL_KINDS(ONE)`, alone on its line.
+fn is_loud_call(line: &[u8]) -> bool {
+    let line = line.strip_suffix(b",").unwrap_or(line);
+    let open = line.iter().position(|b| *b == b'(').unwrap_or(0);
+    is_loud(line[..open].trim_ascii()) && line.ends_with(b")")
+}
+
+/// Comments in a macro of several lines end it for the grammar: blanks take their place. So do the macros that write
+/// the names of an `enum`, with the lines that define them there.
 fn quiet(source: &str) -> Option<String> {
     let mut out: Option<Vec<u8>> = None;
     let text = source.as_bytes();
     let mut at = 0;
+    let mut names = false;
     while at < text.len() {
         // The lines of one directive.
         let mut end = at;
@@ -716,16 +973,45 @@ fn quiet(source: &str) -> Option<String> {
                 .iter()
                 .position(|b| *b == b'\n')
                 .map_or(text.len() - end, |n| n + 1);
-            let goes_on = text[at..end].trim_ascii_end().ends_with(b"\\");
+            let last = &text[at..end];
+            let last = last.strip_suffix(b"\n").unwrap_or(last);
+            let goes_on = last.strip_suffix(b"\r").unwrap_or(last).ends_with(b"\\");
             if !goes_on || end >= text.len() {
                 break;
             }
         }
         let whole = &text[at..end];
-        let define = whole
-            .trim_ascii_start()
-            .strip_prefix(b"#")
-            .is_some_and(|r| r.trim_ascii_start().starts_with(b"define"));
+        let line = whole.trim_ascii();
+        let word = line.strip_prefix(b"#").map(<[u8]>::trim_ascii_start);
+        let define = word.is_some_and(|word| word.starts_with(b"define"));
+        let undefine = word.is_some_and(|word| word.starts_with(b"undef"));
+        names = opens_enum(line) || names && !line.starts_with(b"}");
+        if names && (define || undefine || is_loud_call(line)) {
+            for byte in &mut out.get_or_insert_with(|| text.to_vec())[at..end] {
+                if !matches!(byte, b'\n' | b'\r') {
+                    *byte = b' ';
+                }
+            }
+            at = end;
+            continue;
+        }
+        // `#endif /* …`, where the comment ends lines below.
+        let from = whole.windows(2).position(|w| w == b"/*").map(|n| at + n);
+        let open = from.filter(|from| {
+            let ends = text[*from..end].windows(2).skip(2).any(|w| w == b"*/");
+            word.is_some() && !define && !ends && !text[at..*from].contains(&b'"')
+        });
+        if let Some(from) = open {
+            let close = text[from..].windows(2).position(|w| w == b"*/");
+            let close = close.map_or(text.len(), |n| from + n + 2);
+            for byte in &mut out.get_or_insert_with(|| text.to_vec())[from..close] {
+                if !matches!(byte, b'\n' | b'\r') {
+                    *byte = b' ';
+                }
+            }
+            at = close;
+            continue;
+        }
         if define && whole.iter().filter(|b| **b == b'\n').count() > 1 {
             let mut one = at;
             while one + 1 < end {
@@ -952,6 +1238,10 @@ mod tests {
             "bool f(int a) { }"
         );
         assert_eq!(
+            words("class A {\nA(M *m) LOCKS(m)\n : m_(m) {}\nSet *const v_ GUARDED_BY(m_);\nint n GUARDED_BY(m_) = 1;\n};"),
+            "class A { A(M *m) : m_(m) {} Set *const v_ ; int n = 1; };"
+        );
+        assert_eq!(
             words("template <typename T, ENABLE_IF(a<T>::value > 0)>\nvoid f(T t);"),
             "template <typename T > void f(T t);"
         );
@@ -984,6 +1274,26 @@ mod tests {
         assert_eq!(
             words("struct A {\nint x;\nWARNINGS_POP()\n};\nWARNINGS_POP()"),
             "struct A { int x; };"
+        );
+        assert_eq!(
+            words("struct A {\nBASE_FIELDS\nOWN_FIELDS\nMORE_FIELDS\nALL_OF(X)\n};\nstruct B {\nint x;\nOWN_FIELDS\n};"),
+            "struct A { }; struct B { int x; };"
+        );
+        assert_eq!(
+            words("struct state FAR *next;\nvoid f(const char FAR * FAR *a, int FAR *, int n);\ntypedef uch FAR uchf;"),
+            "struct state *next; void f(const char * *a, int *, int n); typedef uch uchf;"
+        );
+        assert_eq!(
+            words("local size_t bound(size_t n);\nlocal const char *name = 0;\nLIB int API open(int a);\nLIB const char * API said(int a);\nsize_t API bound(int a);\nlocal ATTR LOOSE size_t f(int a) {}\nlocal const U8 k[2] = {};\nlocal volatile long known;\nlocal int g(k_const char *, const U8 FAR *);\nconst U8 FAR *p;\nextern int HIDDEN depth;\nstruct { int a; } FAR shelf;"),
+            "size_t bound(size_t n); const char *name = 0; int open(int a); const char * said(int a); size_t bound(int a); size_t f(int a) {} const U8 k[2] = {}; volatile long known; int g( char *, const U8 *); const U8 *p; extern int depth; struct { int a; } shelf;"
+        );
+        assert_eq!(
+            words("#if A\nWARNING_OFF(switch-enum)\nWARNING_OFF(c++98-compat)\n#endif\nint x;\nstruct A {\ntemplate <class T> ONLY((is<T>), (bool)) operator==(T b) const { return 1; }\ntemplate <class T> ONLY((is<T>), (bool)) same(T b) const { return 1; }\ntemplate <class T> friend ONLY((is<T>), (bool)) operator==(T a, T b) { return 1; }\n};\nchar *f = \"%\" PRId64 \" \";"),
+            "#if A #endif int x; struct A { template <class T> operator==(T b) const { return 1; } template <class T> same(T b) const { return 1; } template <class T> operator==(T a, T b) { return 1; } }; char *f = \"%\" \" \";"
+        );
+        assert_eq!(
+            words("template <class A, class B = Text<> >\nstruct C { D<Text<>, int> d; };\ntemplate <> void f();"),
+            "template <class A, class B = Text > struct C { D<Text , int> d; }; template <> void f();"
         );
         assert_eq!(words("DEFINE_ALL(const char, <=)\nint x;"), "int x;");
         assert_eq!(
@@ -1039,6 +1349,17 @@ mod tests {
             "int a = b\n  + SOME_SIZE;",
             "const int MAX_SIZE = 3;",
             "return OPEN(3);",
+            "Shelf OPEN(3);",
+            "Shelf const one = 3;",
+            "unsigned long x;",
+            "struct shelf *open(int);",
+            "return a * SIZE;",
+            "x = a * SIZE * b;",
+            "if (a) {\n} else if (b) {\n}",
+            "const DWORD *p;",
+            "return SIZE * n;",
+            "static DWORD *p;",
+            "a = b ? c : OPEN(3);",
             "g(a, LAST_ONE);",
         ] {
             assert!(undress(source).is_none(), "{source}");
@@ -1052,5 +1373,14 @@ mod tests {
         assert_eq!(out.len(), text.len());
         assert!(!out.contains("does") && out.contains("/* no */") && out.contains("stays"));
         assert_eq!(super::quiet("#define A 1 /* stays */\n"), None);
+        let text = "#if A\nint x;\n#endif /* A ||\n  B */\nint y; /* stays */\n";
+        let out = super::quiet(text).unwrap();
+        assert!(out.len() == text.len() && !out.contains('B') && out.contains("stays"));
+        let text = "#define U(a) \\\n  a \\\n\ntypedef enum {\n#define X(a) K_##a,\n  ALL(X)\n#undef X\n  LAST = MAX(1, 2)\n} kind;\n#define B 1\nALL(X)\n";
+        let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            words(&super::quiet(text).unwrap()),
+            "#define U(a) \\ a \\ typedef enum { LAST = MAX(1, 2) } kind; #define B 1 ALL(X)"
+        );
     }
 }

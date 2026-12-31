@@ -347,7 +347,7 @@ struct Query {
     /// Names written as code: `Router`, `parse_config`, `std::fs`; a lone word counts.
     names: Vec<String>,
     /// First two bytes of every stem, to skip most tokens without stemming them.
-    heads: HashSet<[u8; 2]>,
+    heads: functions::Heads,
     one_word: bool,
     about_tests: bool,
     report: Option<Report>,
@@ -395,7 +395,7 @@ impl Query {
         }
         Self {
             task: task.to_owned(),
-            heads: terms.iter().filter_map(|t| head(&t.stem)).collect(),
+            heads: functions::Heads::of(terms.iter().map(|t| &t.stem)),
             about_tests: tokens
                 .iter()
                 .any(|t| matches!(t.to_lowercase().as_str(), "test" | "tests")),
@@ -459,7 +459,7 @@ impl Query {
         let terms: Vec<Term> = terms.into_iter().map(|(term, _)| term).collect();
         Ok(Self {
             task: report.title.clone(),
-            heads: terms.iter().filter_map(|t| head(&t.stem)).collect(),
+            heads: functions::Heads::of(terms.iter().map(|t| &t.stem)),
             about_tests: false,
             names: report.names.iter().map(|(name, _)| name.clone()).collect(),
             one_word: false,
@@ -482,25 +482,11 @@ impl Query {
 
     /// Index of the term a lower-case word part matches.
     fn term(&self, part: &str) -> Option<usize> {
-        if !self.heads.contains(&head(part)?) {
+        if !self.heads.may_hold(part) {
             return None;
         }
         let stem = stem(part);
         self.terms.iter().position(|t| t.stem == stem)
-    }
-
-    /// False only when no word of `token` can start like a term.
-    fn may_answer(&self, token: &str) -> bool {
-        let bytes = token.as_bytes();
-        let starts = |i: usize| i == 0 || bytes[i - 1] == b'_' || bytes[i].is_ascii_uppercase();
-        !token.is_ascii()
-            || (0..bytes.len()).filter(|i| starts(*i)).any(|i| {
-                let first = bytes[i].to_ascii_lowercase();
-                let next = bytes.get(i + 1).map(u8::to_ascii_lowercase);
-                self.heads
-                    .iter()
-                    .any(|[a, b]| *a == first && (*b == 0 || next == Some(*b)))
-            })
     }
 
     /// The terms an identifier answers, as a whole or in part.
@@ -540,14 +526,6 @@ impl Query {
     }
 }
 
-fn head(word: &str) -> Option<[u8; 2]> {
-    match word.as_bytes() {
-        [a, b, ..] => Some([*a, *b]),
-        [a] => Some([*a, 0]),
-        [] => None,
-    }
-}
-
 pub(crate) fn last_segment(name: &str) -> &str {
     name.rsplit(['.', ':']).next().unwrap_or(name)
 }
@@ -578,7 +556,7 @@ fn line_masks(text: &str, query: &Query) -> Vec<u64> {
     text.lines()
         .map(|line| {
             line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .filter(|token| query.may_answer(token))
+                .filter(|token| query.heads.may_hold(token))
                 .fold(0, |mask, token| {
                     mask | *known.entry(token).or_insert_with(|| query.answers(token))
                 })

@@ -1,6 +1,6 @@
 //! What a C or C++ file declares: namespaces, types with their members, functions, aliases and includes.
 
-use super::super::{arc, field, kids, line, span, text, DefInfo, Span, Written};
+use super::super::{arc, field, host, kids, line, span, text, DefInfo, Span, Written};
 use super::ways::{way, By, Way};
 use crate::lower::has_token;
 use std::collections::HashMap;
@@ -29,6 +29,8 @@ pub(super) struct Marks {
     pub explicit: bool,
     /// `void Printer<int>::run()`: for those arguments of the template alone.
     pub special: bool,
+    /// Written for another system, or behind a name that nothing sets.
+    pub away: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +105,7 @@ pub(super) struct Param<'a> {
 
 pub(super) struct Reader<'a> {
     source: &'a str,
+    away: host::Lines,
     pub decl: Decl,
     pub infos: Vec<DefInfo>,
     pub spans: Vec<Span>,
@@ -299,6 +302,44 @@ pub(super) fn declared(node: Node) -> Declared {
     }
 }
 
+/// A function that a macro makes.
+pub(super) struct Made<'a> {
+    pub name: Node<'a>,
+    /// The type whose members it knows by their bare names.
+    pub within: Option<Node<'a>>,
+}
+
+/// `TEST_IMPL(opens) {`, `TEST(Shelf, Opens) {` and `TEST_F(ShelfTest, Opens) {`
+pub(super) fn made_by_macro<'a>(node: Node<'a>, source: &str) -> Option<Made<'a>> {
+    let loud = |n: Node| {
+        let word = text(n, source).as_bytes();
+        let fits = |b: &u8| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_';
+        word.len() > 3 && word.iter().all(fits)
+    };
+    let bare = |n: &Node| matches!(n.kind(), "type_identifier" | "identifier");
+    let declarator = field(node, "declarator")?;
+    match (field(node, "type"), declarator.kind()) {
+        (Some(ty), "parenthesized_declarator") if loud(ty) => {
+            let name = kids(declarator).into_iter().next().filter(bare)?;
+            Some(Made { name, within: None })
+        }
+        (None, "function_declarator") => {
+            field(declarator, "declarator").filter(|n| n.kind() == "identifier" && loud(*n))?;
+            let given = kids(field(declarator, "parameters")?);
+            let words = given.iter().map(|one| match one.child_count() {
+                1 => field(*one, "type").filter(bare),
+                _ => None,
+            });
+            let words: Vec<Node> = words.collect::<Option<_>>()?;
+            Some(Made {
+                name: *words.last()?,
+                within: (words.len() == 2).then(|| words[0]),
+            })
+        }
+        _ => None,
+    }
+}
+
 /// `operator ==` and `operator"" _view` are written without the space here.
 fn operator(name: &str) -> Arc<str> {
     match name.strip_prefix("operator") {
@@ -428,9 +469,10 @@ struct Place {
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(source: &'a str) -> Self {
+    pub fn new(path: &str, source: &'a str) -> Self {
         Reader {
             source,
+            away: host::elsewhere(path, source),
             decl: Decl::default(),
             infos: Vec::new(),
             spans: Vec::new(),
@@ -749,7 +791,9 @@ impl<'a> Reader<'a> {
             self.body_of(ty, place, None);
         }
         let ty = ty.map_or(Written::Unknown, |t| written(t, self.source));
-        if it.func.is_some() {
+        if let Some(made) = made_by_macro(node, self.source).filter(|_| place.owner.is_none()) {
+            self.define(text(made.name, self.source), None, "function", node);
+        } else if it.func.is_some() {
             self.func(node, &it, ty, place, true);
         }
         if let Some(body) = field(node, "body") {
@@ -854,6 +898,10 @@ impl<'a> Reader<'a> {
                 gone,
                 explicit: has_word(node, self.source, "explicit"),
                 special,
+                away: self
+                    .away
+                    .iter()
+                    .any(|(a, b)| (*a..=*b).contains(&line(node))),
             },
         });
     }

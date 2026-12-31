@@ -177,7 +177,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         out
     }
 
-    fn site(&mut self, node: Node, to: Vec<Id>, bound: Bound, kind: Use) {
+    fn site(&mut self, node: Node, mut to: Vec<Id>, mut bound: Bound, kind: Use) {
+        // Among more than a few nothing is known but the name.
+        if to.len() > super::super::choose::MAX_LEFT {
+            to.clear();
+            bound = Bound::Unknown;
+        }
         self.sites.push(Site {
             line: line(node),
             from: self.from,
@@ -426,23 +431,25 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
     }
 
     /// `val a` or `val (a, b)`.
-    fn declare(&mut self, node: Node<'a>, ty: Ty) {
+    fn declare(&mut self, node: Node<'a>, ty: Ty) -> Ty {
         if node.kind() == "multi_variable_declaration" {
             for (at, one) in kids(node).into_iter().enumerate() {
                 let part = self.component(&ty, at);
                 self.declare(one, part);
             }
-            return;
+            return ty;
         }
         let parts = kids(node);
         let told = parts
             .iter()
             .find(|n| is_type(**n))
             .map(|n| self.type_of(*n));
+        let ty = told.unwrap_or(ty);
         if let Some(name) = parts.iter().find(|n| n.kind() == "identifier") {
             let name = self.text(*name);
-            self.bind(name, told.unwrap_or(ty));
+            self.bind(name, ty.clone());
         }
+        ty
     }
 
     /// What `component1()` and its like give.
@@ -597,7 +604,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
     /// Goes into a function written in place, by the type it has to be of.
     fn lambda_for(&mut self, node: Node<'a>, wanted: &Ty) -> Ty {
         match wanted {
-            Ty::Ext(name, args) if &**name == "fun@" && args.len() > 1 => self.lambda(
+            Ty::Ext(name, args) if name.starts_with("fun@") && args.len() > 1 => self.lambda(
                 node,
                 args[1..args.len() - 1].to_vec(),
                 Some(args[0].clone()),
@@ -635,8 +642,13 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 let it = takes.first().cloned().unwrap_or(Ty::Unknown);
                 walk.bind("it", it);
             }
+            let mut own = takes.clone();
             for (at, one) in list.iter().enumerate() {
-                walk.declare(*one, takes.get(at).cloned().unwrap_or(Ty::Unknown));
+                let ty = walk.declare(*one, takes.get(at).cloned().unwrap_or(Ty::Unknown));
+                match own.get_mut(at) {
+                    Some(slot) => *slot = ty,
+                    None => own.push(ty),
+                }
             }
             let mut last = basic("void");
             for part in kids(node)
@@ -645,11 +657,11 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             {
                 last = walk.go(part);
             }
-            last
+            Ty::Fn(own, Box::new(last))
         });
         self.receivers.truncate(count);
         self.shown = shown;
-        Ty::Fn(takes, Box::new(result))
+        result
     }
 
     // ---- expressions
@@ -1503,9 +1515,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
     fn invoked(&mut self, place: Node<'a>, on: &Ty, given: &Given<'a>) -> Ty {
         match on {
             Ty::Fn(_, result) => (**result).clone(),
-            Ty::Ext(name, args) if name.starts_with("fun") => {
-                args.last().cloned().unwrap_or(Ty::Unknown)
-            }
+            Ty::Ext(name, args) if jvm::is_fun(name) => args.last().cloned().unwrap_or(Ty::Unknown),
             Ty::Own(..) => {
                 let found = self.all.methods(on, "invoke").found;
                 let picked = self.all.pick(found, &given.types, &given.names, 0);
@@ -1641,7 +1651,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         match held {
             Ty::Fn(..) => true,
             Ty::Ext(kind, _) => {
-                kind.starts_with("fun") || !jvm::is_basic(kind) && jvm::handed(kind, &[]).is_some()
+                jvm::is_fun(kind) || !jvm::is_basic(kind) && jvm::handed(kind, &[]).is_some()
             }
             Ty::Own(..) => !self.all.methods(held, "invoke").found.is_empty(),
             _ => {

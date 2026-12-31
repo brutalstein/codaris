@@ -44,17 +44,19 @@ for (file, line, _, name), answer in zip(asked, answers):
     found = spots(answer.get("result"))
     if len(found) != 1:
         unknown += 1
+        sites.append([file, line + 1, name, "?", None])
         continue
     inside = client.rel(found[0][0])
     if inside:
         row = (root / inside).read_text(errors="replace").split("\n")[found[0][1] - 1].strip()
         # Conversions, variables that hold a function and methods of interfaces are left out: tools differ in what they show for them.
         if not row.startswith("func "):
+            sites.append([file, line + 1, name, "?", None])
             continue
     sites.append([file, line + 1, name, [inside, found[0][1]] if inside else "library", None])
 out.write_text(json.dumps({"files": files, "sites": sites}))
 sys.stdout.reconfigure(line_buffering=True)
-print(root.name, len(files), "files", len(sites), "calls judged,", sum(s[3] != "library" for s in sites), "of them in the project;", unknown, "not bound by gopls")
+print(root.name, len(files), "files", len(sites), "calls,", sum(isinstance(s[3], list) for s in sites), "of them in the project;", unknown, "not bound by gopls")
 client.close()
 shutil.rmtree(root.parent, ignore_errors=True)
 os._exit(0)

@@ -48,7 +48,7 @@ fn in_class(above: &Above<'_, '_>) -> bool {
 }
 
 /// What both languages define alike.
-fn define<'t>(node: Node<'t>, _: &str, above: &Above<'_, 't>) -> Found<'t> {
+fn define<'t>(node: Node<'t>, source: &str, above: &Above<'_, 't>) -> Found<'t> {
     let declarator = || node.child_by_field_name("declarator");
     match node.kind() {
         // A macro that takes arguments is called like a function, and looked for like one.
@@ -60,10 +60,33 @@ fn define<'t>(node: Node<'t>, _: &str, above: &Above<'_, 't>) -> Found<'t> {
             } else {
                 "function"
             };
-            Some((kind, cpp_declarator_name(declarator()?)?))
+            let name = cpp_declarator_name(declarator()?)?;
+            Some((kind, made_by_macro(node, name, source).unwrap_or(name)))
         }
         _ => None,
     }
+}
+
+/// `TEST_F(ShelfTest, Opens) {`: a macro makes the function, and the last thing it is given names it.
+fn made_by_macro<'t>(node: Node<'t>, macro_name: Node<'t>, source: &str) -> Option<Node<'t>> {
+    let fits = |b: &u8| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_';
+    let word = &source.as_bytes()[macro_name.byte_range()];
+    if node.child_by_field_name("type").is_some() || word.len() < 4 || !word.iter().all(fits) {
+        return None;
+    }
+    let list = node
+        .child_by_field_name("declarator")?
+        .child_by_field_name("parameters")?;
+    let mut cursor = list.walk();
+    let given: Vec<Node> = list.named_children(&mut cursor).collect();
+    let bare = |one: &Node| {
+        let word = one.named_child(0).map(|n| n.kind());
+        one.child_count() == 1 && word == Some("type_identifier")
+    };
+    if !given.iter().all(bare) {
+        return None;
+    }
+    given.last()?.named_child(0)
 }
 
 /// Not recursive: a file may nest declarators deeper than the stack allows.

@@ -156,6 +156,8 @@ pub(super) struct Native {
     stands_in: HashMap<Ref, Arc<str>>,
     /// Where a function that is declared here is written out.
     written: HashMap<Ref, Ref>,
+    /// Beside a function: the same one, written for other systems.
+    twins: HashMap<Ref, Vec<Ref>>,
     declared: HashMap<Ref, Ref>,
     known_types: HashSet<Arc<str>>,
     known_funcs: HashSet<Arc<str>>,
@@ -589,7 +591,7 @@ impl Native {
         }
         // Of several files that each have their own, the program's is the one written nearest.
         let own: Vec<Ref> = seen.iter().filter(|r| r.0 == from).copied().collect();
-        if own.iter().any(local) {
+        if own.iter().any(|r| local(r) && !self.is_away(*r)) {
             seen.retain(|r| r.0 == from || !local(r));
         }
         // Written in the calling file itself, and not kept to it: a stand-in for a system without one.
@@ -600,7 +602,16 @@ impl Native {
                 && !self.declared.contains_key(r)
         };
         if !seen.is_empty() {
-            seen.retain(|r| !stand_in(r));
+            let system = |r: &Ref| self.func(*r).is_some_and(|f| library::is_system(&f.name));
+            seen.retain(|r| !stand_in(r) && !(self.is_away(*r) && system(r)));
+            // What stands in where a name is set gives way to what is there without it.
+            let count = |r: &Ref| self.func(*r).map_or(0, |f| f.params.len());
+            let here: Vec<usize> = seen
+                .iter()
+                .filter(|r| !self.is_away(**r))
+                .map(count)
+                .collect();
+            seen.retain(|r| !self.is_away(*r) || !here.contains(&count(r)));
             return seen;
         }
         if all.iter().any(stand_in) {
@@ -614,6 +625,9 @@ impl Native {
             .collect();
         open.sort_unstable();
         open.dedup();
+        if open.iter().any(|r| !self.is_away(*r)) {
+            open.retain(|r| !self.is_away(*r));
+        }
         let most = open.iter().map(|r| self.near(from, r.0)).max();
         // One of a far corner of the project is less likely meant than a library's.
         let least = usize::from(self.paths[from as usize].contains('/'));
@@ -1031,6 +1045,7 @@ impl Native {
     /// Joins what is declared in one place and written out in another.
     fn join_declared(&mut self) {
         let mut pairs: Vec<(Ref, Ref)> = Vec::new();
+        let mut twins: Vec<(Ref, Vec<Ref>)> = Vec::new();
         // Free functions, by namespace and name.
         for space in self.spaces.values() {
             for all in space.funcs.values() {
@@ -1042,11 +1057,16 @@ impl Native {
                     };
                     let near: Vec<Ref> = bodies.iter().filter(own).copied().collect();
                     if let Some(to) = self.match_of(*one, &near) {
+                        let twin = |r: &&Ref| **r != to && self.is_away(**r);
+                        let twin = |r: &&Ref| twin(r) && self.same_shape(to, **r);
+                        twins.push((to, near.iter().filter(twin).copied().collect()));
                         pairs.push((*one, to));
                     }
                 }
             }
         }
+        twins.retain(|(_, all): &(Ref, Vec<Ref>)| !all.is_empty());
+        self.twins.extend(twins);
         for all in self.members.values().flat_map(HashMap::values) {
             let outside: Vec<Ref> = all
                 .iter()
@@ -1082,13 +1102,21 @@ impl Native {
         let count = self.func(one)?.params.len();
         let same = |r: &&Ref| self.same_shape(one, **r);
         let alike: Vec<Ref> = bodies.iter().filter(same).copied().collect();
-        let alike = match alike.is_empty() {
-            true => {
-                let counts = |r: &&Ref| self.func(**r).is_some_and(|f| f.params.len() == count);
-                let all: Vec<Ref> = bodies.iter().filter(counts).copied().collect();
-                (all.len() == 1).then_some(all)?
+        // `struct sockaddr *` here may be `uv_addr_t *` there: the only one of its length will do.
+        let alike = if alike.iter().all(|r| self.is_away(*r)) {
+            let counts = |r: &&Ref| self.func(**r).is_some_and(|f| f.params.len() == count);
+            let here = |r: &&Ref| counts(r) && !self.is_away(**r);
+            let mut all: Vec<Ref> = bodies.iter().filter(here).copied().collect();
+            if all.is_empty() && alike.is_empty() {
+                all = bodies.iter().filter(counts).copied().collect();
             }
-            false => alike,
+            match all.len() {
+                1 => all,
+                _ if alike.is_empty() => return None,
+                _ => alike,
+            }
+        } else {
+            alike
         };
         let ways = |r: &&Ref| self.same_ways(one, **r);
         let exact: Vec<Ref> = alike.iter().filter(ways).copied().collect();
@@ -1099,9 +1127,14 @@ impl Native {
         // Several programs in one project may each have their own.
         let near = |r: &&Ref| {
             let sees = usize::from(self.sees(r.0, one.0));
-            (sees, self.near(one.0, r.0))
+            (!self.is_away(**r), sees, self.near(one.0, r.0))
         };
         alike.iter().rev().max_by_key(near).copied()
+    }
+
+    /// Is it written for another system than this one?
+    fn is_away(&self, at: Ref) -> bool {
+        self.func(at).is_some_and(|f| f.marks.away)
     }
 
     fn link_overrides(&mut self) {
@@ -1236,7 +1269,7 @@ impl Index for Native {
         let Some(tree) = tree(path, source) else {
             return Default::default();
         };
-        let mut reader = Reader::new(source);
+        let mut reader = Reader::new(path, source);
         reader.file(tree.root_node());
         (reader.decl, reader.infos, reader.spans)
     }
@@ -1370,7 +1403,7 @@ impl Index for Native {
         let Some(tree) = tree(path, source) else {
             return Vec::new();
         };
-        let mut reader = Reader::new(source);
+        let mut reader = Reader::new(path, source);
         reader.file(tree.root_node());
         let mut walk = walk::Walk::new(self, file, source, &reader);
         for node in kids(tree.root_node()) {

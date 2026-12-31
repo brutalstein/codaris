@@ -7,6 +7,7 @@ class Str(C.Structure): _fields_ = [("data", C.c_void_p), ("flags", C.c_uint)]
 class Cur(C.Structure): _fields_ = [("kind", C.c_int), ("xdata", C.c_int), ("data", C.c_void_p * 3)]
 class Loc(C.Structure): _fields_ = [("p", C.c_void_p * 2), ("i", C.c_uint)]
 class Rng(C.Structure): _fields_ = [("p", C.c_void_p * 2), ("b", C.c_uint), ("e", C.c_uint)]
+class Type(C.Structure): _fields_ = [("kind", C.c_int), ("data", C.c_void_p * 2)]
 VISIT = C.CFUNCTYPE(C.c_int, Cur, Cur, C.c_void_p)
 def lib():
     l = C.CDLL(LIB)
@@ -21,6 +22,7 @@ def lib():
     f("getFileName", Str, C.c_void_p); f("getCursorUSR", Str, Cur); f("getCursorExtent", Rng, Cur); f("getRangeStart", Loc, Rng); f("getRangeEnd", Loc, Rng)
     f("isCursorDefinition", C.c_uint, Cur); f("getSpecializedCursorTemplate", Cur, Cur); f("getNumDiagnostics", C.c_uint, C.c_void_p)
     f("CXXMethod_isPureVirtual", C.c_uint, Cur)
+    f("getCursorType", Type, Cur); f("getCanonicalType", Type, Type); f("getPointeeType", Type, Type)
     return l
 FUNCS = {8, 21, 24, 25, 26, 30}  # function, method, constructor, destructor, conversion, function template
 def one(job):
@@ -67,9 +69,18 @@ def one(job):
                     decl = place(l.clang_getCursorLocation(ref))
                     to = [s(l.clang_getCursorUSR(ref)), decl, s(l.clang_getCursorSpelling(ref)), bool(l.clang_CXXMethod_isPureVirtual(ref))]
                 if name: sites.append([at[0], at[1], name, to, list(stack[-1]), k])
+        # In a template what is built may depend on what the template is given: something is made here, and nobody can say what.
+        if k in (9, 103, 134) and stack:  # variable, call, new
+            here = l.clang_getCursorLocation(cur); at, wr = place(here), place(here, True)
+            ty = l.clang_getCanonicalType(l.clang_getCursorType(cur))
+            if k == 134: ty = l.clang_getCanonicalType(l.clang_getPointeeType(ty))
+            if at and at == wr and ty.kind in (1, 26): sites.append([at[0], at[1], "", None, list(stack[-1]), k])
         return 2
     fn = VISIT(cb); stack = []
     l.clang_visitChildren(l.clang_getTranslationUnitCursor(tu), fn, None)
+    # Two programs of one project may each have a function of this name: the one that this file sees is meant.
+    for site in sites:
+        if site[3] and site[3][0] in defs: site[3][1] = [True, *defs[site[3][0]]]
     n = l.clang_getNumDiagnostics(tu); l.clang_disposeTranslationUnit(tu)
     return path, sites, defs, n
 def main():
@@ -98,6 +109,7 @@ def main():
         targets = []
         for t in got:
             if t[3] is None: targets.append(None)
+            elif t[3][1] and t[3][1][0] is True: targets.append([t[3][1][1], t[3][1][2], t[3][1][4]])
             elif t[3][0] in defs: d = defs[t[3][0]]; targets.append([d[0], d[1], d[3]])
             # Known by its declaration alone: a pure virtual method, one that the compiler writes (`= default`), or one whose body no unit holds.
             elif t[3][1]: targets.append(["declared", *t[3][1], t[3][2], t[3][3]])

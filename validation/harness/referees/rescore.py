@@ -79,7 +79,7 @@ def main(repository, referee, out):
                   for t in many if isinstance(t, list) and len(t) > 1 and isinstance(t[1], int) and t[0][0] not in ".</"}
         near = " ".join(tags.lines(file)[line - 1:line + 1])
         asked = clang is None or re.search(r"\b" + re.escape(name) + r"\s*[(<{]", near)
-        known = "known" if places else "library" if "?" not in many and (to == "library" or to == ["library"] or isinstance(to, list)) else "?"
+        known = "known" if places else "library" if "?" not in many and None not in many and (to == "library" or to == ["library"] or isinstance(to, list)) else "?"
         calls.setdefault(file, []).append((line, last_word(name) if asked else None, places, known))
         caller = more[0] if more else None
         if clang is not None and caller:
@@ -117,7 +117,8 @@ def main(repository, referee, out):
             elif any(target in c[2] or first <= min((t[1] for t in c[2] if t[0] == to), default=0) <= first + 6 for c in words if c[2]) or \
                     wide and any(c[1] and target in c[2] for c in here):
                 right += 1
-            elif any(c[1] is None and target in c[2] for c in here) or any(c[3] == "?" for c in words):
+            elif any(c[1] is None and target in c[2] for c in here) or any(c[3] == "?" for c in words) or \
+                    (last_word(name) in MADE or target in tags.classes) and any(not c[1] and c[3] == "?" for c in here):
                 continue
             elif words or not re.search(r"\b" + re.escape(last_word(name)) + r"\b", "\n".join(tags.lines(file)[a - 1:b])):
                 wrong += 1

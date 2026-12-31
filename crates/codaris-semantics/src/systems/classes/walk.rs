@@ -27,6 +27,8 @@ pub(super) struct Walk<'a, const SHARP: bool> {
     near: Vec<(&'a str, u32)>,
     /// What a lambda handed over next receives.
     awaited: Vec<Ty>,
+    /// What the function around has to return.
+    owed: Option<Ty>,
     depth: u32,
     /// Lambdas that are gone through only to see what they hand back.
     trying: u32,
@@ -91,6 +93,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             names: Names::new(),
             near: Vec::new(),
             awaited: Vec::new(),
+            owed: None,
             depth: 0,
             trying: 0,
         }
@@ -312,7 +315,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 }
             }
             if let Some(body) = field(node, "body") {
+                walk.owed = def.and_then(|d| {
+                    let func = all.func((walk.file, d))?;
+                    Some(walk.resolve(&func.result)).filter(Ty::is_known)
+                });
                 walk.go(body);
+                walk.owed = None;
             }
         });
         (self.from, self.names) = before;
@@ -604,12 +612,14 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         let body =
             field(node, "body").or_else(|| kids(node).into_iter().rfind(|n| n.kind() == "block"));
         let mut result = Ty::Unknown;
+        let owed = self.owed.take();
         if let Some(body) = body {
             result = self.go(body);
             if body.kind() == "block" {
                 result = self.handed_back(body);
             }
         }
+        self.owed = owed;
         self.scopes.pop();
         Ty::Fn(types, Box::new(result))
     }
@@ -954,14 +964,21 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 let def = self.reader.starts.get(&node.start_byte()).copied();
                 let from = def.or(self.from);
                 let before = (self.names.clone(), std::mem::replace(&mut self.from, from));
+                let owed = self.owed.take();
                 self.scoped(|walk| {
                     if let Some(list) = field(node, "parameters") {
                         walk.parameters(list);
                     }
                     walk.part(node, "body");
                 });
+                self.owed = owed;
                 (self.names, self.from) = before;
                 Ty::Unknown
+            }
+            "return_statement" | "arrow_expression_clause" if self.owed.is_some() => {
+                let owed = self.owed.clone();
+                let inner = kids(node).into_iter().next();
+                inner.map_or(Ty::Unknown, |n| self.go_as(n, owed.as_ref()))
             }
             "arrow_expression_clause" | "expression_statement" => {
                 let inner = kids(node).into_iter().next();
@@ -1375,9 +1392,19 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         }
     }
 
+    /// What is there once it is known not to be missing.
+    fn sure(ty: Ty) -> Ty {
+        match &ty {
+            Ty::Ext(name, inner) if &**name == library::MAYBE => {
+                inner.first().cloned().unwrap_or(Ty::Unknown)
+            }
+            _ => ty,
+        }
+    }
+
     /// `a?.B`, `a?[0]`
     fn conditional(&mut self, node: Node) -> Ty {
-        let on = self.part(node, "condition");
+        let on = Self::sure(self.part(node, "condition"));
         for part in kids(node) {
             match part.kind() {
                 "member_binding_expression" => {
@@ -1474,7 +1501,26 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                     }
                 }
             } else {
-                self.go(one);
+                // `new Rules { r => r.For(1) }` hands each to `Add`.
+                let add = LAMBDAS
+                    .contains(&one.kind())
+                    .then(|| self.all.methods(on, "Add").found);
+                let wanted = match add.as_deref() {
+                    Some([(id, names)]) => {
+                        let mut names = names.clone();
+                        for (name, _) in self
+                            .all
+                            .func(*id)
+                            .map(|f| &f.generics[..])
+                            .unwrap_or_default()
+                        {
+                            names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
+                        }
+                        Some(self.all.param(*id, 0, &names))
+                    }
+                    _ => None,
+                };
+                self.go_as(one, wanted.as_ref());
             }
         }
     }
@@ -1700,11 +1746,18 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             self.site(name, Vec::new(), Bound::External, Use::Call);
             return Ty::ext("Class", vec![self.this.clone()]);
         }
-        self.lambdas(&given, &[], 0);
+        let types = self.lambdas(&given, &[], 0);
         let bound = missing(&last);
         self.site(name, Vec::new(), bound, Use::Call);
         match bound {
-            Bound::External => outside(),
+            // From the library above the type: `size()` in a list of one's own.
+            Bound::External => {
+                let around = self.around();
+                let mut known = around
+                    .iter()
+                    .map(|ty| self.inherited(ty, word, &types, None));
+                known.find(Ty::is_known).unwrap_or_else(outside)
+            }
             _ => Ty::Unknown,
         }
     }
@@ -1715,6 +1768,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         if !SHARP && word == "getClass" && given.nodes.is_empty() {
             self.site(name, Vec::new(), Bound::External, Use::Call);
             return Ty::ext("Class", vec![on.clone()]);
+        }
+        if let (Ty::Ext(maybe, _), "GetValueOrDefault") = (on, word) {
+            if &**maybe == library::MAYBE {
+                self.site(name, Vec::new(), Bound::External, Use::Call);
+                return Self::sure(on.clone());
+            }
         }
         let methods = self.all.methods(on, word);
         if !methods.found.is_empty() {
@@ -1739,9 +1798,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                 .filter(|id| {
                     let func = self.all.func(**id);
                     let mut names = Names::new();
-                    for (name, _) in func.map(|f| &f.generics[..]).unwrap_or_default() {
-                        names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
-                    }
+                    let at = At {
+                        file: id.0,
+                        inside: self.all.holder(**id),
+                    };
+                    let generics = func.map(|f| &f.generics[..]).unwrap_or_default();
+                    self.all.open(generics, at, &mut names);
                     let first = self.all.param(**id, 0, &names);
                     // A receiver that is not known fits everything, which says nothing.
                     let open = matches!(first, Ty::Param(..));
@@ -1754,7 +1816,13 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             let found = self
                 .all
                 .typed(found, explicit.len(), &given.types, &given.names, 1);
-            let picked = self.all.pick(found, &given.types, &given.names, 1);
+            // The value it is called on is an argument like the others.
+            let types: Vec<Ty> = [on].into_iter().chain(&given.types).cloned().collect();
+            let names: Vec<Option<&str>> = [None]
+                .into_iter()
+                .chain(given.names.iter().copied())
+                .collect();
+            let picked = self.all.pick(found, &types, &names, 0);
             let picked = self.settle(&given, picked, 1);
             if !picked.is_empty() {
                 let types = self.lambdas(&given, &picked, 1);
@@ -1833,7 +1901,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         methods: Methods,
         given: Given,
         explicit: Vec<Ty>,
-        _on: Option<&Ty>,
+        on: Option<&Ty>,
     ) -> Ty {
         let ids: Vec<Id> = methods.found.iter().map(|f| f.0).collect();
         let found = self
@@ -1855,6 +1923,10 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                         Bound::Unknown
                     };
                     self.site(name, Vec::new(), bound, Use::Call);
+                    if let (Bound::External, Some(on)) = (bound, on) {
+                        let word = self.text(name);
+                        return self.inherited(on, word, &types, None);
+                    }
                 }
             }
             return Ty::Unknown;

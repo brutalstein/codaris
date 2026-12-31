@@ -72,7 +72,7 @@ pub(super) fn sites<const SHARP: bool>(all: &Classes<SHARP>, file: u32, source: 
 fn handed_back(held: &Ty) -> Ty {
     match held {
         Ty::Fn(_, result) => (**result).clone(),
-        Ty::Ext(name, args) if name.starts_with("fun") => {
+        Ty::Ext(name, args) if super::library::is_fun(name) => {
             args.last().cloned().unwrap_or(Ty::Unknown)
         }
         _ => Ty::Unknown,
@@ -219,7 +219,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                 fits(self.func(asked)?.params.len()).then_some(3)
             }
             Ty::Ext(name, args) => match (super::library::handed(name, args), &**name) {
-                (Some(asked), "fun@") => fits(asked.len() - 1).then_some(3),
+                (Some(asked), "fun@" | "fun@!") => fits(asked.len() - 1).then_some(3),
                 (Some(asked), _) => fits(asked.len()).then_some(3),
                 (None, "object") => Some(1),
                 (None, name) => (!super::library::is_basic(name) && name != "[]").then_some(0),

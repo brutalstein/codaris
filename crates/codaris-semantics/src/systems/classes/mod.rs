@@ -169,7 +169,10 @@ impl<const SHARP: bool> Classes<SHARP> {
                 continue;
             }
             if let Some(found) = self.inner.get(&id).and_then(|i| i.get(name)) {
-                return Some(*found);
+                // What a parent keeps to itself is not handed down.
+                if seen.len() == 1 || !self.ty(*found).is_some_and(|t| t.private) {
+                    return Some(*found);
+                }
             }
             if let Some(above) = self.above.get(&id) {
                 queue.extend(above.iter().filter_map(|t| match t {
@@ -370,7 +373,11 @@ impl<const SHARP: bool> Classes<SHARP> {
                     if let Some(known) = names.get(name) {
                         return known.clone();
                     }
-                    if matches!(&**name, "[]" | "fun" | "fun@" | library::BOXED)
+                    if let (library::MAYBE, [inner]) = (&**name, &args[..]) {
+                        return self.maybe(one(inner));
+                    }
+                    if matches!(&**name, "[]" | library::BOXED | library::VALUE)
+                        || library::is_fun(name)
                         || library::is_basic(name)
                     {
                         return Ty::Ext(name.clone(), args.iter().map(one).collect());
@@ -413,6 +420,73 @@ impl<const SHARP: bool> Classes<SHARP> {
             }
             _ => Ty::Unknown,
         }
+    }
+
+    /// `X?` in C#: another type than `X` where that is a value, and the same one where it is a class.
+    fn maybe(&self, ty: Ty) -> Ty {
+        let value = |t: &Ty| matches!(t, Ty::Ext(name, _) if &**name == library::VALUE);
+        match &ty {
+            Ty::Ext(name, args) if args.is_empty() => {
+                let plain = library::is_basic(name) && !matches!(&**name, "string" | "object");
+                match plain || library::is_closed(name) {
+                    true => Ty::Ext(name.clone(), vec![Ty::ext(library::BOXED, Vec::new())]),
+                    false => ty,
+                }
+            }
+            Ty::Own(id, _) if self.ty(*id).is_some_and(|t| t.value) => {
+                Ty::ext(library::MAYBE, vec![ty])
+            }
+            Ty::Param(_, bounds) if bounds.iter().any(value) => Ty::ext(library::MAYBE, vec![ty]),
+            _ => ty,
+        }
+    }
+
+    /// Whether one of two type arguments can be missing and the other cannot, `Box<int?>` and `Box<int>`.
+    fn apart(given: &Ty, wanted: &Ty) -> bool {
+        let maybe = |ty: &Ty| match ty {
+            Ty::Ext(name, args) => &**name == library::MAYBE || library::is_boxed(args),
+            _ => false,
+        };
+        given.is_known()
+            && wanted.is_known()
+            && maybe(given) != maybe(wanted)
+            && (maybe(wanted)
+                || !matches!(wanted, Ty::Param(_, bounds) if !bounds.iter().any(|b| matches!(b, Ty::Ext(n, _) if &**n == library::VALUE))))
+    }
+
+    /// Does a type meet `where T : struct` or `where T : Enum`? `None` for every other bound.
+    fn meets(&self, given: &Ty, name: &str) -> Option<Option<u32>> {
+        let choice = match name {
+            library::VALUE => false,
+            "Enum" if SHARP => true,
+            _ => return None,
+        };
+        Some(match given {
+            Ty::Own(id, _) => self
+                .ty(*id)
+                .is_some_and(|t| if choice { t.choice } else { t.value })
+                .then_some(3),
+            Ty::Ext(name, _) if &**name == library::VALUE => (!choice).then_some(3),
+            Ty::Ext(name, args) => {
+                let classes = matches!(&**name, "string" | "object" | "[]");
+                let known = library::is_basic(name) || library::is_closed(name);
+                match classes
+                    || library::is_boxed(args)
+                    || &**name == library::MAYBE
+                    || known && choice
+                {
+                    true => None,
+                    false => Some(u32::from(known)),
+                }
+            }
+            Ty::Param(_, bounds) => {
+                let own = bounds
+                    .iter()
+                    .map(|b| self.fits(b, &Ty::ext(name, Vec::new())));
+                own.max().unwrap_or(Some(0))
+            }
+            _ => Some(0),
+        })
     }
 
     fn kotlin(&self, file: u32) -> bool {
@@ -541,6 +615,15 @@ impl<const SHARP: bool> Classes<SHARP> {
     }
 
     fn field(&self, ty: &Ty, name: &str) -> Option<Ty> {
+        if let Ty::Ext(maybe, inner) = ty {
+            if &**maybe == library::MAYBE {
+                return match name {
+                    "Value" => inner.first().cloned(),
+                    "HasValue" => Some(Ty::ext("bool", Vec::new())),
+                    _ => None,
+                };
+            }
+        }
         for one in self.line(ty) {
             match &one {
                 Ty::Own(id, args) => {
@@ -597,10 +680,82 @@ impl<const SHARP: bool> Classes<SHARP> {
         }
     }
 
+    /// How well the type arguments of one type go together. `IRule<int?>` is an `IRule<T>`, and better an `IRule<T?>`.
+    fn alike(&self, left: &[Ty], right: &[Ty]) -> Option<u32> {
+        if !SHARP || left.len() != right.len() {
+            return Some(4);
+        }
+        let mut pairs = left.iter().zip(right);
+        if pairs.clone().any(|(l, r)| Self::apart(l, r)) {
+            return None;
+        }
+        let maybe = |t: &Ty| matches!(t, Ty::Ext(name, args) if &**name == library::MAYBE || library::is_boxed(args));
+        Some(match pairs.any(|(l, r)| maybe(l) && !maybe(r)) {
+            true => 3,
+            false => 4,
+        })
+    }
+
     /// How well an argument fits a parameter; `None` where it cannot.
     fn fits(&self, given: &Ty, wanted: &Ty) -> Option<u32> {
+        let plain = self.fits_as_is(given, wanted);
+        match plain {
+            None if SHARP && self.turned(given, wanted) => Some(2),
+            plain => plain,
+        }
+    }
+
+    /// Does an `implicit operator` of one of the two types turn it into the other?
+    fn turned(&self, given: &Ty, wanted: &Ty) -> bool {
+        [wanted, given].into_iter().any(|side| {
+            let Ty::Own(id, args) = side else {
+                return false;
+            };
+            let first = self.first(*id);
+            let names = self.given(first, args);
+            self.pieces(first).into_iter().any(|piece| {
+                let at = At {
+                    file: piece.0,
+                    inside: Some(first),
+                };
+                let turns = self.ty(piece).map(|t| &t.turns[..]).unwrap_or_default();
+                turns.iter().any(|(from, to)| {
+                    let one = |w: &Written| self.resolve(w, at, &names, 0);
+                    self.fits_as_is(given, &one(from)).is_some_and(|n| n > 0)
+                        && self.fits_as_is(&one(to), wanted).is_some_and(|n| n > 0)
+                })
+            })
+        })
+    }
+
+    fn fits_as_is(&self, given: &Ty, wanted: &Ty) -> Option<u32> {
+        if let Ty::Ext(name, _) = wanted {
+            if let (true, Some(met)) = (SHARP, self.meets(given, name)) {
+                return met;
+            }
+        }
         match (given, wanted) {
             (Ty::Unknown, _) | (_, Ty::Unknown) => Some(0),
+            (Ty::Ext(a, left), Ty::Ext(b, right)) if &**a == library::MAYBE && a == b => {
+                self.fits(left.first()?, right.first()?)
+            }
+            (Ty::Ext(name, inner), Ty::Ext(b, right)) if &**b == library::MAYBE => {
+                let plain = Ty::Ext(name.clone(), Vec::new());
+                let given = if library::is_boxed(inner) {
+                    &plain
+                } else {
+                    given
+                };
+                self.fits(given, right.first()?)
+            }
+            (_, Ty::Ext(b, right)) if &**b == library::MAYBE => {
+                self.fits(given, right.first()?).map(|n| n.min(2))
+            }
+            (Ty::Ext(a, left), _) if &**a == library::MAYBE => match wanted {
+                Ty::Ext(name, _) => (&**name == "object").then_some(1),
+                Ty::Param(..) => self.fits(left.first()?, wanted),
+                _ => None,
+            },
             (Ty::Ext(null, _), Ty::Ext(name, args)) if &**null == NULL => {
                 let value = library::is_basic(name) && !matches!(&**name, "string" | "object")
                     || SHARP && library::is_closed(name);
@@ -628,10 +783,15 @@ impl<const SHARP: bool> Classes<SHARP> {
             (Ty::Ext(name, args), _) if &**name == kotlin::LAMBDA => {
                 self.stands_for(args.len(), wanted)
             }
-            (Ty::Own(a, _), Ty::Own(b, _)) if self.first(*a) == self.first(*b) => Some(4),
+            (Ty::Own(a, left), Ty::Own(b, right)) if self.first(*a) == self.first(*b) => {
+                self.alike(left, right)
+            }
             (_, Ty::Param(_, bounds)) => {
                 let all = bounds.iter().map(|b| self.fits(given, b));
-                all.min().unwrap_or(Some(1)).map(|n| n.min(1))
+                let all = all.min().unwrap_or(Some(4));
+                // In C# a type parameter becomes the very type that is given.
+                let taken = SHARP && !matches!(given, Ty::Fn(..)) && given.is_known();
+                all.map(|n| if taken { n.max(1) * 4 } else { n }.min(if taken { 4 } else { 1 }))
             }
             (Ty::Param(_, bounds), _) => {
                 let any = bounds.iter().filter_map(|b| self.fits(b, wanted));
@@ -640,11 +800,17 @@ impl<const SHARP: bool> Classes<SHARP> {
                     _ => Some(0),
                 })
             }
-            (Ty::Own(..), Ty::Own(b, _)) => {
+            (Ty::Own(..), Ty::Own(b, right)) => {
                 let (mut found, mut open) = (false, false);
                 for one in self.line(given) {
                     match one {
-                        Ty::Own(id, _) => found |= self.first(id) == self.first(*b),
+                        Ty::Own(id, left) if self.first(id) == self.first(*b) => {
+                            match self.alike(&left, right) {
+                                Some(4) => found = true,
+                                Some(_) => return Some(2),
+                                None => return None,
+                            }
+                        }
                         Ty::Unknown => open = true,
                         _ => {}
                     }
@@ -673,11 +839,16 @@ impl<const SHARP: bool> Classes<SHARP> {
             // The library knows nothing of the project's types.
             (Ty::Ext(..), Ty::Own(..)) => None,
             (Ty::Ext(a, left), Ty::Ext(b, right)) => {
+                if library::is_fun(a) && library::is_fun(b) {
+                    return self.fits_function((a, left), (b, right));
+                }
                 let (boxed, asked) = (library::is_boxed(left), library::is_boxed(right));
                 if boxed != asked {
                     // `int?` has to be unpacked by hand in C#; a value is packed only where nothing takes it as it is.
                     return match boxed {
                         true if SHARP && library::is_basic(b) && &**b != "object" => None,
+                        // Java unpacks an `Integer` only where nothing takes it as it is.
+                        true if library::is_basic(b) && &**b != "object" => Some(0),
                         _ if a == b => Some(2),
                         _ => {
                             library::converts(a, b).map(|n| n.saturating_sub(u32::from(asked) * 2))
@@ -720,29 +891,68 @@ impl<const SHARP: bool> Classes<SHARP> {
                         }
                     };
                 }
+                if let ([l], [r], true) = (&left[..], &right[..], SHARP) {
+                    let items = library::holds_items(a) && library::holds_items(b);
+                    if items && self.fits(l, r).is_none() && self.fits(r, l).is_none() {
+                        return None;
+                    }
+                }
                 library::converts(a, b)
             }
             (Ty::Fn(params, _), Ty::Own(id, _)) => {
                 let asked = self.only_method(*id)?;
                 (self.func(asked)?.params.len() == params.len()).then_some(3)
             }
-            (Ty::Fn(params, _), Ty::Ext(name, args)) => {
+            (Ty::Fn(params, result), Ty::Ext(name, args)) => {
                 let asked = library::handed(name, args);
                 match asked {
                     Some(asked) => {
                         let same = asked.len() == params.len();
                         // `(string text) => …`
                         let said = params.iter().zip(&asked).all(|(given, asked)| {
-                            !given.is_known() || self.fits(asked, given).is_some()
+                            !given.is_known()
+                                || self.fits(asked, given).is_some()
+                                || matches!(asked, Ty::Param(..))
+                                    && self.fits(given, asked).is_some()
                         });
-                        (same && said).then_some(3)
+                        let made = library::handed_back(name, args)
+                            .filter(|_| library::is_fun(name))
+                            .is_none_or(|asked| {
+                                self.fits(result, &asked).is_some()
+                                    || asked == Ty::ext("void", Vec::new())
+                            });
+                        (same && said && made).then_some(3 - u32::from(name.ends_with('!')))
                     }
-                    None => (!library::is_basic(name) || &**name == "object").then_some(0),
+                    None => {
+                        let closed = library::is_basic(name) || library::is_closed(name);
+                        (!closed || &**name == "object").then_some(0)
+                    }
                 }
             }
             (Ty::Fn(..), _) | (_, Ty::Fn(..)) => Some(0),
             _ => Some(0),
         }
+    }
+
+    /// One function type of Kotlin given where another is asked for. A `suspend` one is no other, and any other can be one.
+    fn fits_function(&self, given: (&str, &[Ty]), wanted: (&str, &[Ty])) -> Option<u32> {
+        let ((a, left), (b, right)) = (given, wanted);
+        let (waits, may) = (a.ends_with('!'), b.ends_with('!'));
+        if left.len() != right.len() || waits && !may {
+            return None;
+        }
+        let mut most = 3;
+        for (l, r) in left.iter().zip(right) {
+            match self.fits(l, r).or_else(|| self.fits(r, l)) {
+                // A function that hands back another goes with a type that says so.
+                Some(n) if matches!(l, Ty::Ext(name, _) if library::is_fun(name)) => {
+                    most = most.min(n.max(1))
+                }
+                Some(_) => {}
+                None => return None,
+            }
+        }
+        Some(most.saturating_sub(u32::from(waits != may)).max(1))
     }
 
     /// The method a lambda stands for: the one its interface leaves to be filled in.
@@ -986,7 +1196,7 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         let Some(tree) = tree(SHARP, source) else {
             return (Decl::default(), Vec::new(), Vec::new());
         };
-        let mut reader = Reader::new(source);
+        let mut reader = Reader::new(source, SHARP);
         reader.scan(tree.root_node(), None);
         (reader.decl, reader.infos, reader.spans)
     }
@@ -1121,7 +1331,7 @@ impl<const SHARP: bool> Index for Classes<SHARP> {
         let Some(tree) = tree(SHARP, source) else {
             return Vec::new();
         };
-        let mut reader = Reader::new(source);
+        let mut reader = Reader::new(source, SHARP);
         reader.scan(tree.root_node(), None);
         let mut walk = walk::Walk::new(self, file, source, &reader);
         // Statements at the top of a C# file are the body of its program.

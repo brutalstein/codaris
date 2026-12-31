@@ -3,7 +3,9 @@
 use super::super::{
     arc, field, kids, line, text, Bound, Id, Names, Site, Ty, Use, Written, MAX_DEPTH,
 };
-use super::read::{declared, dotted, generics, join, params, shaped, written, Reader, TYPES};
+use super::read::{
+    declared, dotted, generics, join, made_by_macro, params, shaped, written, Reader, TYPES,
+};
 use super::ways::{way, By, Held, Way};
 use super::{library, missing, At, Found, Given, Named, Native, Near, Ref};
 use crate::lower::has_token;
@@ -249,6 +251,14 @@ impl<'a> Walk<'a> {
                     .insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
             }
         }
+        let made = made_by_macro(node, self.source).filter(|_| at.is_none());
+        if let Some(within) = made.and_then(|made| made.within) {
+            let ty = self.resolve(&Written::Path(vec![arc(self.text(within))], Vec::new()));
+            if let Ty::Own(id, _) = ty {
+                self.space = self.all.path_of(id);
+                self.this = ty;
+            }
+        }
         self.scoped(|walk| {
             let func = field(node, "declarator").and_then(|d| declared(d).func);
             if let Some(list) = func.and_then(|f| field(f, "parameters")) {
@@ -481,8 +491,9 @@ impl<'a> Walk<'a> {
     fn ids(&self, picked: &[(Ref, Names)]) -> Vec<Id> {
         let mut out: Vec<Id> = Vec::new();
         for (at, _) in picked {
-            if let Some(id) = self.all.id_of(*at) {
-                if !out.contains(&id) {
+            let twins = self.all.twins.get(at).into_iter().flatten();
+            for id in [at].into_iter().chain(twins) {
+                if let Some(id) = self.all.id_of(*id).filter(|id| !out.contains(id)) {
                     out.push(id);
                 }
             }

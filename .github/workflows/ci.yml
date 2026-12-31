@@ -296,6 +296,9 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           python3 -m pip install --quiet --break-system-packages psutil==7.0.0 || python3 -m pip install --quiet psutil==7.0.0
+          # The call comparison is checked on small cases of known answer; its parsers are no part of Codaris.
+          python3 -m pip install --quiet --break-system-packages tree-sitter==0.25.2 tree-sitter-java==0.23.5 tree-sitter-typescript==0.23.2 tree-sitter-cpp==0.23.4 || python3 -m pip install --quiet tree-sitter==0.25.2 tree-sitter-java==0.23.5 tree-sitter-typescript==0.23.2 tree-sitter-cpp==0.23.4
+          sudo apt-get install -y -qq universal-ctags > /dev/null
           python3 -m unittest discover -s validation/harness -p 'test_*.py'
           python3 validation/harness/plugin_check.py --plugin plugin --marketplace .claude-plugin/marketplace.json --binary target/release/codaris --out plugin-validation-linux.json
           python3 validation/harness/sensitive_paths.py target/release/codaris --output sensitive-paths-linux.json

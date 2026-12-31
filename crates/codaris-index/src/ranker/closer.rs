@@ -5,7 +5,7 @@
 use super::functions::{tokens, Function, Heads};
 use super::stem;
 use crate::context::{code_text, comment_style, Carry};
-use crate::parallel::in_parallel;
+use crate::parallel::in_parallel_with;
 use crate::{camel_parts, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashMap;
@@ -223,6 +223,9 @@ struct Words {
     worth: [Vec<f32>; 4],
 }
 
+/// What tokens met before are made of: the same ones come again and again.
+type Known = HashMap<String, Vec<u16>>;
+
 impl Words {
     fn read(task: &str) -> Self {
         let mut words = Self::default();
@@ -250,11 +253,18 @@ impl Words {
     }
 
     /// Numbers of the report's words that `text` is made of.
-    fn find(&self, text: &str, out: &mut Vec<u16>) {
+    fn find(&self, text: &str, known: &mut Known, out: &mut Vec<u16>) {
         for token in tokens(text).filter(|t| self.heads.may_hold(t)) {
+            if let Some(numbers) = known.get(token) {
+                out.extend(numbers);
+                continue;
+            }
             let parts = token.split(['_', '$']).flat_map(camel_parts);
             let parts = parts.filter(|p| p.len() > 1);
-            out.extend(parts.filter_map(|p| self.numbers.get(&stem(&p)).copied()));
+            let numbers = parts.filter_map(|p| self.numbers.get(&stem(&p)).copied());
+            let numbers: Vec<u16> = numbers.collect();
+            out.extend(&numbers);
+            known.insert(token.to_owned(), numbers);
         }
     }
 
@@ -318,14 +328,16 @@ pub(super) fn signals(
         .iter()
         .flat_map(|(_, lines)| lines.chunks(STRETCH))
         .collect();
-    let words_of = |stretch: &&[&str]| {
+    let words_of = |known: &mut Known, stretch: &&[&str]| {
         let mut found = Vec::new();
-        stretch.iter().for_each(|l| words.find(l, &mut found));
+        stretch
+            .iter()
+            .for_each(|l| words.find(l, known, &mut found));
         found.sort_unstable();
         found.dedup();
         found
     };
-    for found in in_parallel(&all, words_of) {
+    for found in in_parallel_with(&all, Known::new, words_of) {
         found
             .iter()
             .for_each(|word| held[usize::from(*word)] += 1.0);
@@ -335,13 +347,14 @@ pub(super) fn signals(
         .iter()
         .map(|held| (1.0 + (stretches - held + 0.5) / (held + 0.5)).ln());
     let rare: Vec<f32> = rare.collect();
+    let mut known = Known::new();
     for (path, lines) in &texts {
         let (folder, file) = path.rsplit_once('/').unwrap_or(("", path));
         let file = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
         let mut place = [0.0; closer::STORY_FOLDER + 1 - closer::TITLE_FILE];
         for (text, out) in [file, folder].into_iter().zip(place.chunks_mut(4)) {
             let mut found = Vec::new();
-            words.find(text, &mut found);
+            words.find(text, &mut known, &mut found);
             words.meet(found, &rare, out);
         }
         let style = comment_style(path);
@@ -351,7 +364,7 @@ pub(super) fn signals(
             s[closer::FIRST_SCORE] = scores[*index] - best;
             s[closer::TITLE_FILE..=closer::STORY_FOLDER].copy_from_slice(&place);
             let mut found = Vec::new();
-            words.find(&f.name, &mut found);
+            words.find(&f.name, &mut known, &mut found);
             words.meet(found, &rare, &mut s[closer::TITLE_NAME..]);
             let mut carry = Carry::default();
             carry.bare = true;
@@ -359,7 +372,7 @@ pub(super) fn signals(
             let own = lines.get(f.first - 1..f.last.min(lines.len()));
             for line in own.unwrap_or_default() {
                 let code = code_text(line, style, &mut carry);
-                words.find(&code, &mut found);
+                words.find(&code, &mut known, &mut found);
                 let mut end = 0;
                 for token in tokens(&code) {
                     match token {

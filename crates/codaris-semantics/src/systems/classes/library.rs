@@ -17,7 +17,9 @@ const NUMBERS: &[&str] = &[
 
 /// Types that no other can stand in for.
 const CLOSED: &[&str] = &[
+    "CancellationToken",
     "Class",
+    "DateOnly",
     "DateTime",
     "DateTimeOffset",
     "Duration",
@@ -30,6 +32,7 @@ const CLOSED: &[&str] = &[
     "Pattern",
     "StringBuffer",
     "StringBuilder",
+    "TimeOnly",
     "TimeSpan",
     "UUID",
 ];
@@ -45,6 +48,18 @@ pub(super) fn is_basic(name: &str) -> bool {
 
 /// Marks a number that may be missing: `Integer` beside `int`, `int?` in C#. It stands where a type argument would.
 pub(super) const BOXED: &str = "boxed@";
+
+/// `Order?` in C#, where `Order` is a `struct`.
+pub(super) const MAYBE: &str = "maybe@";
+/// Function types of Kotlin: `(Int) -> Unit`, `Order.(Int) -> Unit` that hands an order over as `this`, and each with `suspend`.
+pub(super) const FUNS: [&str; 4] = ["fun", "fun@", "fun!", "fun@!"];
+
+pub(super) fn is_fun(name: &str) -> bool {
+    FUNS.contains(&name)
+}
+
+/// What `where T : struct` asks for.
+pub(super) const VALUE: &str = "struct@";
 
 pub(super) fn is_boxed(args: &[Ty]) -> bool {
     matches!(args, [Ty::Ext(name, _)] if &**name == BOXED)
@@ -169,6 +184,10 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
         // The nearest wider number wins.
         (Some(a), Some(b)) => {
             // A character is a number, and no number a character without a cast.
+            let signed = ["sbyte", "short", "int", "long"].contains(&given);
+            if signed && ["ushort", "uint", "ulong", "byte"].contains(&wanted) {
+                return (a < b).then_some(1); // a constant that is not below zero
+            }
             return (a < b && wanted != "char").then(|| 3 - u32::from(b - a > 2));
         }
         (Some(_), None) if is_basic(wanted) => return None,
@@ -212,6 +231,33 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
             holds.then_some(1)
         }
         (_, "[]") => None,
+        // An interface of Java is none of the classes that fill it in.
+        (
+            "Iterable" | "Collection" | "List" | "Set" | "Map" | "Queue" | "Deque",
+            "ArrayList" | "LinkedList" | "HashSet" | "LinkedHashSet" | "TreeSet" | "HashMap"
+            | "LinkedHashMap" | "TreeMap" | "ArrayDeque" | "PriorityQueue" | "Vector" | "Stack",
+        ) => None,
+        // Items to go through are not yet being gone through.
+        (given, "Iterator" | "ListIterator" | "Enumeration")
+            if holds_items(given)
+                && !matches!(given, "Iterator" | "ListIterator" | "Enumeration") =>
+        {
+            None
+        }
+        // What LINQ hands back can be gone through, and no more.
+        (
+            "IEnumerable" | "IOrderedEnumerable" | "IQueryable",
+            "ICollection"
+            | "IList"
+            | "List"
+            | "IReadOnlyList"
+            | "IReadOnlyCollection"
+            | "HashSet"
+            | "ISet"
+            | "Dictionary"
+            | "IDictionary"
+            | "Array",
+        ) => None,
         // Nothing extends these, so only one of them can be given.
         (_, other) if CLOSED.contains(&other) => None,
         (given, wanted) if kind_of(given, wanted) => Some(3),
@@ -378,7 +424,7 @@ pub(super) fn handed(name: &Arc<str>, args: &[Ty]) -> Option<Vec<Ty>> {
         "Func" => args[..args.len().saturating_sub(1)].to_vec(),
         "Action" => args.to_vec(),
         // A function type of Kotlin; the first of `fun@` is what `this` is in it.
-        "fun" | "fun@" => args[..args.len().saturating_sub(1)].to_vec(),
+        name if is_fun(name) => args[..args.len().saturating_sub(1)].to_vec(),
         "Expression" => match args {
             [Ty::Ext(inner, args)] => return handed(inner, args),
             _ => return None,
@@ -396,7 +442,8 @@ pub(super) fn handed_back(name: &Arc<str>, args: &[Ty]) -> Option<Ty> {
         }
         "Function" => args.get(1).cloned(),
         "BiFunction" => args.get(2).cloned(),
-        "Func" | "fun" | "fun@" => args.last().cloned(),
+        "Func" => args.last().cloned(),
+        name if is_fun(name) => args.last().cloned(),
         "Expression" => match args {
             [Ty::Ext(inner, args)] => handed_back(inner, args),
             _ => None,
@@ -461,7 +508,14 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
         return Ty::Unknown;
     };
     if makes_itself(name, method) {
-        return Ty::ext(name, Vec::new());
+        let boxed = method == "valueOf" && is_basic(name);
+        return Ty::ext(
+            name,
+            boxed
+                .then(|| Ty::ext(BOXED, Vec::new()))
+                .into_iter()
+                .collect(),
+        );
     }
     match (&**name, method) {
         ("Optional", "isPresent" | "isEmpty") => return Ty::ext("bool", Vec::new()),
@@ -477,6 +531,32 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
         }
         ("OptionalInt" | "OptionalLong" | "OptionalDouble", "isPresent" | "isEmpty") => {
             return Ty::ext("bool", Vec::new())
+        }
+        (_, "asType") => return Ty::ext("TypeMirror", Vec::new()),
+        ("Method" | "Field" | "Parameter", "getReturnType" | "getType" | "getDeclaringClass") => {
+            return Ty::ext("Class", vec![Ty::Unknown])
+        }
+        ("Method" | "Field", "getGenericReturnType" | "getGenericType") => {
+            return Ty::ext("Type", Vec::new())
+        }
+        ("bool" | "char", "valueOf") => return Ty::ext(name, vec![Ty::ext(BOXED, Vec::new())]),
+        (_, "hashCode" | "GetHashCode") if given.is_empty() => return Ty::ext("int", Vec::new()),
+        (
+            "Class",
+            "getEnclosingClass" | "getSuperclass" | "getComponentType" | "getDeclaringClass"
+            | "asSubclass",
+        ) => return Ty::ext("Class", vec![Ty::Unknown]),
+        (_, "annotationType") => return Ty::ext("Class", vec![Ty::Unknown]),
+        ("Class", "getName" | "getSimpleName" | "getCanonicalName" | "getPackageName") => {
+            return Ty::ext("string", Vec::new())
+        }
+        ("Class", "getMethod" | "getDeclaredMethod") => return Ty::ext("Method", Vec::new()),
+        ("Class", "getField" | "getDeclaredField") => return Ty::ext("Field", Vec::new()),
+        ("Pattern", "compile") | ("Charset", "forName" | "defaultCharset") => {
+            return Ty::ext(name, Vec::new())
+        }
+        (holder, "size") if holds_items(holder) || maps(holder) => {
+            return Ty::ext("int", Vec::new())
         }
         (_, "toString" | "ToString") => return Ty::ext("string", Vec::new()),
         (
@@ -519,7 +599,12 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
             return Ty::ext("Map", vec![Ty::Unknown, Ty::Unknown])
         }
         ("Arrays", "asList") => {
-            return Ty::ext("List", vec![given.first().cloned().unwrap_or(Ty::Unknown)])
+            // `asList(names)` of a `String[]` has its items.
+            let item = match given {
+                [Ty::Ext(array, item)] if &**array == "[]" => first(item),
+                _ => first(given),
+            };
+            return Ty::ext("List", vec![item]);
         }
         ("Convert", to) if to.starts_with("To") => {
             let made = match &to[2..] {
@@ -707,6 +792,8 @@ pub(super) fn field(on: &Ty, name: &str) -> Ty {
         ("CancellationTokenSource", "Token") => Ty::ext("CancellationToken", Vec::new()),
         ("TimeSpan" | "DateTime", "Ticks") => Ty::ext("long", Vec::new()),
         ("TimeSpan", name) if name.starts_with("Total") => Ty::ext("double", Vec::new()),
+        ("StandardCharsets", _) => Ty::ext("Charset", Vec::new()),
+        ("System", "out" | "err") => Ty::ext("PrintStream", Vec::new()),
         ("Task" | "ValueTask", "CompletedTask") => Ty::ext(holder, Vec::new()),
         ("Entry" | "KeyValuePair" | "IGrouping", "Key") => first(args),
         ("Entry" | "KeyValuePair", "Value") => last(args),

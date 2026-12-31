@@ -66,7 +66,7 @@ def codaris(exe, at, home):
     defs, edges = {}, {}
     rows = [row.split("\t") for row in run([exe, at, "--sites"], at, home).split("\n") if row]
     for part in rows:
-        if part[0].startswith("#"):
+        if part[0].startswith("#") and len(part) > 3:  # a name may run over lines where the source is odd
             defs[(part[0][1:], int(part[1]))] = (part[0][1:], int(part[1]), int(part[2]), part[3].split(".")[-1])
     for part in rows:
         if part[0].startswith("#") or len(part) < 6 or part[3] != "Known" or not part[5]:
@@ -150,6 +150,12 @@ class Project:
         around = self.outline(place[0]).defs[d.parent]
         return (place[0], d.parent) if around.kind == "type" and d.name in (CONSTRUCTORS - {"new"}) | {around.name} else None
 
+    def builds(self, place):
+        """Is it a type or a constructor? Behind a macro the plain parse may not know the class around, so its name is looked for."""
+        name = place[4] if place[1] is None else self.get(place).name
+        types = re.compile(r"\b(class|struct|union)\s+(\w+\s+)?" + re.escape(name or "?") + r"\b")
+        return self.constructor_of(place) or (self.get(place) or [""] * 5)[4] == "type" or ending(place[0]) == "C" and any(map(types.search, self.outline(place[0]).lines))
+
     def same(self, truth, told):
         if truth[0] != told[0]:
             return False
@@ -172,6 +178,7 @@ def truth_of(project, referee):
     """file: [(line, name, {definitions} | "library" | "?")] of the calls inside named functions."""
     sites, seen, exact = collections.defaultdict(list), {}, referee.get("callers") == "exact"
     clang = {(file, line): name for file, line, _, name in referee.get("defs", ())} if "units" in referee else None
+    twins = twins_of(project, [f for f in referee.get("files", ()) if isinstance(f, str)])
 
     def written(caller):
         """A function that clang knows and whose name stands in the source; `TEST_CASE("…") {` makes one that has none, for no tool to tell."""
@@ -199,9 +206,90 @@ def truth_of(project, referee):
         many = to if isinstance(to, list) and to and isinstance(to[0], list) else [to]
         places = {project.definition(t[0], t[1], t[1], t[2] if len(t) > 2 and t[2] else spelled) for t in many
                   if isinstance(t, list) and len(t) > 1 and isinstance(t[1], int) and not t[0].startswith(("../", "<", "/"))}
-        library = to == "library" or to == ["library"] or (isinstance(to, list) and not places and "?" not in to)
+        if ending(file) in (".rs", ".go") and any(p[1] is not None and project.get(p).name != bare(spelled) for p in places):
+            # The language server leads from `to_string()` to `fmt`, and from a function in a parameter to the function it is handed to.
+            places, to = set(), "?"
+        if any(halved(project, p) for p in places):
+            places, to = set(), "?"
+        for place in list(places) if twins else ():
+            twin = own_twin(project, file, place, twins)
+            if twin == "?":
+                places, to = set(), "?"
+                break
+            if twin:
+                places = places - {place} | {twin}
+        library = to == "library" or to == ["library"] or (isinstance(to, list) and not places and "?" not in to and None not in to)
         sites[file].append((line, name and bare(name), places if places else "library" if library else "?"))
     return sites
+
+
+NOTES = re.compile(r"@[\w.:]+(\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?")
+
+
+def opening(outline, d):
+    """What a Kotlin definition says before its name, without the annotations."""
+    return NOTES.sub(" ", " ".join(outline.lines[d.start - 1:max(d.start, d.head)]))
+
+
+def halved(project, place):
+    """Kotlin writes `expect fun now()` once and `actual fun now()` for every system: all are the function that is called, and the referee sees one of them."""
+    if ending(place[0]) != ".kt":
+        return False
+    outline = project.outline(place[0])
+    around = [d for d in outline.defs if d.start <= place[2] <= d.end] if place[1] is None else []
+    at = place[1]
+    while at is not None:
+        around.append(outline.defs[at])
+        at = outline.defs[at].parent
+    return any(re.search(r"\b(expect|actual)\b", opening(outline, d).split("(")[0]) for d in around)
+
+
+def module(file):
+    return file.split("/src/")[0] if "/src/" in file else None
+
+
+def own_twin(project, caller, place, twins):
+    """Two modules can each have the same function in the same package, and one program is made of either. Read together, the referee knows one of the two:
+    the one in the module of the call is meant, and with none there it cannot be told. `None`: it is the only one."""
+    if ending(place[0]) != ".kt" or place[1] is None:
+        return None
+    if module(caller) == module(place[0]):
+        return None
+    mine = signature(project, place)
+    others = [p for p in twins.get(mine[:2], ()) if module(p[0]) != module(place[0])]
+    near = [p for p in others if module(p[0]) == module(caller)]
+    same = [p for p in near if signature(project, p) == mine]
+    if len(same) == 1:
+        return same[0]
+    return "?" if near or any(signature(project, p) == mine for p in others) else None
+
+
+def signature(project, place):
+    outline = project.outline(place[0])
+    names, at = [], place[1]
+    while at is not None:
+        names.append(outline.defs[at].name)
+        at = outline.defs[at].parent
+    package = next((line.split()[1] for line in outline.lines[:80] if line.startswith("package ")), "")
+    d = outline.defs[place[1]]
+    head = " ".join(outline.lines[d.start - 1:d.start + 12]) if d.kind == "function" else ""
+    head = NOTES.sub(" ", head)
+    depth, end = 0, 0
+    for end, c in enumerate(head):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if c == ")" and depth == 0:
+            break
+    return package, tuple(names), re.sub(r"\s+", "", head[:end])
+
+
+def twins_of(project, files):
+    out = collections.defaultdict(list)
+    for file in files:
+        if ending(file) == ".kt":
+            for i, d in enumerate(project.outline(file).defs):
+                if d.name and d.kind in ("function", "type"):
+                    out[signature(project, (file, i))[:2]].append((file, i))
+    return {k: v for k, v in out.items() if len(v) > 1}
 
 
 def declared(project, target):
@@ -267,6 +355,10 @@ def score(repository, referee, out, show=None):
                 verdict = "overload"
             elif of_name:
                 verdict = "wrong"
+            elif "invoke" in names and any(s[2] == "?" for s in here):
+                verdict = "referee does not know"  # `Schedule { … }` calls it without its name
+            elif any(s[2] == "?" and not s[1] for s in here) and project.builds(told):
+                verdict = "referee does not know"  # what a template builds of what it is given
             elif any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", row) for n in names - AS_CONSTRUCTOR for row in project.outline(file).lines[a - 1:b]):
                 verdict = "named, not called"
             else:

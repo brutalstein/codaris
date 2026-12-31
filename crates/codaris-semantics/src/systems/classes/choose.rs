@@ -2,7 +2,7 @@
 //! takes and hands back, and at last the one that asks for most.
 
 use super::super::{Id, Names, Ty, Written};
-use super::{kotlin, library, Classes, Func, MAX_ALIKE};
+use super::{kotlin, library, At, Classes, Func, MAX_ALIKE};
 
 /// More definitions than this are no answer to what a call means.
 pub(super) const MAX_LEFT: usize = 4;
@@ -128,12 +128,34 @@ impl<const SHARP: bool> Classes<SHARP> {
         for (id, names) in found {
             let Some(func) = self.func(id) else { continue };
             let room = func.params.len().saturating_sub(skip);
-            if count < func.least || count > room && !func.open {
+            // With the value it is called on among the arguments.
+            let least = func.least + usize::from(SHARP && func.marks.extends && skip == 0);
+            if count < least || count > room && !func.open {
                 continue;
+            }
+            // `Print(copies: 3)` leaves out what has to be given.
+            if SHARP && called.iter().any(Option::is_some) {
+                let filled: Vec<Option<usize>> = (0..count)
+                    .map(|index| {
+                        Self::place(func, called.get(index).copied().flatten(), index, skip)
+                    })
+                    .collect();
+                if (skip..skip + least).any(|must| !filled.contains(&Some(must))) {
+                    continue;
+                }
             }
             let mut names = names;
             for (name, _) in &func.generics {
                 names.insert(name.clone(), Ty::Param(name.clone(), Vec::new()));
+            }
+            // What the type parameters are bound to counts for whether an argument fits.
+            let mut bound = names.clone();
+            if SHARP {
+                let at = At {
+                    file: id.0,
+                    inside: self.holder(id),
+                };
+                self.open(&func.generics, at, &mut bound);
             }
             let mut score = Some(0);
             for (index, given) in args.iter().enumerate() {
@@ -143,14 +165,14 @@ impl<const SHARP: bool> Classes<SHARP> {
                     break;
                 };
                 let wanted = match called.is_some() && func.behind > 0 {
-                    true => self.whole(id, place, &names),
-                    false => self.param(id, place, &names),
+                    true => self.whole(id, place, &bound),
+                    false => self.param(id, place, &bound),
                 };
                 let direct = self.fits(given, &wanted);
                 // `T... rest` given the array whole.
                 let array = matches!(given, Ty::Ext(n, _) if &**n == "[]");
                 let whole = func.open && array && count == room && place + 1 == func.params.len();
-                let whole = whole.then(|| self.fits(given, &self.whole(id, place, &names)));
+                let whole = whole.then(|| self.fits(given, &self.whole(id, place, &bound)));
                 score = score.zip(direct.max(whole.flatten())).map(|(a, b)| a + b);
             }
             let Some(score) = score else { continue };

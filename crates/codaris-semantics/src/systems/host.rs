@@ -1,7 +1,9 @@
-//! Which lines are written for another system than this one: `util_windows.go`, `#[cfg(windows)]`, `#ifdef _WIN32`.
+//! Which lines are written for another system than this one: `util_windows.go`, `#[cfg(windows)]`, `#ifdef _WIN32`, `src/win/fs.c`;
+//! in C and C++ also what stands behind a name that nothing sets.
 //! Where a function is written once for each system, the one for this machine is what a call here means, as with the
 //! language's own tools. The others stay known: whoever asks about one of them is told of the same calls.
 
+use std::collections::HashSet;
 use std::env::consts::{ARCH, OS};
 
 /// Lines from the first to the last, counted from 1.
@@ -211,6 +213,79 @@ impl Host<'_> {
         }
     }
 
+    /// What a compiler here says of a name when neither the build nor the file sets it: nothing, so `#ifdef NO_THREADS` does
+    /// not hold. Only a guess, for builds do set names.
+    fn c_unset(self, name: &str, set: &HashSet<&str>) -> Said {
+        let known = self.c(name);
+        if known.is_some() || set.contains(name) {
+            return known;
+        }
+        match name {
+            "1" => Some(true),
+            "__cplusplus" | "__STDC__" | "__STDC_VERSION__" => None,
+            "__GNUC__" | "__clang__" => Some(self.os != "windows"),
+            "__x86_64__" | "__amd64__" => Some(self.arch == "x86_64"),
+            "__i386__" => Some(self.arch == "x86"),
+            "__aarch64__" => Some(self.arch == "aarch64"),
+            "__SSE__" | "__SSE2__" => Some(self.arch == "x86_64" && self.os != "windows"),
+            _ => Some(false),
+        }
+    }
+
+    /// Lines behind names that neither this machine nor the file sets. A name that is set only in such lines is not set.
+    fn c_unlikely(self, source: &str) -> Lines {
+        let lines = source.lines().map(str::trim_start).zip(1..);
+        let set = lines.filter_map(|(l, row)| {
+            let rest = l.strip_prefix('#')?.trim_start().strip_prefix("define")?;
+            let mut words = rest.split(|c: char| c.is_whitespace() || c == '(');
+            Some((words.find(|w| !w.is_empty())?, row))
+        });
+        let set: Vec<(&str, u32)> = set.collect();
+        let mut out = Lines::new();
+        for _ in 0..4 {
+            let held = |row: u32| !out.iter().any(|(a, b)| (*a..=*b).contains(&row));
+            let sure: HashSet<&str> = set.iter().filter(|(_, r)| held(*r)).map(|s| s.0).collect();
+            let next = Host::c_lines(source, &|name| self.c_unset(name, &sure));
+            if next == out {
+                break;
+            }
+            out = next;
+        }
+        out
+    }
+
+    /// Is a folder or a file of this name for another system? `src/win/fs.c`, `env_posix.cc`, `aix-common.c`
+    fn c_path(self, path: &str) -> bool {
+        let (folders, file) = path.rsplit_once('/').unwrap_or(("", path));
+        let name = file.split('.').next().unwrap_or(file);
+        let ends = [
+            name.split(['_', '-']).next(),
+            name.rsplit(['_', '-']).next(),
+        ];
+        let named = folders.split('/').chain(ends.into_iter().flatten());
+        named.into_iter().any(|word| {
+            let os = match word.to_ascii_lowercase().as_str() {
+                "win" | "win32" | "win64" | "windows" | "winnt" | "msvc" | "mingw" | "iocp" => {
+                    "windows"
+                }
+                "linux" | "epoll" => "linux",
+                "darwin" | "osx" | "macos" | "macosx" => "macos",
+                "freebsd" => "freebsd",
+                "openbsd" => "openbsd",
+                "netbsd" => "netbsd",
+                "android" => "android",
+                "ios" => "ios",
+                "unix" | "posix" => return !self.is_unix(),
+                "bsd" | "kqueue" => return !self.os.ends_with("bsd") && self.os != "macos",
+                "rtos" | "freertos" | "zephyr" | "sunos" | "solaris" | "aix" | "haiku" | "os2"
+                | "uefi" | "msdos" | "amiga" | "vms" | "qnx" | "hurd" | "os390" | "ibmi"
+                | "nacl" | "cygwin" | "emscripten" | "wasm" | "wasi" => "none",
+                _ => return false,
+            };
+            os != self.os
+        })
+    }
+
     fn c(self, name: &str) -> Said {
         let is = |os: &str| Some(self.os == os);
         match name {
@@ -280,7 +355,7 @@ impl Host<'_> {
         out
     }
 
-    fn c_lines(self, source: &str) -> Lines {
+    fn c_lines(source: &str, holds: &dyn Fn(&str) -> Said) -> Lines {
         let mut out = Lines::new();
         // Of each open `#if`: does the branch hold, has one before it held, and where it starts.
         let mut open: Vec<(Said, Said, u32)> = Vec::new();
@@ -294,21 +369,18 @@ impl Host<'_> {
                 let rest = rest.split("/*").next().unwrap_or(rest);
                 match rest.trim_end().ends_with('\\') {
                     true => None,
-                    false => said(rest, &|name, _| self.c(name)),
+                    false => said(rest, &|name, _| holds(name)),
                 }
             };
             let starts = if let Some(rest) = word.strip_prefix("ifdef") {
-                Some(self.c(rest.split_whitespace().next().unwrap_or("")))
+                Some(holds(rest.split_whitespace().next().unwrap_or("")))
             } else if let Some(rest) = word.strip_prefix("ifndef") {
-                Some(
-                    self.c(rest.split_whitespace().next().unwrap_or(""))
-                        .map(|v| !v),
-                )
+                Some(holds(rest.split_whitespace().next().unwrap_or("")).map(|v| !v))
             } else {
                 word.strip_prefix("if").map(ask)
             };
-            if let Some(holds) = starts {
-                open.push((holds, holds, row));
+            if let Some(at) = starts {
+                open.push((at, at, row));
                 continue;
             }
             let next = if let Some(rest) = word.strip_prefix("elif") {
@@ -327,9 +399,9 @@ impl Host<'_> {
                 out.push((last.2, row));
             }
             match next {
-                Some(holds) => {
-                    let holds = both(holds, last.1.map(|v| !v));
-                    *last = (holds, either(last.1, holds), row);
+                Some(at) => {
+                    let at = both(at, last.1.map(|v| !v));
+                    *last = (at, either(last.1, at), row);
                 }
                 None => {
                     open.pop();
@@ -405,15 +477,22 @@ fn lines_for(host: Host, path: &str, source: &str) -> Lines {
         Some("go") if !host.go_file(path, source) => vec![(1, u32::MAX)],
         Some("rs") if source.contains("#[cfg(") => host.rust_lines(source),
         Some("c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" | "ipp" | "inl" | "inc")
+            if host.c_path(path) =>
+        {
+            vec![(1, u32::MAX)]
+        }
+        Some("c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" | "ipp" | "inl" | "inc")
             if source.contains('#') =>
         {
-            host.c_lines(source)
+            let mut out = Host::c_lines(source, &|name| host.c(name));
+            out.extend(host.c_unlikely(source));
+            out
         }
         _ => Lines::new(),
     }
 }
 
-/// Lines of a file that this machine does not build.
+/// Lines of a file that this machine does not build, as far as one can tell.
 pub(super) fn elsewhere(path: &str, source: &str) -> Lines {
     lines_for(Host { os: OS, arch: ARCH }, path, source)
 }

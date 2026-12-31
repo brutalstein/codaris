@@ -59,6 +59,9 @@ while calm < 6 and time.time() - start < 300:
     calm = calm + 1 if client.status and client.status[-1].get("quiescent") and not client.progress_open else 0
 listed = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True).stdout.split("\0")
 files = [f for f in listed if f.endswith(".rs") and (root / f).is_file() and not (root / f).is_symlink() and (not parts or any(p in f for p in parts))]
+# Variants of the language, and words before a bracket that open an expression or a type: `return (a, b)`, `f: fn(u8)`.
+NO_CALLS = {"Some", "Ok", "Err", "None", "Self", "return", "fn", "in", "if", "match", "while", "for", "move", "break", "else", "let", "mut", "ref", "as", "dyn",
+            "impl", "where", "unsafe", "loop", "await", "yield", "crate", "pub", "extern", "box", "const", "static"}
 asked = []
 for file in files:
     text = Text(root / file)
@@ -67,7 +70,7 @@ for file in files:
         before = text.s[text.starts[line]:offset]
         if re.match(r"\s*#!?\[", before):  # `#[arg(long)]` is an attribute.
             continue
-        if call and not macro and not before.rstrip().endswith("fn") and name not in ("Some", "Ok", "Err", "None", "Self"):
+        if call and not macro and not before.rstrip().endswith("fn") and name not in NO_CALLS:
             asked.append((file, line, column, name))
 answers = client.many([("textDocument/definition", {"textDocument": {"uri": client.uri(f)}, "position": {"line": l, "character": c}}) for f, l, c, _ in asked])
 sites, unknown = [], 0
@@ -75,16 +78,18 @@ for (file, line, _, name), answer in zip(asked, answers):
     found = spots(answer.get("result"))
     if len(found) != 1:
         unknown += 1
+        sites.append([file, line + 1, name, "?", None])
         continue
     inside = client.rel(found[0][0])
     # Tuple structs and variants are named like calls and are no functions.
     row = ((root / inside).read_text(errors="replace").split("\n")[found[0][1] - 1]) if inside else ""
     if inside and "fn " not in row:
+        sites.append([file, line + 1, name, "?", None])
         continue
     sites.append([file, line + 1, name, [inside, found[0][1]] if inside else "library", None])
 out.write_text(json.dumps({"files": files, "sites": sites}))
 sys.stdout.reconfigure(line_buffering=True)
-print(root.name, len(files), "files", len(sites), "calls judged,", sum(s[3] != "library" for s in sites), "of them in the project;", unknown, "not bound by rust-analyzer")
+print(root.name, len(files), "files", len(sites), "calls,", sum(isinstance(s[3], list) for s in sites), "of them in the project;", unknown, "not bound by rust-analyzer")
 client.close()
 shutil.rmtree(root.parent, ignore_errors=True)
 os._exit(0)

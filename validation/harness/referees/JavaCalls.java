@@ -76,10 +76,40 @@ public class JavaOracle {
             }
             return "null";
           }
-          void put(Tree node, long nameAt, String name, Element e) {
+          /** Does a type name one that is not here, because a library is missing? */
+          boolean lost(javax.lang.model.type.TypeMirror t, int depth) {
+            if (t == null || depth > 6) return t == null;
+            return switch (t.getKind()) {
+              case ERROR -> true;
+              case DECLARED -> ((javax.lang.model.type.DeclaredType) t).getTypeArguments().stream().anyMatch(x -> lost(x, depth + 1));
+              case ARRAY -> lost(((javax.lang.model.type.ArrayType) t).getComponentType(), depth + 1);
+              case WILDCARD -> {
+                var w = (javax.lang.model.type.WildcardType) t;
+                yield w.getExtendsBound() != null && lost(w.getExtendsBound(), depth + 1) || w.getSuperBound() != null && lost(w.getSuperBound(), depth + 1);
+              }
+              default -> false;
+            };
+          }
+          /** javac takes a missing type for one that fits everywhere. With several methods of the name and the number of arguments its choice then says nothing. */
+          boolean guessed(Element e, Tree on, List<? extends ExpressionTree> given) {
+            if (!(e instanceof ExecutableElement x) || !(x.getEnclosingElement() instanceof TypeElement holder)) return false;
+            Set<Element> all = new LinkedHashSet<>(task.getElements().getAllMembers(holder));
+            var type = on == null ? null : trees.getTypeMirror(new TreePath(getCurrentPath(), on));
+            if (type != null && task.getTypes().asElement(type) instanceof TypeElement t) all.addAll(task.getElements().getAllMembers(t));
+            var alike = all.stream().filter(m -> m instanceof ExecutableElement && m.getSimpleName().equals(x.getSimpleName())).map(m -> (ExecutableElement) m)
+                .filter(m -> m.getParameters().size() == given.size() || m.isVarArgs() && given.size() >= m.getParameters().size() - 1).toList();
+            // Two methods that differ in missing types alone are one to javac, which then forgets the second.
+            var written = trees.getTree(holder);
+            long there = written == null ? 0 : written.getMembers().stream().filter(m -> m instanceof MethodTree t && t.getName().equals(x.getSimpleName()) && t.getParameters().size() == given.size()).count();
+            if (Math.max(alike.size(), there) < 2) return false;
+            for (var m : alike) for (var p : m.getParameters()) if (lost(p.asType(), 0)) return true;
+            for (var g : given) if (!(g instanceof LambdaExpressionTree) && !(g instanceof MemberReferenceTree) && lost(trees.getTypeMirror(new TreePath(getCurrentPath(), g)), 0)) return true;
+            return false;
+          }
+          void put(Tree node, long nameAt, String name, Element e, boolean guessed) {
             if (nameAt < 0) return;
             boolean bad = e == null || !(e instanceof ExecutableElement) || e.asType().getKind() == javax.lang.model.type.TypeKind.ERROR;
-            out.println((first[0] ? "" : ",") + "[" + q(file) + "," + lm.getLineNumber(nameAt) + "," + q(name) + "," + (bad ? "null" : place(e)) + "," + around() + "]");
+            out.println((first[0] ? "" : ",") + "[" + q(file) + "," + lm.getLineNumber(nameAt) + "," + q(name) + "," + (bad ? "null" : guessed ? "\"?\"" : place(e)) + "," + around() + "]");
             first[0] = false;
           }
           @Override public Void visitMethodInvocation(MethodInvocationTree n, Void v) {
@@ -89,7 +119,8 @@ public class JavaOracle {
             long end = pos.getEndPosition(u, s);
             long at = end - name.length();
             if (!(name.equals("super") && pos.getEndPosition(u, n) <= pos.getStartPosition(u, n) + 1))
-              put(n, at, name, trees.getElement(new TreePath(getCurrentPath(), s)));
+              put(n, at, name, trees.getElement(new TreePath(getCurrentPath(), s)),
+                  guessed(trees.getElement(new TreePath(getCurrentPath(), s)), s instanceof MemberSelectTree m ? m.getExpression() : null, n.getArguments()));
             return super.visitMethodInvocation(n, v);
           }
           @Override public Void visitNewClass(NewClassTree n, Void v) {
@@ -108,7 +139,7 @@ public class JavaOracle {
               }
             }
             String name = n.getIdentifier().toString().replaceAll("<.*", "").replaceAll(".*\\.", "").replaceAll("@\\S+ ", "");
-            put(n, pos.getStartPosition(u, n.getIdentifier()), name, e);
+            put(n, pos.getStartPosition(u, n.getIdentifier()), name, e, guessed(e, null, n.getArguments()));
             return super.visitNewClass(n, v);
           }
         }.scan(u, null);

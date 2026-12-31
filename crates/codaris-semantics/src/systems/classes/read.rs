@@ -51,6 +51,13 @@ pub(super) struct Type {
     pub generics: Vec<(Arc<str>, Vec<Written>)>,
     pub supers: Vec<Written>,
     pub interface: bool,
+    /// C#: a `struct` or an `enum`, which nothing can be missing from without a `?`.
+    pub value: bool,
+    pub choice: bool,
+    /// Seen by the type it stands in alone, and not by what extends that one.
+    pub private: bool,
+    /// C#: what `implicit operator` turns into what.
+    pub turns: Vec<(Written, Written)>,
     /// Kotlin: its members are also reached through the type it stands in.
     pub companion: bool,
     /// Kotlin: stands for a file.
@@ -94,6 +101,8 @@ pub(in super::super) struct Decl {
 #[derive(Default)]
 pub(super) struct Reader<'a> {
     pub source: &'a str,
+    /// C#, and not Java.
+    pub sharp: bool,
     pub decl: Decl,
     pub infos: Vec<DefInfo>,
     pub spans: Vec<Span>,
@@ -201,6 +210,11 @@ pub(super) fn written(node: Node, source: &str) -> Written {
             {
                 Written::Path(path, vec![word(library::BOXED, Vec::new())])
             }
+            Written::Path(path, _) if matches!(&path[..], [name] if matches!(&**name, "string" | "object" | "[]")) => {
+                of("type")
+            }
+            // Whether it is a type of its own shows once it is known what the name means.
+            ty @ Written::Path(..) => word(library::MAYBE, vec![ty]),
             ty => ty,
         },
         "ref_type" | "scoped_type" => of("type"),
@@ -360,8 +374,14 @@ fn generics(node: Node, source: &str) -> Vec<(Arc<str>, Vec<Written>)> {
         let Some(name) = child(clause, "identifier").map(|n| text(n, source)) else {
             continue;
         };
-        let bounds = kids(clause).into_iter().filter_map(|c| field(c, "type"));
-        let bounds: Vec<Written> = bounds.map(|b| written(b, source)).collect();
+        let bounds = kids(clause)
+            .into_iter()
+            .filter_map(|c| match field(c, "type") {
+                Some(ty) => Some(written(ty, source)),
+                None => matches!(text(c, source), "struct" | "unmanaged")
+                    .then(|| Written::Path(vec![arc(library::VALUE)], Vec::new())),
+            });
+        let bounds: Vec<Written> = bounds.collect();
         if let Some(own) = out.iter_mut().find(|g| &*g.0 == name) {
             own.1 = bounds;
         }
@@ -370,9 +390,10 @@ fn generics(node: Node, source: &str) -> Vec<(Arc<str>, Vec<Written>)> {
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(source: &'a str) -> Self {
+    pub fn new(source: &'a str, sharp: bool) -> Self {
         Reader {
             source,
+            sharp,
             space: arc(""),
             ..Self::default()
         }
@@ -501,6 +522,10 @@ impl<'a> Reader<'a> {
             generics,
             supers,
             interface,
+            value: false,
+            choice: false,
+            private: false,
+            turns: Vec::new(),
             companion: false,
             facade: false,
             fields: Vec::new(),
@@ -548,8 +573,29 @@ impl<'a> Reader<'a> {
                 _ => {}
             }
         }
+        // What javac puts above it without a word.
+        let above = match node.kind() {
+            "annotation_type_declaration" => Some("Annotation"),
+            "enum_declaration" if !self.sharp => Some("Enum"),
+            _ => None,
+        };
+        supers.extend(above.map(|name| Written::Path(vec![arc(name)], Vec::new())));
         let own = generics(node, self.source);
         let at = self.add(def, name, outer, own, supers, kind == "interface");
+        // `record struct Point(int X)`
+        let record = kind == "record" && {
+            let mut cursor = node.walk();
+            let mut parts = node.children(&mut cursor);
+            parts.any(|n| n.kind() == "struct")
+        };
+        let said = |word: &str| marked(node, self.source, word);
+        let inside = outer.is_some_and(|o| !self.decl.types[o as usize].interface);
+        let private = said("private") && !said("protected")
+            || self.sharp && inside && !["public", "internal", "protected"].into_iter().any(said);
+        let ty = &mut self.decl.types[at as usize];
+        ty.choice = kind == "enum";
+        ty.private = private;
+        ty.value = ty.choice || kind == "struct" || record;
         if kind == "delegate" {
             // Called through a value, like the one method of an interface.
             let list = field(node, "parameters").map(|p| params(p, self.source));
@@ -682,6 +728,17 @@ impl<'a> Reader<'a> {
                     if let Some(body) = field(one, "body") {
                         self.scan(body, Some(at));
                     }
+                }
+                "conversion_operator_declaration" => {
+                    let list = field(one, "parameters").map(|p| params(p, self.source));
+                    let from = list.and_then(|l| l.into_iter().next()).map(|p| p.ty);
+                    let to = field(one, "type").map(|t| written(t, self.source));
+                    let mut cursor = one.walk();
+                    let unasked = one.children(&mut cursor).any(|n| n.kind() == "implicit");
+                    if let (Some(from), Some(to), true) = (from, to, unasked) {
+                        self.decl.types[at as usize].turns.push((from, to));
+                    }
+                    self.scan(one, Some(at));
                 }
                 "field_declaration" | "constant_declaration" | "event_field_declaration" => {
                     let holder = child(one, "variable_declaration").unwrap_or(one);

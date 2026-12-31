@@ -127,6 +127,18 @@ pub(super) fn written(node: Node, source: &str) -> Written {
                 }
             }
             args.push(result);
+            // In `suspend Order.() -> Unit` the grammar gives the word to the order.
+            let words = [Some(node), kids(node).into_iter().find(|n| is_type(*n))];
+            let waits = words.into_iter().flatten().any(|n| {
+                child(n, "type_modifiers")
+                    .filter(|m| m.start_byte() == node.start_byte())
+                    .is_some_and(|m| text(m, source).split_whitespace().any(|w| w == "suspend"))
+            });
+            let name = match (name, waits) {
+                ("fun", true) => "fun!",
+                (_, true) => "fun@!",
+                (name, false) => name,
+            };
             path(name, args)
         }
         _ => Written::Unknown,
@@ -302,6 +314,10 @@ impl<'a> Reader<'a> {
             outer,
             generics,
             supers,
+            value: false,
+            choice: false,
+            private: false,
+            turns: Vec::new(),
             interface: false,
             companion: false,
             facade: false,
