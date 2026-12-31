@@ -11,7 +11,8 @@ Truth is one call site at a time, as the referee binds it (see README.md). Sites
 they take for the caller there.
 recall: of the sites bound to a function of the project, those inside a caller that has an edge to that function.
 precision: of the edges, those with such a site. An edge is judged when its caller holds sites of the target's name and the referee knows where they
-all lead; others are left out. Another overload in the right file counts as right here and as wrong in `strict_precision`."""
+all lead; others are left out. Another function of that name in the right folder (an overload, the twin for another platform) counts as
+right here and as wrong in `strict_precision`."""
 import argparse, bisect, collections, json, os, re, shutil, sqlite3, subprocess, tempfile, time
 from pathlib import Path
 
@@ -116,8 +117,8 @@ def score(repository, referee, out):
                 right += 1
             elif any(s[1] == name and s[2] == "?" for s in here):
                 continue
-            elif any(s[1] == name and s[2][0] == to for s in own):
-                beside += 1  # another overload in the same file
+            elif any(s[1] == name and s[2][0].rpartition("/")[0] == to.rpartition("/")[0] for s in own):
+                beside += 1  # another of that name in the same folder
             elif any(s[1] == name for s in here):
                 wrong += 1
         own = {(f, *s) for f, all_ in sites.items() for s in all_ if isinstance(s[2], tuple)}

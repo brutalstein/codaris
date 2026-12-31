@@ -194,6 +194,21 @@ fn members(body: Node, source: &str) -> (Vec<(Arc<str>, Written)>, Vec<Written>)
 }
 
 /// The type of an initial value, where its form alone names one.
+/// Below `Start Event = iota` a name alone has the type and the value of the line before it.
+fn spelled(node: Node) -> Node {
+    let mut at = node;
+    loop {
+        let own = field(at, "type").or_else(|| field(at, "value"));
+        if own.is_some() || node.kind() != "const_spec" {
+            return at;
+        }
+        match at.prev_named_sibling() {
+            Some(before) if matches!(before.kind(), "const_spec" | "comment") => at = before,
+            _ => return node,
+        }
+    }
+}
+
 fn initial(node: Node, source: &str) -> Written {
     match node.kind() {
         "composite_literal" | "type_conversion_expression" => {
@@ -228,6 +243,11 @@ fn initial(node: Node, source: &str) -> Written {
             if parts.len() == 1 && matches!(&*parts[0], "new" | "make") {
                 let first = field(node, "arguments").and_then(|a| a.named_child(0));
                 return first.map_or(Written::Unknown, |t| written(t, source));
+            }
+            // `sync.OnceValue(func() *Engine { … })` is called like what it was given.
+            if matches!(&parts[..], [of, name] if &**of == "sync" && &**name == "OnceValue") {
+                let first = field(node, "arguments").and_then(|a| a.named_child(0));
+                return first.map_or(Written::Unknown, |f| initial(f, source));
             }
             Written::Assoc(Box::new(Written::Path(parts, Vec::new())), None, arc("()"))
         }
@@ -365,8 +385,9 @@ impl<'a> Reader<'a> {
     }
 
     fn var_spec(&mut self, node: Node) {
-        let ty = field(node, "type").map(|t| written(t, self.source));
-        let values = field(node, "value").map(kids).unwrap_or_default();
+        let said = spelled(node);
+        let ty = field(said, "type").map(|t| written(t, self.source));
+        let values = field(said, "value").map(kids).unwrap_or_default();
         let mut cursor = node.walk();
         let names: Vec<Node> = node
             .children_by_field_name("name", &mut cursor)
@@ -1331,7 +1352,7 @@ impl<'a> Walk<'a> {
                     .filter(|n| n.kind() == "identifier")
                     .collect();
                 let types = self.values(field(node, "value"), names.len());
-                let own = field(node, "type").map(|t| self.type_at(Some(t)));
+                let own = field(spelled(node), "type").map(|t| self.type_at(Some(t)));
                 let types = match own {
                     Some(own) => vec![own; names.len()],
                     None => types,

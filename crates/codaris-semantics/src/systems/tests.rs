@@ -450,6 +450,37 @@ func run(f func()) { f() }
 }
 
 #[test]
+fn go_a_constant_has_the_type_of_the_line_it_repeats() {
+    let main = "\
+package main
+import \"sync\"
+type Key int
+func (k Key) Name() string { return \"\" }
+const (
+	First Key = iota
+	// The second.
+	Second
+	Third
+)
+type Engine struct{}
+func (e *Engine) Run() {}
+var engine = sync.OnceValue(func() *Engine { return &Engine{} })
+func main() {
+	Third.Name()
+	const (
+		a Key = iota
+		b
+	)
+	b.Name()
+	engine().Run()
+}
+";
+    let all = [MOD, ("main.go", main)];
+    check(&all, "Key.Name", &["main.go:15", "main.go:20"]);
+    check(&all, "Engine.Run", &["main.go:21"]);
+}
+
+#[test]
 fn rust_the_value_of_an_own_macro_has_a_type() {
     let main = "\
 struct A;
