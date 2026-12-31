@@ -50,10 +50,32 @@ fn is_cpp(path: &str, source: &str) -> bool {
 
 fn tree(path: &str, source: &str) -> Option<tree_sitter::Tree> {
     let source = &codaris_syntax::plain_c(source);
-    match is_cpp(path, source) {
+    let read = |cpp: bool| match cpp {
         true => parse(&CPP, tree_sitter_cpp::LANGUAGE.into(), source),
         false => parse(&C, tree_sitter_c::LANGUAGE.into(), source),
+    };
+    let cpp = is_cpp(path, source);
+    let first = read(cpp)?;
+    // A C header with a `const char *template` reads better as what it is.
+    if cpp && path.ends_with(".h") && first.root_node().has_error() {
+        let other = read(false).filter(|other| unread(other) < unread(&first));
+        return other.or(Some(first));
     }
+    Some(first)
+}
+
+/// Bytes that a grammar could make nothing of, and tokens it had to add.
+fn unread(tree: &tree_sitter::Tree) -> usize {
+    let (mut sum, mut pending) = (0, vec![tree.root_node()]);
+    while let Some(node) = pending.pop() {
+        if node.is_error() || node.is_missing() {
+            sum += 1 + node.end_byte() - node.start_byte();
+        } else if node.has_error() {
+            let mut cursor = node.walk();
+            pending.extend(node.children(&mut cursor));
+        }
+    }
+    sum
 }
 
 /// A function by its file and its place among those of the file: one that is only declared has no definition.

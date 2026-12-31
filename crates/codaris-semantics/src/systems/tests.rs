@@ -1018,6 +1018,26 @@ TEST_CASE(\"macros open bodies too\") {
 }
 
 #[test]
+fn c_a_header_that_names_something_template_is_still_read_as_c() {
+    let header = "\
+char *join(char *s, const char *fmt, ...);
+int same(const char *a);
+typedef char *(*filled)(const char *name, void *arg);
+char *fill(const char *template, filled each, void *arg);
+int last(const char *a);
+";
+    let source = "\
+#include \"text.h\"
+char *join(char *s, const char *fmt, ...) { return s; }
+int last(const char *a) { return 0; }
+";
+    let user = "#include \"text.h\"\nvoid f(void) { join(\"a\", \"b\", 1); last(\"a\"); }\n";
+    let all = [("text.h", header), ("text.c", source), ("a.c", user)];
+    check(&all, "join", &["a.c:2"]);
+    check(&all, "last", &["a.c:2"]);
+}
+
+#[test]
 fn cpp_macros_around_declarations_hide_nothing() {
     let header = "\
 #define BEGIN_NS namespace kit { inline namespace v1 {

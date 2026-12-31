@@ -185,7 +185,9 @@ def printed(answer: str, count: Counter) -> list:
 
 
 def repowise(exe: str, tree: Path, text: str, env: dict, count: Counter) -> dict:
-    """Its index without prose or a model, and what its server's search for code gives."""
+    """Its index without prose or a model, and what its server's search for code gives. Without the history: it would run git for every file, for
+    minutes on a large project, and its search has none here for any tool."""
+    shutil.rmtree(tree / ".git", ignore_errors=True)
     env = {**env, "REPOWISE_SKIP_EDITOR_SETUP": "1"}
     quiet = ["--no-prose", "--no-editor-setup", "--no-hook", "--no-distill-hook", "--no-claude-md", "--no-agents", "--embedder", "mock", "-y", "."]
     subprocess.run([exe, "telemetry", "disable"], cwd=tree, env=env, capture_output=True, timeout=120)
