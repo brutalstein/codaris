@@ -8,7 +8,9 @@ mod library;
 mod read;
 mod walk;
 
-use super::{arc, kids, parse, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
+use super::{
+    arc, kids, parse, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written, MAX_ALIKE,
+};
 use read::{Func, Import, Reader, Type};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -693,6 +695,9 @@ impl<const SHARP: bool> Classes<SHARP> {
         called: &[Option<&str>],
         skip: usize,
     ) -> Vec<(Id, Names)> {
+        if found.len() > MAX_ALIKE {
+            return Vec::new();
+        }
         let count = args.len();
         let mut best: Vec<(Id, Names)> = Vec::new();
         let mut most = 0;

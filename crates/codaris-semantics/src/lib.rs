@@ -25,7 +25,7 @@ mod values;
 pub mod walk;
 
 pub use infer::{At, Program, Without};
-pub use ir::Lang;
+pub use ir::{line_starts, Lang};
 pub use project::Source;
 pub use query::UsesKind;
 pub use resolve::{Link, LinkKind, Place, Status};

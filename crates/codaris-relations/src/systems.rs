@@ -4,7 +4,7 @@
 //! could not be worked out is `unresolved`; it is counted, and never taken for a caller because of its name.
 
 use crate::trace::{
-    Answer, Definition, Question, Relationship, Row, MAX_DEFINITIONS, MAX_FOLLOWED, MAX_LINE,
+    shown, Answer, Definition, Question, Relationship, Row, MAX_DEFINITIONS, MAX_FOLLOWED,
     MAX_ROWS, MAX_STEPS,
 };
 use crate::{project_file, ImpactHit, ImpactReport, Result};
@@ -21,7 +21,8 @@ struct Asked<'a> {
     source: &'a dyn Source,
     /// What the question is about.
     wanted: Vec<Def>,
-    texts: HashMap<String, Option<String>>,
+    /// Files that were cited, and where their lines start.
+    texts: HashMap<String, (String, Vec<u32>)>,
 }
 
 impl Asked<'_> {
@@ -39,14 +40,14 @@ impl Asked<'_> {
     fn line(&mut self, path: &str, line: u32) -> String {
         let source = self.source;
         let text = self.texts.entry(path.to_owned());
-        let text = text.or_insert_with(|| source.read(path));
-        let lines = text.as_deref().unwrap_or_default();
-        let line = lines.lines().nth((line as usize).saturating_sub(1));
-        let line = codaris_core::redact_secrets(line.unwrap_or_default().trim()).into_owned();
-        match line.char_indices().nth(MAX_LINE) {
-            Some((cut, _)) => format!("{}…", &line[..cut]),
-            None => line,
-        }
+        let (text, starts) = text.or_insert_with(|| {
+            let text = source.read(path).unwrap_or_default();
+            let starts = codaris_semantics::line_starts(&text);
+            (text, starts)
+        });
+        let start = |line: usize| starts.get(line).map_or(text.len(), |at| *at as usize);
+        let nth = (line as usize).saturating_sub(1);
+        shown(&text[start(nth)..start(nth + 1)])
     }
 
     /// Definitions a question can mean: `name`, `Owner.name`, `module::name`, `path:line` or `path:name`.

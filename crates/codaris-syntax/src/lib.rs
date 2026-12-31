@@ -18,11 +18,13 @@ use std::path::{Component, Path};
 use tree_sitter::Parser;
 
 mod grammars;
+mod parsing;
 mod plain_kotlin;
 mod rust_receivers;
 mod undress;
 
 use grammars::Chosen;
+pub use parsing::parse;
 pub use plain_kotlin::plain_kotlin;
 pub use rust_receivers::{receiver_hints as rust_receiver_hints, ReceiverHint};
 pub use undress::plain_c;
@@ -159,7 +161,7 @@ pub fn syntax_tree(path: &Path, source: &str) -> Option<String> {
         .grammar
         .prepare
         .map_or(source.into(), |plain| plain(source));
-    let tree = parser.parse(&*seen, None)?;
+    let tree = parse(&mut parser, &seen)?;
     let mut out = String::new();
     let mut stack = vec![(tree.root_node(), 0, None)];
     while let Some((node, depth, field)) = stack.pop() {
@@ -195,13 +197,25 @@ fn analyze_with_parser(
         Some(prepare) => prepare(source),
         None => source.into(),
     };
-    let tree = parser
-        .parse(&*seen, None)
-        .ok_or_else(|| "Tree-sitter parser did not finish".to_owned())?;
+    let Some(tree) = parse(parser, &seen) else {
+        // Its text is still found.
+        return Ok(Analysis {
+            language: chosen.language.name,
+            has_syntax_errors: true,
+            symbols: Vec::new(),
+            capability: "syntax-definitions-only",
+            truncated: true,
+        });
+    };
     let mut symbols = Vec::new();
-    let mut pending = vec![tree.root_node()];
-    while let Some(node) = pending.pop() {
-        if let Some((kind, name_node)) = (chosen.grammar.define)(node, source) {
+    let mut around = Vec::new();
+    let mut pending = vec![(tree.root_node(), usize::MAX)];
+    while let Some((node, at)) = pending.pop() {
+        let above = grammars::Above {
+            around: &around,
+            at,
+        };
+        if let Some((kind, name_node)) = (chosen.grammar.define)(node, source, &above) {
             if let Ok(name) = name_node.utf8_text(source.as_bytes()) {
                 // Ruby names methods with symbols: `:name`.
                 let name = name.trim_start_matches(':');
@@ -233,7 +247,11 @@ fn analyze_with_parser(
         }
         let mut cursor = node.walk();
         let children = node.named_children(&mut cursor).collect::<Vec<_>>();
-        pending.extend(children.into_iter().rev());
+        if !children.is_empty() {
+            around.push((node, at));
+            let at = around.len() - 1;
+            pending.extend(children.into_iter().rev().map(|child| (child, at)));
+        }
     }
     Ok(Analysis {
         language: chosen.language.name,

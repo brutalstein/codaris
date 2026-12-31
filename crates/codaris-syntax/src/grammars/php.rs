@@ -1,4 +1,4 @@
-use super::{enclosing, named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use tree_sitter::Node;
 
 pub(super) const GRAMMAR: Grammar = Grammar {
@@ -9,7 +9,7 @@ pub(super) const GRAMMAR: Grammar = Grammar {
     prepare: None,
 };
 
-fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, _: &str, above: &Above<'_, 't>) -> Found<'t> {
     let kind = match node.kind() {
         "function_definition" => "function",
         "method_declaration" => "method",
@@ -17,7 +17,7 @@ fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
         "interface_declaration" | "trait_declaration" | "enum_declaration" => "type",
         "const_element" => {
             // `const LIMIT = 5;` in a class or a file.
-            let outer = enclosing(node, &["const_declaration"]);
+            let outer = above.kind(&["const_declaration"]);
             let top = matches!(
                 outer,
                 Some("declaration_list" | "program" | "enum_declaration_list")

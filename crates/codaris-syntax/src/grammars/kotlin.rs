@@ -1,4 +1,4 @@
-use super::{enclosing, named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use tree_sitter::Node;
 
 pub(super) const GRAMMAR: Grammar = Grammar {
@@ -8,9 +8,9 @@ pub(super) const GRAMMAR: Grammar = Grammar {
     prepare: Some(crate::plain_kotlin),
 };
 
-fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, _: &str, above: &Above<'_, 't>) -> Found<'t> {
     let kind = match node.kind() {
-        "function_declaration" => match enclosing(node, &[]) {
+        "function_declaration" => match above.kind(&[]) {
             Some("class_body" | "enum_class_body") => "method",
             _ => "function",
         },
@@ -27,7 +27,7 @@ fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
         "type_alias" => return Some(("type", node.child_by_field_name("type")?)),
         "property_declaration" => {
             // Those of a class or a file; a local is no definition.
-            let around = enclosing(node, &[]);
+            let around = above.kind(&[]);
             if !matches!(
                 around,
                 Some("class_body" | "source_file" | "enum_class_body")

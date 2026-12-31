@@ -1315,6 +1315,18 @@ mod tests {
     /// Engine errors carry local paths and SQLite diagnostics; tool results
     /// must never echo them (THREAT_MODEL T8).
     #[test]
+    fn a_damaged_index_is_told_with_what_to_do_and_without_its_place() {
+        let cause = r"/home/alice/index.sqlite3: database disk image is malformed";
+        let text = failed(json!(1), "lexical search", &cause).to_string();
+        assert!(
+            text.contains("codaris forget") && !text.contains("alice"),
+            "{text}"
+        );
+        let text = failed(json!(1), "lexical search", &"no room").to_string();
+        assert!(!text.contains("codaris forget"), "{text}");
+    }
+
+    #[test]
     fn engine_errors_never_reach_tool_results() {
         let leak = r"C:\Users\alice\AppData\Local\Codaris\indexes\db.sqlite: SQLITE_CORRUPT";
         let fail = || -> Box<dyn std::error::Error + Send + Sync> { leak.into() };

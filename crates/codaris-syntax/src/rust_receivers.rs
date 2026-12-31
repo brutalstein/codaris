@@ -20,9 +20,7 @@ pub fn receiver_hints(source: &str, method: &str) -> Result<Vec<ReceiverHint>, S
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .map_err(|error| error.to_string())?;
-    let tree = parser
-        .parse(source, None)
-        .ok_or("Rust parser did not finish")?;
+    let tree = crate::parse(&mut parser, source).ok_or("Rust parser did not finish")?;
     if tree.root_node().has_error() {
         return Err("receiver annotations unavailable for incomplete Rust syntax".into());
     }

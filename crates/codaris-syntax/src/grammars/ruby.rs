@@ -1,4 +1,4 @@
-use super::{enclosing, named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use tree_sitter::Node;
 
 pub(super) const GRAMMAR: Grammar = Grammar {
@@ -16,10 +16,10 @@ fn last(node: Node<'_>) -> Node<'_> {
     }
 }
 
-fn define<'t>(node: Node<'t>, source: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, source: &str, above: &Above<'_, 't>) -> Found<'t> {
     let name = || node.child_by_field_name("name").map(last);
     match node.kind() {
-        "method" => match enclosing(node, &["body_statement"]) {
+        "method" => match above.kind(&["body_statement"]) {
             Some("class" | "module" | "singleton_class") => named("method", node),
             _ => named("function", node),
         },
@@ -32,9 +32,10 @@ fn define<'t>(node: Node<'t>, source: &str) -> Found<'t> {
         }
         // `attr_accessor :name` writes methods, and so do these; their names are symbols.
         "simple_symbol" => {
-            let list = node.parent().filter(|n| n.kind() == "argument_list")?;
-            let call = list
-                .parent()
+            let mut around = above.nodes();
+            let list = around.next().filter(|n| n.kind() == "argument_list")?;
+            let call = around
+                .next()
                 .filter(|n| n.child_by_field_name("receiver").is_none())?;
             let maker = call.child_by_field_name("method")?;
             let makes = match source.get(maker.byte_range())? {

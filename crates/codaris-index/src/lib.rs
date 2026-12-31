@@ -320,16 +320,32 @@ fn connect(db: &Path) -> Result<Connection> {
         ensure_private_dir(parent)?;
     }
     match open_schema(db) {
-        Err(err) if is_corrupt(err.as_ref()) => Err(
-            "Codaris index cache is corrupt; original database preserved. Use `codaris index-check`, back up the cache if needed, then `codaris forget` and `codaris index` to rebuild."
-                .into(),
-        ),
+        Err(err) if is_corrupt(err.as_ref()) => Err(CORRUPT.into()),
         Ok(conn) => {
             let _ = ensure_private_file(db);
             Ok(conn)
         }
         other => other,
     }
+}
+
+const CORRUPT: &str = "Codaris index cache is corrupt; original database preserved. Use `codaris index-check`, back up the cache if needed, then `codaris forget` and `codaris index` to rebuild.";
+
+/// What to do about an error that comes from a damaged index, found when it was opened or only when it was read.
+#[must_use]
+pub fn remedy(err: &(dyn Error + Send + Sync + 'static)) -> Option<&'static str> {
+    // Values that Codaris never wrote: SQLite notices only what breaks its own pages.
+    let foreign = matches!(
+        err.downcast_ref::<rusqlite::Error>(),
+        Some(
+            rusqlite::Error::Utf8Error(..)
+                | rusqlite::Error::InvalidColumnType(..)
+                | rusqlite::Error::SqlInputError { .. }
+                | rusqlite::Error::FromSqlConversionFailure(..)
+                | rusqlite::Error::IntegralValueOutOfRange(..)
+        )
+    );
+    (foreign || is_corrupt(err) || err.to_string() == CORRUPT).then_some(CORRUPT)
 }
 
 fn is_corrupt(err: &(dyn Error + Send + Sync + 'static)) -> bool {

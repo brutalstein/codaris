@@ -1,6 +1,6 @@
 //! TypeScript and JavaScript.
 
-use super::{named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use tree_sitter::Node;
 
 pub(super) const TYPESCRIPT: Grammar = Grammar {
@@ -30,7 +30,7 @@ fn has_function(node: Node<'_>, field: &str) -> bool {
     })
 }
 
-fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, _: &str, _: &Above<'_, 't>) -> Found<'t> {
     let kind = match node.kind() {
         "function_declaration" | "generator_function_declaration" => "function",
         "method_definition" | "abstract_method_signature" => "method",

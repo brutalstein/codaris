@@ -11,9 +11,27 @@ use std::path::PathBuf;
 /// errors must never be interpolated into MCP responses.
 /// The cause goes to stderr, where the user can read it in the client's server log.
 pub(crate) fn failed(id: Value, kind: &'static str, cause: &dyn std::fmt::Display) -> Value {
+    let cause = cause.to_string();
     eprintln!("codaris: {kind} failed: {cause}");
-    unavailable(id, kind)
+    let mut answer = unavailable(id, kind);
+    // Nothing else tells the user why no question is answered any more.
+    if DAMAGED.iter().any(|sign| cause.contains(sign)) {
+        if let Some(Value::String(text)) = answer.pointer_mut("/result/content/0/text") {
+            text.push_str(" The index of this project is damaged: tell the user that `codaris forget` and then `codaris index`, run in the project, make a new one.");
+        }
+    }
+    answer
 }
+
+/// How a damaged index is told, by SQLite and by Codaris itself.
+const DAMAGED: [&str; 6] = [
+    "no such table",
+    "no such column",
+    "invalid utf-8 sequence",
+    "database disk image is malformed",
+    "file is not a database",
+    "index cache is corrupt",
+];
 
 pub(crate) fn unavailable(id: Value, kind: &'static str) -> Value {
     success(

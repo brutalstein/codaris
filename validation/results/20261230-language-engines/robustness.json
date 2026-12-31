@@ -1,0 +1,61 @@
+{
+ "odd": {
+  "held": true,
+  "files": 181,
+  "seconds": 35.5
+ },
+ "empty": {
+  "held": true,
+  "seconds": 0.1
+ },
+ "edits": {
+  "held": true,
+  "steps": 120,
+  "slowest_ms": 14,
+  "seconds": 1.1
+ },
+ "branches": {
+  "held": true,
+  "switches": 12,
+  "slowest_ms": 31,
+  "seconds": 1.2
+ },
+ "kills": {
+  "held": true,
+  "kills": 14,
+  "while_at_work": 2,
+  "seconds": 4.9
+ },
+ "clients": {
+  "held": true,
+  "clients": 6,
+  "questions": 216,
+  "edits": 75,
+  "seconds": 1.9
+ },
+ "budgets": {
+  "held": true,
+  "answers": 48,
+  "seconds": 0.9
+ },
+ "walls": {
+  "held": true,
+  "no_room": 1,
+  "locked_place": "skipped as root",
+  "seconds": 0.1
+ },
+ "damaged": {
+  "held": true,
+  "rebuilt": 0,
+  "said": 10,
+  "seconds": 1.4
+ },
+ "large": {
+  "held": true,
+  "files": 50000,
+  "index_s": 3.6,
+  "question_ms": 11,
+  "after_edit_ms": 200,
+  "seconds": 7.2
+ }
+}

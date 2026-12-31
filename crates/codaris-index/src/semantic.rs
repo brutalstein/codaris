@@ -9,7 +9,7 @@ use codaris_semantics::systems::{self, Systems};
 use codaris_semantics::{supported, LinkKind, Program, Source};
 use rusqlite::{params, Connection};
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Sender};
@@ -630,39 +630,44 @@ fn system_bindings(
         let mut aliases = BTreeSet::new();
         for def in wanted.iter().copied() {
             let (path, first, last) = systems.place(def);
-            let target = format!("{path}:{first}");
             out.system_targets
                 .insert((path, first as usize, last as usize));
-            for usage in systems.name_uses(def, source) {
-                let known = match (usage.bound, usage.through, usage.to.contains(&def)) {
-                    (systems::Bound::Unknown, _, _) => Bound::Unknown,
-                    (_, Some(_), _) => Bound::Maybe(target.clone()),
-                    // An overload that was not asked about may be the one meant.
-                    (systems::Bound::Known, _, true)
-                        if usage.to.iter().any(|to| !wanted.contains(to)) =>
-                    {
-                        Bound::Maybe(target.clone())
-                    }
-                    (systems::Bound::Known, _, true) => {
-                        let kind = if usage.kind == systems::Use::Call {
-                            "call"
-                        } else {
-                            "reference"
-                        };
-                        Bound::To(kind, target.clone())
-                    }
-                    _ => Bound::Elsewhere,
-                };
-                let key = (usage.path, usage.line as usize);
-                if usage.name.as_ref() != name.as_str()
-                    && matches!(known, Bound::To(..) | Bound::Maybe(_))
+        }
+        let asked: HashSet<_> = wanted.iter().copied().collect();
+        for (usage, meant) in systems.name_uses(&wanted, source) {
+            let target = meant.map(|def| {
+                let (path, first, _) = systems.place(def);
+                format!("{path}:{first}")
+            });
+            let bound = usage.through.is_none();
+            let known = match (usage.bound, target, bound) {
+                (systems::Bound::Unknown, _, _) => Bound::Unknown,
+                (_, Some(target), false) => Bound::Maybe(target),
+                // An overload that was not asked about may be the one meant.
+                (systems::Bound::Known, Some(target), true)
+                    if usage.to.iter().any(|to| !asked.contains(to)) =>
                 {
-                    aliases.insert(key.clone());
-                    out.names.push(usage.name.to_string());
+                    Bound::Maybe(target)
                 }
-                if out.lines.get(&key).is_none_or(|b| rank(&known) < rank(b)) {
-                    out.lines.insert(key, known);
+                (systems::Bound::Known, Some(target), true) => {
+                    let kind = if usage.kind == systems::Use::Call {
+                        "call"
+                    } else {
+                        "reference"
+                    };
+                    Bound::To(kind, target)
                 }
+                _ => Bound::Elsewhere,
+            };
+            let key = (usage.path, usage.line as usize);
+            if usage.name.as_ref() != name.as_str()
+                && matches!(known, Bound::To(..) | Bound::Maybe(_))
+            {
+                aliases.insert(key.clone());
+                out.names.push(usage.name.to_string());
+            }
+            if out.lines.get(&key).is_none_or(|b| rank(&known) < rank(b)) {
+                out.lines.insert(key, known);
             }
         }
         out.renamed = aliases.into_iter().collect();

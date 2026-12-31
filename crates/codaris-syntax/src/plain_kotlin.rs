@@ -119,6 +119,8 @@ struct Pass<'a> {
     bytes: &'a [u8],
     /// The source with changes, once there is one.
     out: Option<Vec<u8>>,
+    /// The last word looked at, and where its line starts.
+    seen: (usize, usize),
 }
 
 impl Pass<'_> {
@@ -202,10 +204,13 @@ impl Pass<'_> {
             return;
         };
         let next = bytes.get(to).copied().unwrap_or(b'\n');
-        let line = bytes[..from]
+        // From the last word on: one line can hold the whole file.
+        let (last, line) = self.seen;
+        let line = bytes[last..from]
             .iter()
             .rposition(|b| *b == b'\n')
-            .map_or(0, |n| n + 1);
+            .map_or(line, |n| last + n + 1);
+        self.seen = (from, line);
         let before = bytes[line..from].trim_ascii_end();
         match word {
             // `context(_: Session) fun …`
@@ -484,6 +489,7 @@ pub fn plain_kotlin(source: &str) -> Cow<'_, str> {
     let mut pass = Pass {
         bytes: source.as_bytes(),
         out: None,
+        seen: (0, 0),
     };
     pass.run();
     match pass.out.map(String::from_utf8) {

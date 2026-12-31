@@ -80,3 +80,23 @@ Reading all declarations and joining them, then binding every call of every file
 |---|---:|---:|---:|
 | rubocop (Ruby) | 1,813 | 2.3 s | 2.3 s |
 | rdoc (Ruby) | 206 | 1.6 s | 0.8 s |
+
+## Does it hold?
+
+`validation/harness/robustness.py`, 31 December, 4 cores (`robustness.json`). After each part the answers are compared with those of an
+index made from nothing.
+
+| Part | What happens | Result |
+|---|---|---|
+| Odd input | 12 languages, each cut short, reversed in order, packed on one line, nested 20,000 deep, noise, wrong encodings; odd names, links out of the project, a pipe | held |
+| Edits | 120 edits, moves and deletions, each asked about at once | held, slowest 14 ms |
+| Branches | 240 files, 12 switches | held, slowest 31 ms |
+| Kills | 14 while indexing | held |
+| Clients | 6 servers, 216 questions, files changing all the while | held |
+| Budgets | 48 answers at 200 to 8,000 tokens | none over its budget |
+| No room, read-only | index cannot grow; project cannot be written to | said so; held |
+| Damaged index | bytes changed or cut off | never a crash, always told with what to do |
+| 50,000 files | small files of 12 languages | indexed in 3.6 s, question 11 ms, after an edit 200 ms |
+
+The first run found four faults, all fixed: an answer from before an edit made a moment ago, a wait of up to 48 s for a packed file, one
+unreadable file that ended the whole indexing, and a damaged index told without what to do about it.

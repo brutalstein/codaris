@@ -90,6 +90,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "1.2k-file index durability failed" }
           python validation/harness/section5_stress.py target/release/codaris.exe --files 10000 --out section5-stress-10k.json
           if ($LASTEXITCODE -ne 0) { throw "10k-file index durability failed" }
+          python validation/harness/robustness.py --exe target/release/codaris.exe --out robustness.json
+          if ($LASTEXITCODE -ne 0) { throw "robustness failed" }
       - name: CLI, warmed MCP watcher & semantic graph end-to-end smoke
         shell: pwsh
         run: |
@@ -220,6 +222,7 @@ jobs:
           python3 validation/harness/hardening_offline.py target/aarch64-apple-darwin/release/codaris --output hardening-macos.json
           python3 validation/harness/project_overview_smoke.py target/aarch64-apple-darwin/release/codaris --output overview-macos.json
           python3 validation/harness/section5_stress.py target/aarch64-apple-darwin/release/codaris --files 1200 --out section5-macos.json
+          python3 validation/harness/robustness.py --exe target/aarch64-apple-darwin/release/codaris --out robustness-macos.json
           ./target/aarch64-apple-darwin/release/codaris --version
           ./target/aarch64-apple-darwin/release/codaris doctor --json >/dev/null
           ./target/aarch64-apple-darwin/release/codaris completions zsh >/dev/null
@@ -299,6 +302,7 @@ jobs:
           python3 validation/harness/hardening_offline.py target/release/codaris --output hardening-linux.json
           python3 validation/harness/project_overview_smoke.py target/release/codaris --output overview-linux.json
           python3 validation/harness/section5_stress.py target/release/codaris --files 1200 --out section5-linux.json
+          python3 validation/harness/robustness.py --exe target/release/codaris --out robustness-linux.json
           ./target/release/codaris --version
           ./target/release/codaris doctor --json >/dev/null
           ./target/release/codaris completions bash >/dev/null

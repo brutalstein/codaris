@@ -25,6 +25,14 @@ Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.
 - Questions of one line use half of that order: a changed file first for 56.6 % of 549 issue titles (53.2 % before), Semble's development questions level.
 - An answer can show up to four places of one file, chosen by the likeliest functions. Within 1,000 tokens it shows a line that the fix changed for 43 %
   of 195 issues (40 % before), and for 37 % when only the title is asked (30 % before).
+- An edit is known the moment after it was made: a question that came sooner than the system reported a change could be
+  answered from the old state. Codaris now waits for its own mark (a file beside the index, never in the project).
+- Packed files no longer hold up a project: one file with everything on a line took up to 48 s and could end the whole
+  indexing; a parser that reads a file over and over is now stopped by a count of bytes and only the text is kept.
+- "Callers of" a name that is defined many times looks at each place once, not once for each definition.
+- A damaged index is told with what to do about it, wherever it is noticed, in the terminal and to the agent.
+- `validation/harness/robustness.py` runs in CI on Windows, macOS and Linux: damaged input, edits, branch switches, kills while
+  indexing, six clients, every budget, no room, a damaged index.
 - The functions of a report are read on all cores and with fewer look-ups: 109 ms instead of 235 on redis, same answers.
 - Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
 - Calls inside Java lambdas get the same answer on every run.

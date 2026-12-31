@@ -1,4 +1,4 @@
-use super::{named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use tree_sitter::Node;
 
 pub(super) const GRAMMAR: Grammar = Grammar {
@@ -8,7 +8,7 @@ pub(super) const GRAMMAR: Grammar = Grammar {
     prepare: None,
 };
 
-fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, _: &str, _: &Above<'_, 't>) -> Found<'t> {
     let kind = match node.kind() {
         "class_declaration" | "record_declaration" => "class",
         "struct_declaration"

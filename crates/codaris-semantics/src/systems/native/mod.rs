@@ -7,7 +7,9 @@ mod library;
 mod read;
 mod walk;
 
-use super::{arc, kids, parse, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
+use super::{
+    arc, kids, parse, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written, MAX_ALIKE,
+};
 use read::{join, Func, Reader, Type};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -537,6 +539,9 @@ impl Native {
         let local = |r: &Ref| self.func(*r).is_some_and(|f| f.marks.local);
         let mut seen: Vec<Ref> = Vec::new();
         for one in &all {
+            if seen.len() > MAX_ALIKE {
+                return Vec::new();
+            }
             if self.sees(from, one.0) {
                 // A declaration stands for where the function is written out.
                 let to = self.written.get(one).copied();

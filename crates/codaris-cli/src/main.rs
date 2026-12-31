@@ -16,7 +16,10 @@ use std::process::{self, Command};
 
 fn main() {
     if let Err(err) = run() {
-        eprintln!("codaris: {err}");
+        match codaris_index::remedy(err.as_ref()) {
+            Some(remedy) => eprintln!("codaris: {remedy}"),
+            None => eprintln!("codaris: {err}"),
+        }
         process::exit(1);
     }
 }

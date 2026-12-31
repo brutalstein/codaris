@@ -187,11 +187,22 @@ fn row(program: &mut Program, relation: &Relation, depth: usize, wanted: &[At]) 
 }
 
 pub(crate) fn line_of(program: &mut Program, path: &str, line: u32) -> String {
-    let text = program.line(path, line).unwrap_or_default();
-    let text = codaris_core::redact_secrets(text.trim()).into_owned();
+    shown(&program.line(path, line).unwrap_or_default())
+}
+
+/// A line as an answer shows it. Of one that holds a whole packed file only the start is looked at, up to a blank, so
+/// that no secret is cut in two and shown.
+pub(crate) fn shown(line: &str) -> String {
+    let line = line.trim();
+    let start = match line.char_indices().nth(MAX_LINE * 16) {
+        Some((cut, _)) => &line[..line[..cut].rfind(char::is_whitespace).unwrap_or(cut)],
+        None => line,
+    };
+    let text = codaris_core::redact_secrets(start);
     match text.char_indices().nth(MAX_LINE) {
         Some((cut, _)) => format!("{}…", &text[..cut]),
-        None => text,
+        None if start.len() < line.len() => format!("{text}…"),
+        None => text.into_owned(),
     }
 }
 
@@ -835,4 +846,19 @@ fn snapshot(project: &Path, index: &Path) -> Result<Rc<Compiled>> {
         found.dedup();
         (!found.is_empty()).then_some(found)
     }))
+}
+
+#[cfg(test)]
+mod shown_tests {
+    use super::{shown, MAX_LINE};
+
+    #[test]
+    fn a_packed_line_is_cut_where_no_word_is() {
+        assert_eq!(shown("  let größe = 1;\r\n"), "let größe = 1;");
+        let packed = "function load() { return 'é' } ".repeat(20_000);
+        let short = shown(&packed);
+        assert!(packed.starts_with(short.trim_end_matches('…')) && short.ends_with('…'));
+        assert_eq!(short.chars().count(), MAX_LINE + 1);
+        assert_eq!(shown(&"é".repeat(9_000)).chars().count(), MAX_LINE + 1);
+    }
 }

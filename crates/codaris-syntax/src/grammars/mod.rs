@@ -27,7 +27,7 @@ pub(crate) struct Grammar {
     parser: fn(&str) -> Language,
     /// The definition a node of this source stands for. Declarations without a body (C++ forward declarations, `struct stat st;`)
     /// are none.
-    pub define: for<'t> fn(Node<'t>, &str) -> Found<'t>,
+    pub define: for<'t> fn(Node<'t>, &str, &Above<'_, 't>) -> Found<'t>,
     /// What the parser is given instead of the source, where macros would confuse it. Every byte keeps its place.
     pub prepare: Option<fn(&str) -> std::borrow::Cow<'_, str>>,
 }
@@ -70,16 +70,26 @@ impl Chosen {
     }
 }
 
-/// Nearest ancestor kind, skipping wrappers that do not change scope.
-fn enclosing<'t>(node: Node<'t>, transparent: &[&str]) -> Option<&'t str> {
-    let mut parent = node.parent();
-    while let Some(candidate) = parent {
-        if !transparent.contains(&candidate.kind()) {
-            return Some(candidate.kind());
-        }
-        parent = candidate.parent();
+/// The nodes around one, from near to far. A node finds its parent from the root down, which takes long in a wide file.
+pub(crate) struct Above<'a, 't> {
+    /// Each node with parts of its own, and where the one around it stands.
+    pub around: &'a [(Node<'t>, usize)],
+    /// The nearest; past the end for the root.
+    pub at: usize,
+}
+
+impl<'t> Above<'_, 't> {
+    fn nodes(&self) -> impl Iterator<Item = Node<'t>> + '_ {
+        let step = |at: usize| self.around.get(at).copied();
+        std::iter::successors(step(self.at), move |(_, up)| step(*up)).map(|(node, _)| node)
     }
-    None
+
+    /// Nearest ancestor kind, skipping wrappers that do not change scope.
+    fn kind(&self, transparent: &[&str]) -> Option<&'t str> {
+        self.nodes()
+            .map(|node| node.kind())
+            .find(|kind| !transparent.contains(kind))
+    }
 }
 
 fn named<'t>(kind: &'static str, node: Node<'t>) -> Found<'t> {

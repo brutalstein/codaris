@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError, TrySendError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError, TrySendError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 const MAX_QUEUED_EVENTS: usize = 2048;
 const MAX_BATCH_PATHS: usize = 1024;
 const RECONCILE_INTERVAL: Duration = Duration::from_secs(120);
+/// How long an event may take to come, and how often in a row it may fail to before no one waits for it any more.
+const FENCE_WAIT: Duration = Duration::from_millis(250);
+const MAX_MISSES: usize = 3;
 
 fn enqueue_event(
     root: &Path,
@@ -187,6 +190,22 @@ pub struct WatchedIndex {
     project: PathBuf,
     database: PathBuf,
     last_reconciliation: Instant,
+    /// Beside the index, never in the project: see `fence`.
+    fences: Option<PathBuf>,
+    raised: u64,
+    misses: usize,
+}
+
+/// A watched folder for the files that fences are made of.
+fn fence_folder(watcher: &mut notify::RecommendedWatcher, project: &Path) -> Option<PathBuf> {
+    let folder = storage_dir(project).ok()?.join("fences");
+    std::fs::create_dir_all(&folder).ok()?;
+    let folder = folder.canonicalize().ok()?;
+    // In a project that holds its own index the watcher knows the folder already.
+    if !folder.starts_with(project) || cfg!(target_os = "linux") {
+        watcher.watch(&folder, RecursiveMode::NonRecursive).ok()?;
+    }
+    Some(folder)
 }
 
 #[cfg(target_os = "linux")]
@@ -257,7 +276,11 @@ impl WatchedIndex {
         // queued and inspected before the next search.
         install_watches(&mut watcher, &project)?;
         codaris_index::synchronize(&project)?;
+        let fences = fence_folder(&mut watcher, &project);
         Ok(Self {
+            fences,
+            raised: 0,
+            misses: 0,
             watcher,
             changes,
             overflow,
@@ -294,15 +317,55 @@ impl WatchedIndex {
         codaris_index::inspect_indexed_file_in_db(&self.project, &self.database, relative)
     }
 
+    /// Waits until everything that was written before now has been told. A question can come sooner after an edit than the
+    /// system reports it; so a file is written, and once that is reported, what happened before it was too. `false` where
+    /// that cannot be known.
+    fn fence(&mut self, seen: &mut Vec<notify::Result<Event>>) -> Result<bool> {
+        let Some(folder) = self.fences.clone().filter(|_| self.misses < MAX_MISSES) else {
+            return Ok(true);
+        };
+        self.raised += 1;
+        let file = folder.join(format!("{}-{}", std::process::id(), self.raised));
+        let written = std::fs::write(&file, []).is_ok();
+        let until = Instant::now() + FENCE_WAIT;
+        let mut reached = false;
+        while written && !reached {
+            match self
+                .changes
+                .recv_timeout(until.saturating_duration_since(Instant::now()))
+            {
+                Ok(Ok(event)) if within(&folder, &event) => reached = event.paths.contains(&file),
+                Ok(event) => seen.push(event),
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err("filesystem watcher disconnected; cannot trust index".into());
+                }
+            }
+            if seen.len() >= MAX_QUEUED_EVENTS {
+                break;
+            }
+        }
+        let _ = std::fs::remove_file(&file);
+        self.misses = if reached { 0 } else { self.misses + 1 };
+        Ok(reached)
+    }
+
     fn refresh_before_search(&mut self) -> Result<SyncStats> {
-        let mut full = self.overflow.swap(false, Ordering::AcqRel)
-            || self.last_reconciliation.elapsed() >= RECONCILE_INTERVAL;
+        let mut seen = Vec::new();
+        let known = self.fence(&mut seen)?;
+        let lost = self.overflow.swap(false, Ordering::AcqRel);
+        let mut full = !known || lost || self.last_reconciliation.elapsed() >= RECONCILE_INTERVAL;
         let mut changed = BTreeSet::new();
         let mut received = 0;
+        let mut seen = seen.into_iter();
 
         loop {
-            match self.changes.try_recv() {
+            match seen.next().map_or_else(|| self.changes.try_recv(), Ok) {
                 Ok(Ok(event)) => {
+                    let ours = |folder: &PathBuf| within(folder, &event);
+                    if self.fences.as_ref().is_some_and(ours) {
+                        continue;
+                    }
                     received += 1;
                     classify_event(&self.project, &event, &mut changed, &mut full);
                     if received >= MAX_QUEUED_EVENTS || changed.len() > MAX_BATCH_PATHS {
@@ -345,6 +408,13 @@ impl WatchedIndex {
         }
         Ok(report.sync)
     }
+}
+
+/// Does an event tell only of files in a folder?
+fn within(folder: &Path, event: &Event) -> bool {
+    !event.need_rescan()
+        && !event.paths.is_empty()
+        && event.paths.iter().all(|path| path.starts_with(folder))
 }
 
 /// Conservative classification. New files, rename events and root/config
@@ -732,6 +802,7 @@ mod tests {
         let (_hold_tx, silent_rx) = mpsc::sync_channel::<notify::Result<Event>>(4);
         watched.changes = silent_rx;
         watched.overflow = Arc::new(AtomicBool::new(false));
+        watched.fences = None;
 
         // Age past 2s racy guard and run an overflow-triggered sync to populate verified fast-path state.
         std::thread::sleep(Duration::from_millis(3100));
@@ -762,5 +833,35 @@ mod tests {
         let recovered = watched.search("watch_v2", 5).expect("recovered search");
         assert_eq!(recovered.hits.len(), 1);
         assert_eq!(recovered.sync.indexed, 1);
+    }
+
+    #[test]
+    fn an_edit_is_known_the_moment_after_it_was_made() {
+        let project = tempfile::tempdir().expect("workspace");
+        std::fs::write(project.path().join("first.rs"), "fn first() {}").expect("write");
+        let mut watched = WatchedIndex::new(project.path()).expect("native watcher");
+        let folder = watched.fences.clone().expect("a folder for fences");
+        assert!(!folder.starts_with(&watched.project));
+        for step in 0..40 {
+            let name = format!("made_{step}");
+            let below = project.path().join(format!("folder{}", step / 2));
+            std::fs::create_dir_all(&below).expect("folder");
+            let path = below.join(format!("file{}.rs", step % 2));
+            std::fs::write(&path, format!("fn {name}() {{}}")).expect("write");
+            assert_eq!(watched.search_symbols(&name, 4).expect("ask").hits.len(), 1);
+            let edited = format!("edited_{step}");
+            std::fs::write(&path, format!("fn {edited}() {{}}")).expect("edit");
+            assert_eq!(
+                watched.search_symbols(&edited, 4).expect("ask").hits.len(),
+                1
+            );
+        }
+        assert_eq!(std::fs::read_dir(folder).expect("folder").count(), 0);
+        // Where the system stays silent the project is looked through, and in the end no one waits.
+        watched.fences = Some(project.path().join("no such folder"));
+        for _ in 0..MAX_MISSES {
+            assert!(!watched.fence(&mut Vec::new()).expect("fence"));
+        }
+        assert!(watched.fence(&mut Vec::new()).expect("fence"));
     }
 }

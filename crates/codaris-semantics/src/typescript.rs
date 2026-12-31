@@ -33,11 +33,11 @@ fn with_parser<T>(plain: bool, f: impl FnOnce(&mut tree_sitter::Parser) -> Optio
 pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<File> {
     let plain = path.ends_with(".ts") || path.ends_with(".mts") || path.ends_with(".cts");
     with_parser(plain, |parser| {
-        let mut tree = parser.parse(source, None).filter(is_shallow)?;
+        let mut tree = codaris_syntax::parse(parser, source).filter(is_shallow)?;
         let mut text = std::borrow::Cow::Borrowed(source);
         if tree.root_node().has_error() {
             let separated = separate_signatures(source);
-            let again = parser.parse(&separated, None).filter(is_shallow)?;
+            let again = codaris_syntax::parse(parser, &separated).filter(is_shallow)?;
             if errors(again.root_node()) < errors(tree.root_node()) {
                 (tree, text) = (again, separated.into());
             }

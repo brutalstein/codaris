@@ -21,7 +21,7 @@ pub fn lower(names: &Names, path: &str, source: &str, library: bool) -> Option<F
             *borrow = Some(parser);
         }
         let parser = borrow.as_mut()?;
-        let tree = parser.parse(source, None).filter(is_shallow)?;
+        let tree = codaris_syntax::parse(parser, source).filter(is_shallow)?;
         let mut lower = Lower::new(names, path, source, Lang::Py, library);
         lower.file.has_errors = tree.root_node().has_error();
         lower.py_block(tree.root_node());

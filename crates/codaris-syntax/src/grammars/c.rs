@@ -1,19 +1,19 @@
 //! C and C++.
 
-use super::{enclosing, named, Found, Grammar};
+use super::{named, Above, Found, Grammar};
 use crate::undress::plain_c;
 use tree_sitter::Node;
 
 pub(super) const PLAIN: Grammar = Grammar {
     id: "c",
     parser: |_| tree_sitter_c::LANGUAGE.into(),
-    define: |node, source| match node.kind() {
+    define: |node, source, above| match node.kind() {
         "struct_specifier" | "union_specifier" | "enum_specifier"
             if node.child_by_field_name("body").is_some() =>
         {
             named("type", node)
         }
-        _ => define(node, source),
+        _ => define(node, source, above),
     },
     prepare: Some(plain_c),
 };
@@ -22,9 +22,9 @@ pub(super) const PLAIN: Grammar = Grammar {
 pub(super) const PLUS: Grammar = Grammar {
     id: "cpp",
     parser: |_| tree_sitter_cpp::LANGUAGE.into(),
-    define: |node, source| match node.kind() {
+    define: |node, source, above| match node.kind() {
         // Method declarations inside class bodies, common in headers.
-        "field_declaration" | "declaration" if in_class(node) => {
+        "field_declaration" | "declaration" if in_class(above) => {
             let declarator = node.child_by_field_name("declarator")?;
             if !is_cpp_function_declarator(declarator) {
                 return None;
@@ -38,24 +38,28 @@ pub(super) const PLUS: Grammar = Grammar {
         }
         "enum_specifier" if node.child_by_field_name("body").is_some() => named("type", node),
         "namespace_definition" => named("module", node),
-        _ => define(node, source),
+        _ => define(node, source, above),
     },
     prepare: Some(plain_c),
 };
 
-fn in_class(node: Node<'_>) -> bool {
-    enclosing(node, &["template_declaration"]) == Some("field_declaration_list")
+fn in_class(above: &Above<'_, '_>) -> bool {
+    above.kind(&["template_declaration"]) == Some("field_declaration_list")
 }
 
 /// What both languages define alike.
-fn define<'t>(node: Node<'t>, _: &str) -> Found<'t> {
+fn define<'t>(node: Node<'t>, _: &str, above: &Above<'_, 't>) -> Found<'t> {
     let declarator = || node.child_by_field_name("declarator");
     match node.kind() {
         // A macro that takes arguments is called like a function, and looked for like one.
         "preproc_function_def" => named("macro", node),
         "type_definition" => Some(("type", cpp_declarator_name(declarator()?)?)),
         "function_definition" => {
-            let kind = if in_class(node) { "method" } else { "function" };
+            let kind = if in_class(above) {
+                "method"
+            } else {
+                "function"
+            };
             Some((kind, cpp_declarator_name(declarator()?)?))
         }
         _ => None,

@@ -177,6 +177,10 @@ pub enum Use {
     Value,
 }
 
+/// Of more definitions of one name than this in one place, none is said to be the one that is called: a file that repeats
+/// itself thousands of times would link each of its calls to each of them.
+const MAX_ALIKE: usize = 256;
+
 #[derive(Clone, Debug)]
 struct Site {
     line: u32,
@@ -670,26 +674,51 @@ impl Systems {
 
     /// Everything that uses a definition, and places that write its name without a known target.
     pub fn uses(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
-        self.uses_matching(def, source, false)
+        let found = self.uses_matching(def.tongue, &[(0, def)], source, false);
+        found.into_iter().map(|(usage, _)| usage).collect()
     }
 
-    /// Includes known uses of other definitions with the same name, for disambiguation.
-    pub fn name_uses(&mut self, def: Def, source: &dyn Source) -> Vec<Usage> {
-        self.uses_matching(def, source, true)
+    /// What uses any of several definitions of one name, and which of them is the first that is meant. Known uses of other
+    /// definitions with that name come too, for disambiguation. Each place comes once, however many definitions there are.
+    pub fn name_uses(&mut self, defs: &[Def], source: &dyn Source) -> Vec<(Usage, Option<Def>)> {
+        let mut found = Vec::new();
+        let tongues: BTreeSet<Tongue> = defs.iter().map(|def| def.tongue).collect();
+        for tongue in tongues {
+            let numbered = defs.iter().copied().enumerate();
+            let own: Vec<_> = numbered.filter(|(_, d)| d.tongue == tongue).collect();
+            found.extend(self.uses_matching(tongue, &own, source, true));
+        }
+        found
     }
 
-    fn uses_matching(&mut self, def: Def, source: &dyn Source, others: bool) -> Vec<Usage> {
-        let tongue = def.tongue;
-        let id = (def.file, def.index);
-        let Some(name) = self.info(def).map(|i| i.name.clone()) else {
-            return Vec::new();
-        };
-        let through = held!(self, tongue, held => held.index.replaces(id));
-        let mut names = BTreeSet::from([name.clone()]);
-        held!(self, tongue, held => {
-            names.extend(held.index.aliases(&name));
-            names.extend(held.index.called(id));
-        });
+    fn uses_matching(
+        &mut self,
+        tongue: Tongue,
+        defs: &[(usize, Def)],
+        source: &dyn Source,
+        others: bool,
+    ) -> Vec<(Usage, Option<Def>)> {
+        let mut names = BTreeSet::new();
+        // Each definition, and what stands for one, with the first definition it means.
+        let mut meant: HashMap<Id, (usize, Def)> = HashMap::new();
+        let mut through: HashMap<Id, (usize, Def)> = HashMap::new();
+        for (nth, def) in defs {
+            let Some(name) = self.info(*def).map(|i| i.name.clone()) else {
+                continue;
+            };
+            let id = (def.file, def.index);
+            meant.entry(id).or_insert((*nth, *def));
+            held!(self, tongue, held => {
+                for one in held.index.replaces(id) {
+                    through.entry(one).or_insert((*nth, *def));
+                }
+                if !names.contains(&name) {
+                    names.extend(held.index.aliases(&name));
+                }
+                names.extend(held.index.called(id));
+            });
+            names.insert(name);
+        }
         self.prepare(tongue, &names, source);
         let mut found = Vec::new();
         held!(self, tongue, held => {
@@ -697,11 +726,17 @@ impl Systems {
             files.sort_unstable();
             for file in files {
                 for site in held.sites[file].iter() {
-                    let bound = site.to.contains(&id);
-                    let via = site.to.iter().find(|t| through.contains(t)).filter(|_| !bound);
-                    let unknown = site.bound == Bound::Unknown && names.contains(&site.name);
-                    if bound || via.is_some() || unknown || (others && names.contains(&site.name)) {
-                        found.push(Self::usage(held, tongue, *file, site, via.copied()));
+                    let first = |of: &HashMap<Id, (usize, Def)>| {
+                        let of = |to: &Id| of.get(to).map(|(nth, def)| (*nth, *to, *def));
+                        site.to.iter().filter_map(of).min_by_key(|(nth, ..)| *nth)
+                    };
+                    let bound = first(&meant);
+                    let via = if bound.is_none() { first(&through) } else { None };
+                    let named = names.contains(&site.name);
+                    let unknown = site.bound == Bound::Unknown && named;
+                    if bound.is_some() || via.is_some() || unknown || (others && named) {
+                        let usage = Self::usage(held, tongue, *file, site, via.map(|(_, id, _)| id));
+                        found.push((usage, bound.or(via).map(|(.., def)| def)));
                     }
                 }
             }
@@ -924,9 +959,7 @@ fn parse(
             parser.set_language(&language).ok()?;
             *held = Some(parser);
         }
-        held.as_mut()?
-            .parse(source, None)
-            .filter(crate::lower::is_shallow)
+        codaris_syntax::parse(held.as_mut()?, source).filter(crate::lower::is_shallow)
     })
 }
 
