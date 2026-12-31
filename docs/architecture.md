@@ -219,3 +219,23 @@ Superseded on 2026-10-12: ranking is now the two-stage definition-first plus
 coverage/BM25 scheme described under *Implemented paths*; an oversized frame
 is answered with `-32600` and the stream continues. Measured effects are in
 `validation/FINAL_VALIDATION_REPORT.md`.
+
+## Folders
+
+```text
+codaris/
+├── crates/
+│   ├── codaris-core/        # Cross-platform OS layer (platform.rs), project root, 0700 storage, redaction, scan policy
+│   ├── codaris-syntax/      # Bounded 12-language Tree-sitter definition extraction & local Rust receiver hints
+│   ├── codaris-semantics/   # Pure, zero-I/O demand-driven static binder for TypeScript, JavaScript, Python, Rust, Go, Java, C#, C & C++
+│   ├── codaris-index/       # Parallel SQLite FTS5 + BLAKE3 cache, ranker, embeddings, modular context/ & cached architecture/
+│   ├── codaris-relations/   # Static trace/investigate walker + explicit SCIP protobuf & captured-LSP graph adapters
+│   ├── codaris-watch/       # Native OS filesystem watcher (ReadDirectoryChangesW / FSEvents / excluded-dir inotify)
+│   ├── codaris-mcp/         # Modular JSON-RPC stdio server (transport, schema, tools, lib) — all 14 DB tools watcher-backed
+│   └── codaris-cli/         # Native `codaris` binary, CLI subcommands, `--json` diagnostics, completions, `look`, opt-in `hook`
+├── packaging/              # Homebrew formula (`homebrew/codaris.rb`) & Scoop manifest (`scoop/codaris.json`)
+├── plugin/                 # Cross-platform Claude Code & Codex plugin manifests, skills & OS launchers (.sh / .ps1)
+├── scripts/                # End-user installers (install.sh, install.ps1) & deterministic release packager
+├── docs/                   # Architecture, technical reference, ADRs, EVIDENCE.md & programmatic SVG chart generator
+└── validation/             # Offline security/hardening/plugin harnesses & committed benchmark result archive
+```

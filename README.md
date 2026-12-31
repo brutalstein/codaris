@@ -84,11 +84,34 @@ Call graphs: TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++,
 
 ## Measured
 
-@@MEASURED@@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/issues-dark.svg">
+  <img src="docs/assets/issues-light.svg" width="100%" alt="1,148 real bug reports: Codaris names a right file first in 64 percent, Semble in 38 percent; within 1,000 tokens Codaris shows a changed line in 43 percent, Semble in 18 percent.">
+</picture>
+
+**Bug reports.** 1,148 reports from SWE-bench Multilingual, SWE-bench Lite and Loc-Bench, 210 projects. The order of files was frozen before these sets were opened.
+Codaris is ahead of [Semble](https://github.com/MinishLab/semble) on every measure and with every budget.
+
+**Who calls whom.** 475,297 calls of 50 open projects, checked against each language's own compiler. F1, the mean over projects:
+
+| | Go | C | PHP | Java | Kotlin | Rust | C# | C++ | Ruby |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Codaris** | **99.7** | **99.7** | **99.4** | **99.4** | **98.8** | **98.6** | **98.0** | **96.6** | **82.7** |
+| Repowise | 88.4 | 98.5 | 97.2 | 99.2 | 89.4 | 97.5 | 96.0 | 86.3 | 46.9 |
+| codegraph | 98.4 | 98.9 | 76.4 | 82.0 | 71.5 | 91.8 | 55.6 | 86.5 | 50.2 |
+
+**Waiting.** The first answer in a new project, index included, takes 0.14 s in Flask, 2 s in Redis and 19 s in Kubernetes with its 32,000 files; later answers take
+27, 203 and 318 ms. Semble needs 2 to 18 times as long for the first one and 4 to 14 times the memory, but its later answers are faster in small and middle projects (6 and 112 ms).
+
+[Every table, what was tuned on what, and where Codaris is behind](docs/BENCHMARKS.md)
 
 ## Limits
 
-@@LIMITS@@
+- In more than a third of real bug reports the first file is not the right one. In nine of ten it is among the first ten, so read on before you edit.
+- Calls are bound by reading the source, not by building it. Reflection, code made by a build step and Ruby that writes Ruby are not followed.
+- There is no model of word meanings. A question that shares no word with the code is a guess; use the project's own words, or paste the report.
+- JavaScript, TypeScript and Go reports start at the right file in fewer than half of the cases.
+- An index holds excerpts of your code, unencrypted, in your user folder. `codaris forget` removes it.
 
 ## How it works
 

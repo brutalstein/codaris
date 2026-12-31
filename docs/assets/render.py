@@ -716,94 +716,6 @@ def chart_production(m: dict, c: dict[str, str]) -> tuple[int, str]:
     return height, svg_wrap(height, "".join(out), c, "Codaris v0.3.0 Production Benchmarks: Before vs After on Native Windows x64")
 
 
-def chart_cover(m: dict, c: dict[str, str]) -> tuple[int, str]:
-    """Crisp vector hero cover for Codaris: 11,177-line codebase overview with 11 returned hits highlighted."""
-    _ = m
-    height = 540
-    is_dark = c["bg"] == "#0d1117"
-    bar_bg = "#2b3240" if is_dark else "#cbd5e1"
-    bar_alt = "#364050" if is_dark else "#94a3b8"
-    hl = "#facc15" if is_dark else "#eab308"
-    hl_stroke = "#fef08a" if is_dark else "#ca8a04"
-    accent = c["primary"]
-
-    out = [
-        txt(36, 68, "codaris", c["ink"], size=52, weight=800, mono=True),
-        txt(WIDTH - 36, 48, "Finds the right file and exact lines in your code,", c["ink"], size=16, weight=600, anchor="end"),
-        txt(WIDTH - 36, 70, "so your coding agent doesn't have to guess.", c["muted"], size=16, weight=500, anchor="end"),
-    ]
-
-    # Deterministic visual code-bar columns representing a real repository (32 columns x 56 lines)
-    cols = 32
-    rows = 56
-    start_x = 36.0
-    col_step = (WIDTH - 72.0) / cols
-    col_w = col_step - 6.0
-    top_y = 140.0
-    row_step = 5.4
-
-    # Highlighted hit coordinates: 1 definition block (col 11, rows 24..34), 1 call (col 12, row 16), 9 test calls (col 24, rows 15..29)
-    def_col, def_rows = 11, range(24, 34)
-    call_col, call_row = 12, 16
-    test_col, test_rows = 24, {15, 17, 19, 21, 22, 24, 25, 27, 30}
-
-    # Draw golden highlight backdrops first
-    out.append(
-        f'<rect x="{start_x + def_col * col_step - 2:.1f}" y="{top_y + 24 * row_step - 2:.1f}" '
-        f'width="{col_w + 4:.1f}" height="{10 * row_step + 3:.1f}" rx="2" fill="{hl}" stroke="{hl_stroke}" stroke-width="1"/>'
-    )
-    out.append(
-        f'<rect x="{start_x + call_col * col_step - 2:.1f}" y="{top_y + call_row * row_step - 2:.1f}" '
-        f'width="{col_w + 4:.1f}" height="{row_step + 2:.1f}" rx="1.5" fill="{hl}" stroke="{hl_stroke}" stroke-width="0.9"/>'
-    )
-    for tr in sorted(test_rows):
-        out.append(
-            f'<rect x="{start_x + test_col * col_step - 2:.1f}" y="{top_y + tr * row_step - 1.5:.1f}" '
-            f'width="{col_w + 4:.1f}" height="{row_step + 1.5:.1f}" rx="1.5" fill="{hl}"/>'
-        )
-
-    # Draw subtle grey code-line bars across all columns
-    for col in range(cols):
-        cx = start_x + col * col_step
-        for r in range(rows):
-            seed = (col * 131 + r * 37 + (col ^ r) * 17) % 100
-            if seed < 14:
-                continue  # blank lines
-            indent = 0.0 if seed > 55 else (3.0 if seed > 30 else 6.0)
-            frac = 0.25 + ((seed * 73) % 75) / 100.0
-            w = max(3.0, (col_w - indent) * frac)
-            is_hl = (
-                (col == def_col and r in def_rows)
-                or (col == call_col and r == call_row)
-                or (col == test_col and r in test_rows)
-            )
-            fill = "#0f172a" if is_hl else (bar_alt if seed > 78 else bar_bg)
-            y = top_y + r * row_step
-            out.append(f'<rect x="{cx + indent:.1f}" y="{y:.1f}" width="{w:.1f}" height="2.4" rx="1" fill="{fill}"/>')
-
-    # Clean callout lines + annotations
-    call_x = start_x + call_col * col_step + col_w / 2.0
-    call_y = top_y + call_row * row_step - 2.0
-    out.append(f'<line x1="{call_x:.1f}" y1="112" x2="{call_x:.1f}" y2="{call_y:.1f}" stroke="{c["ink"]}" stroke-width="1.4"/>')
-    out.append(txt(call_x + 7, 117, "called here", c["ink"], size=12, weight=700, mono=True))
-
-    def_x = start_x + def_col * col_step + col_w / 2.0
-    def_y = top_y + 34 * row_step + 2.0
-    out.append(f'<line x1="{def_x:.1f}" y1="{def_y:.1f}" x2="{def_x:.1f}" y2="466" stroke="{c["ink"]}" stroke-width="1.4"/>')
-    out.append(txt(def_x + 7, 464, "defined here", c["ink"], size=12, weight=700, mono=True))
-
-    test_x = start_x + test_col * col_step + col_w / 2.0
-    test_y = top_y + 30 * row_step + row_step + 1.0
-    out.append(f'<line x1="{test_x:.1f}" y1="{test_y:.1f}" x2="{test_x:.1f}" y2="466" stroke="{c["ink"]}" stroke-width="1.4"/>')
-    out.append(txt(test_x + 7, 464, "tested here, 9 times", c["ink"], size=12, weight=700, mono=True))
-
-    # Footer caption
-    out.append(txt(36, 498, "11,177 lines of psf/requests. Highlighted in amber: everything Codaris returned for", c["muted"], size=12.5, weight=500))
-    out.append(txt(36, 518, "codaris context \"who calls should_strip_auth\" — 1 definition, 1 call site, 9 test uses. Hash-verified, 0 LLM calls.", accent, size=12, weight=700, mono=True))
-
-    return height, svg_wrap(height, "".join(out), c, "Codaris: local-first, hash-verified code intelligence engine")
-
-
 def chart_independent_accuracy(m: dict, c: dict[str, str]) -> tuple[int, str]:
     ind = m["indep"]
     rb = ind["ret_b"]["suites"]["full_report_redacted"]["pooled_source_files"]
@@ -961,7 +873,7 @@ def chart_issues(m: dict, c: dict[str, str]) -> tuple[int, str]:
         for row, (tool, _, color) in enumerate(names):
             value, top = tools[tool][key], y + 8 + row * 20
             out.append(f'<rect x="28" y="{top}" width="{value * 3.3:.1f}" height="15" rx="3" fill="{c[color]}"/>')
-            out.append(txt(36 + value * 3.3, top + 12, f"{value:.0f}%", c["ink"] if row == 0 else c["muted"], size=12.5, weight=700 if row == 0 else 400))
+            out.append(txt(36 + value * 3.3, top + 12, f"{int(value + 0.5)}%", c["ink"] if row == 0 else c["muted"], size=12.5, weight=700 if row == 0 else 400))
     left, base, tall = half + 40, 268, 170
     out += [txt(left - 12, 38, "Shows a line of the fix, by tokens read", c["ink"], size=15, weight=700), txt(left - 12, 58, "share of the same issues", c["muted"], size=12)]
     for nth, budget in enumerate((1000, 2000, 4000, 8000)):
@@ -970,7 +882,7 @@ def chart_issues(m: dict, c: dict[str, str]) -> tuple[int, str]:
             value = tools[tool][f"issues@{budget}"]
             high, at = value / 80 * tall, x + column * 36
             out.append(f'<rect x="{at}" y="{base - high:.1f}" width="32" height="{high:.1f}" rx="3" fill="{c[color]}"/>')
-            out.append(txt(at + 16, base - high - 6, f"{value:.0f}%", c["ink"] if column == 0 else c["muted"], size=12, weight=700 if column == 0 else 400, anchor="middle"))
+            out.append(txt(at + 16, base - high - 6, f"{int(value + 0.5)}%", c["ink"] if column == 0 else c["muted"], size=12, weight=700 if column == 0 else 400, anchor="middle"))
         out.append(txt(x + 34, base + 18, f"{budget:,}", c["muted"], size=12, anchor="middle"))
     out.append(f'<line x1="{left - 12}" y1="{base + 0.5}" x2="{left + 380}" y2="{base + 0.5}" stroke="{c["border"]}"/>')
     for nth, (_, label, color) in enumerate(names):
@@ -984,7 +896,6 @@ def main() -> int:
     builders = {
         "demo": chart_demo,
         "issues": chart_issues,
-        "cover": chart_cover,
         "competitive-scorecard": chart_scorecard,
         "benchmark-independent-accuracy": chart_independent_accuracy,
         "benchmark-independent-speed": chart_independent_speed,

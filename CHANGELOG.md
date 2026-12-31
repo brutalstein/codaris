@@ -6,41 +6,10 @@ may change CLI output, MCP tool output and the index schema. An index written
 by a newer Codaris is refused, not misread; `codaris forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
-## [Unreleased]
+## [0.5.0] — unreleased
 
-### Added
-
-- **PHP, Kotlin and Ruby**: definitions, `codaris trace`, `codaris_trace` and file impact, bound from source without a build; Kotlin and Java name each other.
-  F1, call by call: PHP 98.8–99.9 (PHPStan), Kotlin 96.7–99.5 (Kotlin compiler), Ruby 83.0–97.3 (Ruby itself, while the projects' tests run), 19 projects.
-  On a project not seen before the first run gave 97.7–100, 85.2–98.5 and 77.7–93.8: [note](validation/results/20261230-language-engines/NOTE.md).
-
-- `codaris architecture` and the project map link the files of Go, Java, Kotlin, C#, C, C++, PHP and Ruby too, by the names a file writes. Of the files
-  a compiler sees a file call into, the map shows 70–98 % for Java, 93–97 % for Kotlin, 57–85 % for C#, 79–88 % for PHP, 46–61 % for Ruby.
-- `codaris context` tells callers apart by the type a call is made on in every bound language, not in Rust and Go only.
-
-### Changed
-
-- The files of a report are ordered by what they and their likeliest functions say, learned from real issues in eleven languages. On 846 issues of 66 other
-  projects `codaris context` puts a changed file first in 70.9 % (66.2 % before), at the same speed.
-- Questions of one line use half of that order: a changed file first for 56.6 % of 549 issue titles (53.2 % before), Semble's development questions level.
-- An answer can show up to four places of one file, chosen by the likeliest functions. Within 1,000 tokens it shows a line that the fix changed for 43 %
-  of 195 issues (40 % before), and for 37 % when only the title is asked (30 % before).
-- An edit is known the moment after it was made: a question that came sooner than the system reported a change could be
-  answered from the old state. Codaris now waits for its own mark (a file beside the index, never in the project).
-- Packed files no longer hold up a project: one file with everything on a line took up to 48 s and could end the whole
-  indexing; a parser that reads a file over and over is now stopped by a count of bytes and only the text is kept.
-- "Callers of" a name that is defined many times looks at each place once, not once for each definition.
-- A damaged index is told with what to do about it, wherever it is noticed, in the terminal and to the agent.
-- `validation/harness/robustness.py` runs in CI on Windows, macOS and Linux: damaged input, edits, branch switches, kills while
-  indexing, six clients, every budget, no room, a damaged index.
-- The functions of a report are read on all cores and with fewer look-ups: 109 ms instead of 235 on redis, same answers.
-- Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
-- Calls inside Java lambdas get the same answer on every run.
-
-## [0.5.0] — 2026-12-30
-
-An index that no longer breaks, projects found when the client starts Codaris elsewhere, and call tracing for Java, C#, C and C++.
-Numbers and how they were made: [open-projects note](validation/results/20261230-open-projects/NOTE.md).
+An index that no longer breaks, call graphs for nine more languages, and an order of files learned from real issues.
+Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
 
 ### Fixed
 
@@ -52,42 +21,37 @@ Numbers and how they were made: [open-projects note](validation/results/20261230
   comes from `--project <folder>`, the tool call, the folders the client reports, or the folder it was started in, in that order; where none says it, the
   answer does. New: `codaris mcp-config antigravity` prints the settings.
 - **Newest MCP protocol mode.** `tools/list` lacked fields that strict clients require, so the official Python client refused the server.
-- **Long source files were left out without a word.** The limit was 512 KiB; it is 2 MiB for source code now (data and packed bundles keep the old one). `httplib.h` alone
-  was the answer to 14 of 15 issues that could not be answered.
-- C and C++ outlines miss far less behind macros, `#if` branches and `typedef`; macros with arguments are symbols.
+- **Long source files were left out without a word.** The limit was 512 KiB; it is 2 MiB for source code now (data and packed bundles keep the old one).
+- **An edit is known the moment after it was made.** A question that came sooner than the system reported a change could be answered from the old state. Codaris now
+  waits for its own mark, a file beside the index and never in the project.
+- **Packed files no longer hold up a project.** One file with everything on a line took up to 48 s and could end the whole indexing.
+- A damaged index is told with what to do about it, wherever it is noticed, in the terminal and to the agent.
+- C and C++ outlines miss far less behind macros, `#if` branches and `typedef`; macros with arguments are symbols. A C header that uses a C++ word as a name is read as C.
+- Calls inside Java lambdas get the same answer on every run.
 
 ### Added
 
-- **`codaris trace`, `codaris_trace` and file impact for Java, C#, C and C++**, bound from source without a build. F1 against javac, Roslyn and clang, call by call: Java
-  98.9–99.8, C# 96.8–98.4, C 98.9–99.4, C++ 92.2–98.7 on 15 projects. On projects nobody tuned on, C++ began anywhere between 41 and 99.
+- **Call graphs for Java, Kotlin, C#, C, C++, PHP and Ruby**, beside Rust and Go: `codaris trace`, `codaris_trace` and file impact, bound from source without a build. On 50 open projects,
+  against compilers, F1 is 97 to 100 on average, and 83 in Ruby.
+- `codaris context` tells callers apart by the type a call is made on in every one of these languages.
+- `codaris architecture` and the project map link the files of these languages too, by the names a file writes.
 - One of several overloads that the arguments do not settle is `possible`, not `inferred`.
+- `validation/harness/robustness.py`, run in CI on Windows, macOS and Linux: damaged input, edits, branch switches, kills while indexing, six clients, every budget,
+  no room, a damaged index.
+- [An installation page](docs/install.md) for every platform and client.
 
-### Measured
+### Changed
 
-- 351 real issues of 24 open projects, files to change: `locate` names one first in 67.2% (63.2% before; plain BM25 36.8%) and among ten in 92.6% (86.0%).
-  C++ gains most, Java, C#, Rust, TypeScript and JavaScript stay where they were.
-
-### Also in this release
-
-- **Milestone 1 — Verified Windows filesystem freshness fast path (`codaris-core`, `codaris-index`, `codaris-watch`):**
-  - Added a narrow audited `kernel32.dll` wrapper (`crates/codaris-core/src/win_meta.rs`) that gates local fixed NTFS/ReFS volumes and queries live handle-based `ChangeTime`, `LastWriteTime`, `FileSize`, `VolumeSerialNumber`, `FileId`, `FileAttributes`, and `NumberOfLinks == 1` (`FileBasicInfo` + `GetFileInformationByHandle` on NTFS; `FileStandardInfo` + `FileIdInfo` on ReFS), keeping `#![forbid(unsafe_code)]` on all other crates and falling back to full BLAKE3 hashing on SMB/UNC, FAT32/exFAT, removable/remote drives, hard links, and racy/unreliable metadata.
-  - Added additive schema-compatible `file_identity` storage (keeping `LEXICAL_SCHEMA = 5`), pipelined unchanged verification in the parallel walk, `ReconcileMode::{Auto, AlwaysHash}` differential testing, comprehensive deterministic freshness regression tests (`freshness_regression.rs`, `freshness_relations.rs`, `codaris-watch`), and a portable black-box freshness validator (`validation/harness/verify_freshness.py`).
-  - Measured on a Windows 11 NTFS host across 3 clean pinned builds (`v0.4.0` `7ef9e9b`, conservative `baseline` `04aa12e`, `candidate` `83de4f8`) and 30 counterbalanced pairs on the primary 10,000-file workload: unchanged reconciliation dropped from **434.4 ms** to **275.9 ms** (**`-158.5 ms` / `-36.49%`**, bootstrap 95% CI **`[-162.8, -154.3] ms`**, `0` files read / `0` bytes hashed; `v0.4.0` fails the restored-mtime probe while `candidate` passes 8/8 checks; see [`validation/results/20261229-milestone1-windows-freshness/REPORT.md`](validation/results/20261229-milestone1-windows-freshness/REPORT.md)).
-
-- Consolidate the later Rust resolver branch: bounded local macro value-type inference, recovery around malformed macro arguments, generic conversion discrimination, tuple arity, and await/IntoFuture inference.
-- Preserve the later Linux retrieval and Rust/Go trace results as separate historical artifacts, not as measurements of this combined engine.
-- Port the Windows package import-table check and isolated Codex test fixture from the older portability branch.
-- Make the restored-mtime regression exercise timestamps outside the old two-second guard.
-
-- Extend manifest-backed Rust/Go caller context to use the source binder; unknown matches remain possible.
-- Extend explicit-endpoint investigations to bounded Rust/Go call paths, with incomplete results clearly marked.
-- Verify trace endpoints and discard a stale path as a whole. Disable timestamp-only scan skipping on platforms without a reliable change time (including Windows); this trades speed for freshness.
-- Benchmark results from before this release are historical; its own measurements are the ones named at the top.
-
-- `codaris trace`, `codaris_trace` and file impact answer for Rust and Go. Calls are bound from modules, packages, impls, interfaces and local types in the
-  current source; a call on an unknown receiver is `unresolved`, never matched by name. On four repositories kept apart, against rust-analyzer and gopls:
-  callers F1 0.955 at precision 1.000 (0 before), level with the best of six other tools; callees and Rust alone are still behind the best one
-  ([numbers](docs/BENCHMARKS.md)). The initial benchmarked change did not integrate `codaris investigate` or `codaris context`; the unbenchmarked follow-up above adds limited support.
+- **The files of a report are ordered by what they and their likeliest functions say**, learned from real issues in eleven languages. On 1,148 issues that were kept apart a right
+  file comes first in 64.0 % (58.7 % before this change).
+- Questions of one line use half of that order: a changed file first for 56.6 % of 549 issue titles (53.2 % before).
+- An answer can show up to four places of one file, has a shorter header, and names more further files when the budget is small. Within 1,000 tokens it shows a line that the fix
+  changed for 43 % of the 1,148 issues.
+- Rust: `into`, `to_string` and `parse` lead to the project's own `From`, `Display` and `FromStr`; traits on ranges, macros in braces and `mod r#match;` are followed.
+  Go: constants have the type of the line that they repeat.
+- "Callers of" a name that is defined many times looks at each place once, not once for each definition.
+- The functions of a report are read on all cores, with the same answers.
+- Languages stand in one table with a grammar module and an engine to each; a new one is a module and two lines.
 
 ## [0.4.0] — 2026-12-29
 

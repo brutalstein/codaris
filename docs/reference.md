@@ -42,6 +42,28 @@ All admitted UTF-8 files receive lexical indexing. Syntax extraction, source bin
 
 Imported evidence is only as trustworthy as the supplied snapshot and its source hashes. Native binding was compared with compilers on open repositories: [BENCHMARKS](BENCHMARKS.md) has the numbers and where it falls short. A missing edge never proves two definitions are independent.
 
+## Commands
+
+| Command | MCP Tool | Purpose |
+| :--- | :--- | :--- |
+| `codaris context "<task>"` | `codaris_context` | Task-routed definitions, call sites, tests, or bug-report suspects within a token budget (EN/TR intents) |
+| `codaris locate <report \| ->` | *(included in `codaris_context`)* | Ranked suspect functions for a pasted bug report with reasons & relations |
+| `codaris trace <rel> <sym>` | `codaris_trace` | Static `callers`, `callees`, `references`, `implementations`, `impact`, or `path` (TS/JS/Python/Rust/Go/Java/Kotlin/C#/C/C++/PHP/Ruby; `inferred`/`possible`/`unresolved`) |
+| `codaris investigate ...` | `codaris_investigate` | Multi-hop chains (`--from`/`--to` or plain question) with hash-checked step lines |
+| `codaris architecture [target]` | `codaris_architecture` | Project parts, packages, entry points, interfaces, import edges, and dependency cycles |
+| `codaris look <owner/name>` | `repo` param on 9 tools | Shallow-clone, index, map, and query any GitHub repository locally (`--update`, `--remove`) |
+| `codaris search / find-symbol / symbols` | `codaris_search`, `codaris_find_symbol`, `codaris_symbols` | Definition-first FTS5 search, exact cached definitions, and Tree-sitter inspection |
+| `codaris graph-import-{scip,lsp}` / `impact` | `codaris_graph_symbol`, `codaris_impact`, `codaris_blast_radius` | Explicit compiler-backed SCIP protobuf & captured-LSP reference graphs (no live LSP spawned) |
+| `codaris index / index-check / forget / doctor` | `codaris_overview`, `codaris_capabilities`, `codaris_refresh_semantic` | Index lifecycle, corruption diagnostics, and cross-platform health checks |
+
+**Supported syntax languages (12):** Rust, Python, TypeScript/TSX, JavaScript/JSX, C, C++, Go, Java, Kotlin, C#, PHP and Ruby. All other UTF-8 text files are indexed lexically. [Capability-by-language matrix](reference.md#language-support-by-capability) distinguishes syntax, native relationships, imported evidence and unsupported analysis.
+
+### Optional 17.6 MB local embedding table
+
+Codaris works out of the box with zero model files. To enable the dense ranking signals of the [older retrieval charts](results-before-0.5.md), place `model.safetensors` and `tokenizer.json` from [minishlab/blink-code-16M-int8](https://huggingface.co/minishlab/blink-code-16M-int8) (MIT, revision `fab6ed20`) inside `codaris-model/` next to the `codaris` binary (or under `<prefix>/share/codaris/codaris-model` / Codaris's user state directory) and re-run `codaris index`. Both files are strictly verified against pinned file sizes and **BLAKE3 digests**; Codaris never downloads models automatically.
+
+---
+
 ## Claude Code & Codex native plugin (no `codaris claude` required)
 
 Codaris runs as a **standard Claude Code or Codex plugin** across Windows, macOS, and Linux. It exposes 15 local MCP tools for task context, lexical search, exact symbol lookup, per-file syntax, static relationships in TS/JS/Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby, multi-hop investigation, architecture recovery, and optional imported SCIP/LSP evidence, plus on-demand skills. Built-in Read/Grep/Glob remain available whenever Codaris evidence is missing or incomplete.
@@ -125,7 +147,7 @@ definitions are left out, so a missing link proves nothing.
 | --- | --- |
 | `codaris-core` | Cross-platform OS abstractions (`platform.rs`), canonical project root, private local storage identity, secret redaction, scan policies |
 | `codaris-index` | Atomic SQLite/FTS5 lexical index, persisted definitions, linear ranker, optional local embeddings, architecture recovery, and task context engine |
-| `codaris-syntax` | Bounded 9-language Tree-sitter definition extraction and local Rust receiver hints |
+| `codaris-syntax` | Bounded Tree-sitter definition extraction and local Rust receiver hints |
 | `codaris-watch` | Native cross-platform filesystem watcher (Windows/macOS/Linux) and incremental refresh |
 | `codaris-semantics` | Demand-driven static binder for TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++, PHP and Ruby: scopes, imports, project settings, light types |
 | `codaris-relations` | Static trace/investigate graphs, SCIP protobuf and captured-LSP reference evidence, reverse file impact |

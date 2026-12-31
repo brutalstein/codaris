@@ -55,4 +55,17 @@ Every tool gets the same questions on the same machine at its default settings, 
 
 ## Result
 
-Not measured yet.
+2026-12-31. Tables: [BENCHMARKS.md](../BENCHMARKS.md).
+
+| Question | Against | Codaris |
+|---|---|---|
+| Files of a report | Semble, BM25, ripgrep | leads on every measure; by language leads in eight of nine, level in Rust (C++ has two reports) |
+| What the answer costs | Semble | leads at 1k, 2k, 4k and 8k tokens |
+| Calls | Repowise, codegraph | leads on average in nine of nine languages; behind Repowise by up to 0.5 in 3 of 50 projects |
+| Waiting | Semble | leads on the first answer; behind on later answers in small and middle projects, leads in a large one |
+| What it takes | Semble | leads: 4 to 14 times less memory |
+| Holds | – | all ten parts, on three systems |
+
+By the rule above this is no "best" as a whole: later answers are slower than Semble's in small and middle projects.
+
+Added after the first writing: Semble's own questions (832 kept apart, opened once at the end of the round: level), and the projects just, regex, axum, chi and fzf for calls.

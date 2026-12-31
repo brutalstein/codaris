@@ -5,6 +5,14 @@ Living summary of what Codaris has demonstrated, as of **2026-12-29**
 `validation/results/` or a campaign record; campaign records themselves are
 historical and are not rewritten.
 
+## Real issues, calls and speed beside other tools — 2026-12-31 (0.5.0)
+
+- 1,148 issues of SWE-bench Multilingual, SWE-bench Lite and Loc-Bench, opened once with a frozen order of files: a right file first in 64.0% against 37.7% for Semble 0.9.2,
+  a changed line within 1,000 tokens in 43.0% against 17.6%. [Note](../validation/results/20261231-real-issues/NOTE.md), with what went down (Rust).
+- Calls of 50 projects against compilers: ahead of Repowise 0.66 and codegraph 1.6.7 on average in nine of nine languages, on twelve projects that nothing was tuned on too.
+- Beside Semble as MCP servers: first answer 2 to 18 times sooner, 4 to 14 times less memory; later answers slower in small and middle projects. [Note](../validation/results/20261231-rivals/NOTE.md).
+- Not proven: that an agent finishes more tasks or uses fewer tokens in all with 0.5.0. The runs with agents below are of older versions.
+
 ## Independent 10-competitor benchmarks & v0.4.0 upgrades — 2026-12-29
 
 Zero-author-bias head-to-head evaluation on **6 pinned independent public OSS repositories** (`psf/requests`, `BurntSushi/ripgrep`, `honojs/hono`, `colinhacks/zod`, `statelyai/xstate`, `fastapi/fastapi`; 7,989 tracked files) against **10 real installed competitors** (`ripgrep 16.0.0`, `git grep 2.51.2`, `Universal Ctags 6.2.1`, `ast-grep 0.44.1`, `Semble 0.9.2`, `codebase-memory-mcp 0.13.0`, `Repowise 0.66.0`, `Graphify 0.9.137`, `Repomix 1.19.0`) graded against **TypeScript 7.1.2**, **Pyright 1.1.414**, **tree-sitter-rust**, and **180 real unseen git commits** (0 filenames; Codaris purely lexical, 0 MB model):

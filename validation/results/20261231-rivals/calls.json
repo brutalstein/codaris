@@ -1,0 +1,1952 @@
+{
+ "App-vNext_Polly": {
+  "language": "C#",
+  "revision": "63b0c8b820679e060cfa7414ad91a85805643cb9",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 7867,
+   "found": 2330,
+   "right": 1929,
+   "other overload": 688,
+   "wrong": 98,
+   "recall": 29.6,
+   "precision": 96.4,
+   "f1": 45.3,
+   "strict_precision": 71.0
+  },
+  "repowise": {
+   "sites": 7867,
+   "found": 7603,
+   "right": 6749,
+   "other overload": 21,
+   "wrong": 89,
+   "recall": 96.6,
+   "precision": 98.7,
+   "f1": 97.7,
+   "strict_precision": 98.4
+  },
+  "codaris": {
+   "sites": 7867,
+   "found": 7709,
+   "right": 6813,
+   "other overload": 2284,
+   "wrong": 57,
+   "recall": 98.0,
+   "precision": 99.4,
+   "f1": 98.7,
+   "strict_precision": 74.4
+  },
+  "errors_read": true
+ },
+ "DapperLib_Dapper": {
+  "language": "C#",
+  "revision": "a0407f36ec3feaeee5619b8aab4db7407646618e",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 3286,
+   "found": 1323,
+   "right": 993,
+   "other overload": 76,
+   "wrong": 94,
+   "recall": 40.3,
+   "precision": 91.9,
+   "f1": 56.0,
+   "strict_precision": 85.4
+  },
+  "repowise": {
+   "sites": 3286,
+   "found": 3108,
+   "right": 2425,
+   "other overload": 0,
+   "wrong": 17,
+   "recall": 94.6,
+   "precision": 99.3,
+   "f1": 96.9,
+   "strict_precision": 99.3
+  },
+  "codaris": {
+   "sites": 3286,
+   "found": 3192,
+   "right": 2523,
+   "other overload": 996,
+   "wrong": 5,
+   "recall": 97.1,
+   "precision": 99.9,
+   "f1": 98.5,
+   "strict_precision": 71.6
+  },
+  "errors_read": true
+ },
+ "FasterXML_jackson-core": {
+  "language": "Java",
+  "revision": "55f7daf20c7be409079d014f5daa34e0ce9811a6",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 24728,
+   "found": 21974,
+   "right": 13624,
+   "other overload": 153,
+   "wrong": 378,
+   "recall": 88.9,
+   "precision": 97.3,
+   "f1": 92.9,
+   "strict_precision": 96.2
+  },
+  "repowise": {
+   "sites": 24728,
+   "found": 24574,
+   "right": 15520,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 99.4,
+   "precision": 100.0,
+   "f1": 99.7,
+   "strict_precision": 100.0
+  },
+  "codaris": {
+   "sites": 24728,
+   "found": 24654,
+   "right": 15519,
+   "other overload": 375,
+   "wrong": 197,
+   "recall": 99.7,
+   "precision": 98.8,
+   "f1": 99.2,
+   "strict_precision": 96.4
+  },
+  "errors_read": true
+ },
+ "FasterXML_jackson-databind": {
+  "language": "Java",
+  "revision": "3cacd4de5d40e9968f2cb28d82a755a33162447b",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 58668,
+   "found": 39415,
+   "right": 28541,
+   "other overload": 2370,
+   "wrong": 911,
+   "recall": 67.2,
+   "precision": 97.1,
+   "f1": 79.4,
+   "strict_precision": 89.7
+  },
+  "repowise": {
+   "sites": 58668,
+   "found": 57166,
+   "right": 42845,
+   "other overload": 27,
+   "wrong": 123,
+   "recall": 97.4,
+   "precision": 99.7,
+   "f1": 98.6,
+   "strict_precision": 99.7
+  },
+  "codaris": {
+   "sites": 58668,
+   "found": 58081,
+   "right": 43216,
+   "other overload": 3272,
+   "wrong": 100,
+   "recall": 99.0,
+   "precision": 99.8,
+   "f1": 99.4,
+   "strict_precision": 92.8
+  },
+  "errors_read": true
+ },
+ "InsertKoinIO_koin": {
+  "language": "Kotlin",
+  "revision": "992804d6198c38d23115a558eb062ec73b66a948",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 11309,
+   "found": 7440,
+   "right": 3674,
+   "other overload": 855,
+   "wrong": 226,
+   "recall": 65.8,
+   "precision": 95.2,
+   "f1": 77.8,
+   "strict_precision": 77.3
+  },
+  "repowise": {
+   "sites": 11309,
+   "found": 9654,
+   "right": 6393,
+   "other overload": 12,
+   "wrong": 134,
+   "recall": 85.4,
+   "precision": 98.0,
+   "f1": 91.2,
+   "strict_precision": 97.8
+  },
+  "codaris": {
+   "sites": 11309,
+   "found": 11167,
+   "right": 6665,
+   "other overload": 7169,
+   "wrong": 80,
+   "recall": 98.7,
+   "precision": 99.4,
+   "f1": 99.1,
+   "strict_precision": 47.9
+  },
+  "errors_read": true
+ },
+ "JamesNK_Newtonsoft.Json": {
+  "language": "C#",
+  "revision": "52fa3aef1f2cadcd3a3f874251eddc98d3efbbaa",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 19351,
+   "found": 9207,
+   "right": 6254,
+   "other overload": 1114,
+   "wrong": 314,
+   "recall": 47.6,
+   "precision": 95.9,
+   "f1": 63.6,
+   "strict_precision": 81.4
+  },
+  "repowise": {
+   "sites": 19351,
+   "found": 18162,
+   "right": 13314,
+   "other overload": 515,
+   "wrong": 70,
+   "recall": 93.9,
+   "precision": 99.5,
+   "f1": 96.6,
+   "strict_precision": 95.8
+  },
+  "codaris": {
+   "sites": 19351,
+   "found": 19196,
+   "right": 14065,
+   "other overload": 4505,
+   "wrong": 681,
+   "recall": 99.2,
+   "precision": 96.5,
+   "f1": 97.8,
+   "strict_precision": 73.1
+  },
+  "errors_read": true
+ },
+ "JetBrains_Exposed": {
+  "language": "Kotlin",
+  "revision": "6e282810f94495f863b75f51dc0dcd9d56a32573",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 47764,
+   "found": 25650,
+   "right": 17855,
+   "other overload": 2211,
+   "wrong": 2776,
+   "recall": 53.7,
+   "precision": 87.8,
+   "f1": 66.7,
+   "strict_precision": 78.2
+  },
+  "repowise": {
+   "sites": 47764,
+   "found": 33632,
+   "right": 24641,
+   "other overload": 243,
+   "wrong": 288,
+   "recall": 70.4,
+   "precision": 98.9,
+   "f1": 82.2,
+   "strict_precision": 97.9
+  },
+  "codaris": {
+   "sites": 47764,
+   "found": 45483,
+   "right": 33990,
+   "other overload": 2652,
+   "wrong": 83,
+   "recall": 95.2,
+   "precision": 99.8,
+   "f1": 97.4,
+   "strict_precision": 92.6
+  },
+  "errors_read": false
+ },
+ "Seldaek_monolog": {
+  "language": "PHP",
+  "revision": "b68d165f6e9fe355967ea5d59da48cb0985b25bd",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 3838,
+   "found": 2704,
+   "right": 2191,
+   "other overload": 40,
+   "wrong": 1,
+   "recall": 70.5,
+   "precision": 100.0,
+   "f1": 82.7,
+   "strict_precision": 98.2
+  },
+  "repowise": {
+   "sites": 3838,
+   "found": 3619,
+   "right": 3164,
+   "other overload": 77,
+   "wrong": 38,
+   "recall": 94.3,
+   "precision": 98.8,
+   "f1": 96.5,
+   "strict_precision": 96.5
+  },
+  "codaris": {
+   "sites": 3838,
+   "found": 3831,
+   "right": 3254,
+   "other overload": 1,
+   "wrong": 18,
+   "recall": 99.8,
+   "precision": 99.5,
+   "f1": 99.6,
+   "strict_precision": 99.4
+  },
+  "errors_read": true
+ },
+ "axum": {
+  "language": "Rust",
+  "revision": "133278535090f868058bdc2969e74d63a00fd161",
+  "first_seen_in_this_round": true,
+  "codegraph": {
+   "sites": 3838,
+   "found": 3119,
+   "right": 2337,
+   "other overload": 51,
+   "wrong": 110,
+   "recall": 81.3,
+   "precision": 95.6,
+   "f1": 87.9,
+   "strict_precision": 93.6
+  },
+  "repowise": {
+   "sites": 3838,
+   "found": 3592,
+   "right": 2745,
+   "other overload": 15,
+   "wrong": 56,
+   "recall": 93.6,
+   "precision": 98.0,
+   "f1": 95.7,
+   "strict_precision": 97.5
+  },
+  "codaris": {
+   "sites": 3838,
+   "found": 3589,
+   "right": 2723,
+   "other overload": 17,
+   "wrong": 39,
+   "recall": 93.5,
+   "precision": 98.6,
+   "f1": 96.0,
+   "strict_precision": 98.0
+  },
+  "errors_read": true
+ },
+ "bat": {
+  "language": "Rust",
+  "revision": "8e3bc87e67a7b4f84b3e23a3a1e7de32dd0ab274",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 1994,
+   "found": 1926,
+   "right": 1425,
+   "other overload": 3,
+   "wrong": 7,
+   "recall": 96.6,
+   "precision": 99.5,
+   "f1": 98.0,
+   "strict_precision": 99.3
+  },
+  "repowise": {
+   "sites": 1994,
+   "found": 1952,
+   "right": 1441,
+   "other overload": 3,
+   "wrong": 0,
+   "recall": 97.9,
+   "precision": 100.0,
+   "f1": 98.9,
+   "strict_precision": 99.8
+  },
+  "codaris": {
+   "sites": 1994,
+   "found": 1981,
+   "right": 1467,
+   "other overload": 2,
+   "wrong": 0,
+   "recall": 99.3,
+   "precision": 100.0,
+   "f1": 99.7,
+   "strict_precision": 99.9
+  },
+  "errors_read": true
+ },
+ "catchorg_Catch2": {
+  "language": "C++",
+  "revision": "12dc2822284d23dae8cada9783a5aada50ceb1b8",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2074,
+   "found": 1433,
+   "right": 1067,
+   "other overload": 53,
+   "wrong": 259,
+   "recall": 69.1,
+   "precision": 81.2,
+   "f1": 74.7,
+   "strict_precision": 77.4
+  },
+  "repowise": {
+   "sites": 2074,
+   "found": 1902,
+   "right": 1453,
+   "other overload": 31,
+   "wrong": 0,
+   "recall": 91.7,
+   "precision": 100.0,
+   "f1": 95.7,
+   "strict_precision": 97.9
+  },
+  "codaris": {
+   "sites": 2074,
+   "found": 1884,
+   "right": 1425,
+   "other overload": 90,
+   "wrong": 0,
+   "recall": 90.8,
+   "precision": 100.0,
+   "f1": 95.2,
+   "strict_precision": 94.1
+  },
+  "errors_read": true
+ },
+ "chi": {
+  "language": "Go",
+  "revision": "7a71d40988a63728d8a700c0667325ed29fd3933",
+  "first_seen_in_this_round": true,
+  "codegraph": {
+   "sites": 1397,
+   "found": 1378,
+   "right": 872,
+   "other overload": 44,
+   "wrong": 5,
+   "recall": 98.6,
+   "precision": 99.5,
+   "f1": 99.0,
+   "strict_precision": 94.7
+  },
+  "repowise": {
+   "sites": 1397,
+   "found": 932,
+   "right": 528,
+   "other overload": 14,
+   "wrong": 52,
+   "recall": 66.7,
+   "precision": 91.2,
+   "f1": 77.1,
+   "strict_precision": 88.9
+  },
+  "codaris": {
+   "sites": 1397,
+   "found": 1385,
+   "right": 879,
+   "other overload": 44,
+   "wrong": 1,
+   "recall": 99.1,
+   "precision": 99.9,
+   "f1": 99.5,
+   "strict_precision": 95.1
+  },
+  "errors_read": true
+ },
+ "clap": {
+  "language": "Rust",
+  "revision": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 6825,
+   "found": 5888,
+   "right": 3838,
+   "other overload": 92,
+   "wrong": 97,
+   "recall": 86.3,
+   "precision": 97.6,
+   "f1": 91.6,
+   "strict_precision": 95.3
+  },
+  "repowise": {
+   "sites": 6825,
+   "found": 6247,
+   "right": 4099,
+   "other overload": 37,
+   "wrong": 3,
+   "recall": 91.5,
+   "precision": 99.9,
+   "f1": 95.5,
+   "strict_precision": 99.0
+  },
+  "codaris": {
+   "sites": 6825,
+   "found": 6697,
+   "right": 4369,
+   "other overload": 35,
+   "wrong": 6,
+   "recall": 98.1,
+   "precision": 99.9,
+   "f1": 99.0,
+   "strict_precision": 99.1
+  },
+  "errors_read": true
+ },
+ "cli": {
+  "language": "Go",
+  "revision": "30f0e0f6682c645fe563cd284a302bb62642b200",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2449,
+   "found": 2294,
+   "right": 1627,
+   "other overload": 12,
+   "wrong": 7,
+   "recall": 93.7,
+   "precision": 99.6,
+   "f1": 96.5,
+   "strict_precision": 98.8
+  },
+  "repowise": {
+   "sites": 2449,
+   "found": 2191,
+   "right": 1561,
+   "other overload": 5,
+   "wrong": 0,
+   "recall": 89.5,
+   "precision": 100.0,
+   "f1": 94.4,
+   "strict_precision": 99.7
+  },
+  "codaris": {
+   "sites": 2449,
+   "found": 2437,
+   "right": 1754,
+   "other overload": 6,
+   "wrong": 0,
+   "recall": 99.5,
+   "precision": 100.0,
+   "f1": 99.8,
+   "strict_precision": 99.7
+  },
+  "errors_read": true
+ },
+ "composer_composer": {
+  "language": "PHP",
+  "revision": "8784e72c2c422c0ebb52d46609a6f4caebc766b1",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 20714,
+   "found": 14726,
+   "right": 10842,
+   "other overload": 606,
+   "wrong": 101,
+   "recall": 71.1,
+   "precision": 99.1,
+   "f1": 82.8,
+   "strict_precision": 93.9
+  },
+  "repowise": {
+   "sites": 20714,
+   "found": 20228,
+   "right": 14965,
+   "other overload": 191,
+   "wrong": 114,
+   "recall": 97.7,
+   "precision": 99.3,
+   "f1": 98.4,
+   "strict_precision": 98.0
+  },
+  "codaris": {
+   "sites": 20714,
+   "found": 20494,
+   "right": 15139,
+   "other overload": 93,
+   "wrong": 134,
+   "recall": 98.9,
+   "precision": 99.1,
+   "f1": 99.0,
+   "strict_precision": 98.5
+  },
+  "errors_read": true
+ },
+ "detekt_detekt": {
+  "language": "Kotlin",
+  "revision": "889f2c1df136c0ebddc2ebc39cb660c559b919e3",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 14790,
+   "found": 9919,
+   "right": 9239,
+   "other overload": 273,
+   "wrong": 272,
+   "recall": 67.1,
+   "precision": 97.2,
+   "f1": 79.4,
+   "strict_precision": 94.4
+  },
+  "repowise": {
+   "sites": 14790,
+   "found": 13356,
+   "right": 12325,
+   "other overload": 1,
+   "wrong": 4,
+   "recall": 90.3,
+   "precision": 100.0,
+   "f1": 94.9,
+   "strict_precision": 100.0
+  },
+  "codaris": {
+   "sites": 14790,
+   "found": 14665,
+   "right": 13682,
+   "other overload": 21,
+   "wrong": 11,
+   "recall": 99.2,
+   "precision": 99.9,
+   "f1": 99.5,
+   "strict_precision": 99.8
+  },
+  "errors_read": true
+ },
+ "facebook_zstd": {
+  "language": "C",
+  "revision": "9943ea1f2693dc150750b9b90ab728544431091d",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 7807,
+   "found": 7429,
+   "right": 3983,
+   "other overload": 87,
+   "wrong": 52,
+   "recall": 95.2,
+   "precision": 98.7,
+   "f1": 96.9,
+   "strict_precision": 96.6
+  },
+  "repowise": {
+   "sites": 7807,
+   "found": 7434,
+   "right": 3935,
+   "other overload": 102,
+   "wrong": 38,
+   "recall": 95.2,
+   "precision": 99.1,
+   "f1": 97.1,
+   "strict_precision": 96.6
+  },
+  "codaris": {
+   "sites": 7807,
+   "found": 7704,
+   "right": 4065,
+   "other overload": 182,
+   "wrong": 1,
+   "recall": 98.7,
+   "precision": 100.0,
+   "f1": 99.3,
+   "strict_precision": 95.7
+  },
+  "errors_read": true
+ },
+ "fd": {
+  "language": "Rust",
+  "revision": "5affead914165b146cfc7d2e0a8a571906e6c892",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 933,
+   "found": 922,
+   "right": 579,
+   "other overload": 1,
+   "wrong": 2,
+   "recall": 98.8,
+   "precision": 99.7,
+   "f1": 99.2,
+   "strict_precision": 99.5
+  },
+  "repowise": {
+   "sites": 933,
+   "found": 923,
+   "right": 579,
+   "other overload": 7,
+   "wrong": 0,
+   "recall": 98.9,
+   "precision": 100.0,
+   "f1": 99.5,
+   "strict_precision": 98.8
+  },
+  "codaris": {
+   "sites": 933,
+   "found": 926,
+   "right": 581,
+   "other overload": 7,
+   "wrong": 0,
+   "recall": 99.2,
+   "precision": 100.0,
+   "f1": 99.6,
+   "strict_precision": 98.8
+  },
+  "errors_read": true
+ },
+ "fmtlib_fmt": {
+  "language": "C++",
+  "revision": "9c5558403cd34cd812b3add6416bd9faec6f6fb6",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 6470,
+   "found": 5579,
+   "right": 3382,
+   "other overload": 323,
+   "wrong": 40,
+   "recall": 86.2,
+   "precision": 98.9,
+   "f1": 92.1,
+   "strict_precision": 90.3
+  },
+  "repowise": {
+   "sites": 6470,
+   "found": 4267,
+   "right": 3201,
+   "other overload": 145,
+   "wrong": 31,
+   "recall": 66.0,
+   "precision": 99.1,
+   "f1": 79.2,
+   "strict_precision": 94.8
+  },
+  "codaris": {
+   "sites": 6470,
+   "found": 6027,
+   "right": 3782,
+   "other overload": 536,
+   "wrong": 22,
+   "recall": 93.2,
+   "precision": 99.5,
+   "f1": 96.2,
+   "strict_precision": 87.1
+  },
+  "errors_read": true
+ },
+ "fzf": {
+  "language": "Go",
+  "revision": "f344eab223f217f3ab2bad8005c4eedb19a96634",
+  "first_seen_in_this_round": true,
+  "codegraph": {
+   "sites": 3505,
+   "found": 3329,
+   "right": 2211,
+   "other overload": 0,
+   "wrong": 2,
+   "recall": 95.0,
+   "precision": 99.9,
+   "f1": 97.4,
+   "strict_precision": 99.9
+  },
+  "repowise": {
+   "sites": 3505,
+   "found": 3069,
+   "right": 2051,
+   "other overload": 84,
+   "wrong": 1,
+   "recall": 87.6,
+   "precision": 100.0,
+   "f1": 93.3,
+   "strict_precision": 96.0
+  },
+  "codaris": {
+   "sites": 3505,
+   "found": 3469,
+   "right": 2280,
+   "other overload": 131,
+   "wrong": 1,
+   "recall": 99.0,
+   "precision": 100.0,
+   "f1": 99.5,
+   "strict_precision": 94.5
+  },
+  "errors_read": true
+ },
+ "gin": {
+  "language": "Go",
+  "revision": "83c3daf63456e7c05774e27678c345cad2f11a8d",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 3566,
+   "found": 3548,
+   "right": 2433,
+   "other overload": 2,
+   "wrong": 8,
+   "recall": 99.5,
+   "precision": 99.7,
+   "f1": 99.6,
+   "strict_precision": 99.6
+  },
+  "repowise": {
+   "sites": 3566,
+   "found": 3108,
+   "right": 2148,
+   "other overload": 21,
+   "wrong": 1,
+   "recall": 87.2,
+   "precision": 100.0,
+   "f1": 93.1,
+   "strict_precision": 99.0
+  },
+  "codaris": {
+   "sites": 3566,
+   "found": 3560,
+   "right": 2445,
+   "other overload": 24,
+   "wrong": 0,
+   "recall": 99.8,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 99.0
+  },
+  "errors_read": true
+ },
+ "google_gson": {
+  "language": "Java",
+  "revision": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 11987,
+   "found": 8001,
+   "right": 5709,
+   "other overload": 241,
+   "wrong": 51,
+   "recall": 66.7,
+   "precision": 99.2,
+   "f1": 79.8,
+   "strict_precision": 95.1
+  },
+  "repowise": {
+   "sites": 11987,
+   "found": 11752,
+   "right": 8800,
+   "other overload": 58,
+   "wrong": 0,
+   "recall": 98.0,
+   "precision": 100.0,
+   "f1": 99.0,
+   "strict_precision": 99.3
+  },
+  "codaris": {
+   "sites": 11987,
+   "found": 11832,
+   "right": 8846,
+   "other overload": 522,
+   "wrong": 3,
+   "recall": 98.7,
+   "precision": 100.0,
+   "f1": 99.3,
+   "strict_precision": 94.4
+  },
+  "errors_read": true
+ },
+ "guzzle_guzzle": {
+  "language": "PHP",
+  "revision": "69dc6662a952afe802faaf64798b6c3da5697fda",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 8483,
+   "found": 5949,
+   "right": 4760,
+   "other overload": 14,
+   "wrong": 0,
+   "recall": 70.1,
+   "precision": 100.0,
+   "f1": 82.4,
+   "strict_precision": 99.7
+  },
+  "repowise": {
+   "sites": 8483,
+   "found": 8453,
+   "right": 7067,
+   "other overload": 42,
+   "wrong": 107,
+   "recall": 99.6,
+   "precision": 98.5,
+   "f1": 99.1,
+   "strict_precision": 97.9
+  },
+  "codaris": {
+   "sites": 8483,
+   "found": 8475,
+   "right": 7090,
+   "other overload": 1,
+   "wrong": 107,
+   "recall": 99.9,
+   "precision": 98.5,
+   "f1": 99.2,
+   "strict_precision": 98.5
+  },
+  "errors_read": true
+ },
+ "hyperfine": {
+  "language": "Rust",
+  "revision": "c5161524980522320c7d3425e714cc0965a869a5",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 876,
+   "found": 826,
+   "right": 460,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 94.3,
+   "precision": 100.0,
+   "f1": 97.1,
+   "strict_precision": 100.0
+  },
+  "repowise": {
+   "sites": 876,
+   "found": 863,
+   "right": 478,
+   "other overload": 3,
+   "wrong": 1,
+   "recall": 98.5,
+   "precision": 99.8,
+   "f1": 99.2,
+   "strict_precision": 99.2
+  },
+  "codaris": {
+   "sites": 876,
+   "found": 868,
+   "right": 481,
+   "other overload": 3,
+   "wrong": 0,
+   "recall": 99.1,
+   "precision": 100.0,
+   "f1": 99.5,
+   "strict_precision": 99.4
+  },
+  "errors_read": true
+ },
+ "jqlang_jq": {
+  "language": "C",
+  "revision": "84882169b9b420547e3b2a28aa7c68570984d4b6",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 4599,
+   "found": 4579,
+   "right": 2285,
+   "other overload": 5,
+   "wrong": 0,
+   "recall": 99.6,
+   "precision": 100.0,
+   "f1": 99.8,
+   "strict_precision": 99.8
+  },
+  "repowise": {
+   "sites": 4599,
+   "found": 4462,
+   "right": 2223,
+   "other overload": 55,
+   "wrong": 0,
+   "recall": 97.0,
+   "precision": 100.0,
+   "f1": 98.5,
+   "strict_precision": 97.6
+  },
+  "codaris": {
+   "sites": 4599,
+   "found": 4589,
+   "right": 2294,
+   "other overload": 16,
+   "wrong": 0,
+   "recall": 99.8,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 99.3
+  },
+  "errors_read": true
+ },
+ "json": {
+  "language": "Rust",
+  "revision": "718f0a6065a20e3fc9a8a20de02e09c74cd27ac4",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2067,
+   "found": 1622,
+   "right": 999,
+   "other overload": 23,
+   "wrong": 35,
+   "recall": 78.5,
+   "precision": 96.7,
+   "f1": 86.6,
+   "strict_precision": 94.5
+  },
+  "repowise": {
+   "sites": 2067,
+   "found": 1858,
+   "right": 1232,
+   "other overload": 25,
+   "wrong": 47,
+   "recall": 89.9,
+   "precision": 96.4,
+   "f1": 93.0,
+   "strict_precision": 94.5
+  },
+  "codaris": {
+   "sites": 2067,
+   "found": 1967,
+   "right": 1268,
+   "other overload": 16,
+   "wrong": 43,
+   "recall": 95.2,
+   "precision": 96.8,
+   "f1": 96.0,
+   "strict_precision": 95.6
+  },
+  "errors_read": true
+ },
+ "just": {
+  "language": "Rust",
+  "revision": "54984023f64b1f35dceb82955ac245233f557ac0",
+  "first_seen_in_this_round": true,
+  "codegraph": {
+   "sites": 14095,
+   "found": 11775,
+   "right": 9778,
+   "other overload": 59,
+   "wrong": 108,
+   "recall": 83.5,
+   "precision": 98.9,
+   "f1": 90.6,
+   "strict_precision": 98.3
+  },
+  "repowise": {
+   "sites": 14095,
+   "found": 13612,
+   "right": 11646,
+   "other overload": 8,
+   "wrong": 0,
+   "recall": 96.6,
+   "precision": 100.0,
+   "f1": 98.3,
+   "strict_precision": 99.9
+  },
+  "codaris": {
+   "sites": 14095,
+   "found": 13986,
+   "right": 11763,
+   "other overload": 9,
+   "wrong": 0,
+   "recall": 99.2,
+   "precision": 100.0,
+   "f1": 99.6,
+   "strict_precision": 99.9
+  },
+  "errors_read": true
+ },
+ "minitest_minitest": {
+  "language": "Ruby",
+  "revision": "80ec90bbd9ccf1485da8959f743bf0b55eb2b19d",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2322,
+   "found": 997,
+   "right": 779,
+   "other overload": 8,
+   "wrong": 13,
+   "recall": 42.9,
+   "precision": 98.4,
+   "f1": 59.8,
+   "strict_precision": 97.4
+  },
+  "repowise": {
+   "sites": 2322,
+   "found": 1100,
+   "right": 834,
+   "other overload": 10,
+   "wrong": 14,
+   "recall": 47.4,
+   "precision": 98.4,
+   "f1": 63.9,
+   "strict_precision": 97.2
+  },
+  "codaris": {
+   "sites": 2322,
+   "found": 1405,
+   "right": 1116,
+   "other overload": 9,
+   "wrong": 105,
+   "recall": 60.5,
+   "precision": 91.5,
+   "f1": 72.8,
+   "strict_precision": 90.7
+  },
+  "errors_read": true
+ },
+ "mockito_mockito": {
+  "language": "Java",
+  "revision": "660f57630fd3e2e8c11115e97832bf6d4cd1f7ba",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 20407,
+   "found": 12757,
+   "right": 9309,
+   "other overload": 768,
+   "wrong": 315,
+   "recall": 62.5,
+   "precision": 97.0,
+   "f1": 76.0,
+   "strict_precision": 89.6
+  },
+  "repowise": {
+   "sites": 20407,
+   "found": 20273,
+   "right": 14972,
+   "other overload": 13,
+   "wrong": 3,
+   "recall": 99.3,
+   "precision": 100.0,
+   "f1": 99.7,
+   "strict_precision": 99.9
+  },
+  "codaris": {
+   "sites": 20407,
+   "found": 20237,
+   "right": 15110,
+   "other overload": 374,
+   "wrong": 4,
+   "recall": 99.2,
+   "precision": 100.0,
+   "f1": 99.6,
+   "strict_precision": 97.6
+  },
+  "errors_read": true
+ },
+ "mux": {
+  "language": "Go",
+  "revision": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 1236,
+   "found": 1227,
+   "right": 603,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 99.3,
+   "precision": 100.0,
+   "f1": 99.6,
+   "strict_precision": 100.0
+  },
+  "repowise": {
+   "sites": 1236,
+   "found": 898,
+   "right": 483,
+   "other overload": 1,
+   "wrong": 0,
+   "recall": 72.7,
+   "precision": 100.0,
+   "f1": 84.2,
+   "strict_precision": 99.8
+  },
+  "codaris": {
+   "sites": 1236,
+   "found": 1233,
+   "right": 609,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 99.8,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 100.0
+  },
+  "errors_read": true
+ },
+ "nikic_PHP-Parser": {
+  "language": "PHP",
+  "revision": "de4244d3d60edae5f385335541c455da9335fefd",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 4141,
+   "found": 1775,
+   "right": 1363,
+   "other overload": 4,
+   "wrong": 11,
+   "recall": 42.9,
+   "precision": 99.2,
+   "f1": 59.9,
+   "strict_precision": 98.9
+  },
+  "repowise": {
+   "sites": 4141,
+   "found": 3918,
+   "right": 2610,
+   "other overload": 7,
+   "wrong": 266,
+   "recall": 94.6,
+   "precision": 90.8,
+   "f1": 92.7,
+   "strict_precision": 90.5
+  },
+  "codaris": {
+   "sites": 4141,
+   "found": 4128,
+   "right": 2704,
+   "other overload": 0,
+   "wrong": 29,
+   "recall": 99.7,
+   "precision": 98.9,
+   "f1": 99.3,
+   "strict_precision": 98.9
+  },
+  "errors_read": false
+ },
+ "nlohmann_json": {
+  "language": "C++",
+  "revision": "e6074a6306c77dae93d00bd6c4ec07d6aae54309",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 4411,
+   "found": 3607,
+   "right": 2625,
+   "other overload": 103,
+   "wrong": 165,
+   "recall": 81.8,
+   "precision": 94.3,
+   "f1": 87.6,
+   "strict_precision": 90.7
+  },
+  "repowise": {
+   "sites": 4411,
+   "found": 3303,
+   "right": 2301,
+   "other overload": 38,
+   "wrong": 28,
+   "recall": 74.9,
+   "precision": 98.8,
+   "f1": 85.2,
+   "strict_precision": 97.2
+  },
+  "codaris": {
+   "sites": 4411,
+   "found": 4077,
+   "right": 3021,
+   "other overload": 253,
+   "wrong": 13,
+   "recall": 92.4,
+   "precision": 99.6,
+   "f1": 95.9,
+   "strict_precision": 91.9
+  },
+  "errors_read": true
+ },
+ "pinterest_ktlint": {
+  "language": "Kotlin",
+  "revision": "798fe29c8d85a37b4c6bcbac92b83ab90e9191e1",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 10505,
+   "found": 5012,
+   "right": 4589,
+   "other overload": 1340,
+   "wrong": 87,
+   "recall": 47.7,
+   "precision": 98.6,
+   "f1": 64.3,
+   "strict_precision": 76.3
+  },
+  "repowise": {
+   "sites": 10505,
+   "found": 6556,
+   "right": 5974,
+   "other overload": 0,
+   "wrong": 1,
+   "recall": 62.4,
+   "precision": 100.0,
+   "f1": 76.8,
+   "strict_precision": 100.0
+  },
+  "codaris": {
+   "sites": 10505,
+   "found": 10290,
+   "right": 8145,
+   "other overload": 1,
+   "wrong": 1,
+   "recall": 98.0,
+   "precision": 100.0,
+   "f1": 99.0,
+   "strict_precision": 100.0
+  },
+  "errors_read": false
+ },
+ "rack_rack": {
+  "language": "Ruby",
+  "revision": "9ea4721aa55ca62e02f2083ffa1e3a1a2cea730e",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2940,
+   "found": 481,
+   "right": 402,
+   "other overload": 10,
+   "wrong": 28,
+   "recall": 16.4,
+   "precision": 93.6,
+   "f1": 27.9,
+   "strict_precision": 91.4
+  },
+  "repowise": {
+   "sites": 2940,
+   "found": 1059,
+   "right": 335,
+   "other overload": 40,
+   "wrong": 85,
+   "recall": 36.0,
+   "precision": 81.5,
+   "f1": 50.0,
+   "strict_precision": 72.8
+  },
+  "codaris": {
+   "sites": 2940,
+   "found": 2105,
+   "right": 808,
+   "other overload": 85,
+   "wrong": 241,
+   "recall": 71.6,
+   "precision": 78.7,
+   "f1": 75.0,
+   "strict_precision": 71.3
+  },
+  "errors_read": false
+ },
+ "rayon": {
+  "language": "Rust",
+  "revision": "599425d4a4c64714632817f48496dbc53f656a90",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 4863,
+   "found": 3284,
+   "right": 2693,
+   "other overload": 40,
+   "wrong": 215,
+   "recall": 67.5,
+   "precision": 92.7,
+   "f1": 78.1,
+   "strict_precision": 91.4
+  },
+  "repowise": {
+   "sites": 4863,
+   "found": 4547,
+   "right": 3624,
+   "other overload": 2,
+   "wrong": 3,
+   "recall": 93.5,
+   "precision": 99.9,
+   "f1": 96.6,
+   "strict_precision": 99.9
+  },
+  "codaris": {
+   "sites": 4863,
+   "found": 4656,
+   "right": 3695,
+   "other overload": 184,
+   "wrong": 92,
+   "recall": 95.7,
+   "precision": 97.7,
+   "f1": 96.7,
+   "strict_precision": 93.0
+  },
+  "errors_read": true
+ },
+ "redis_redis": {
+  "language": "C",
+  "revision": "3e14ddad960a2a723c627213a90282323c12d03a",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 28747,
+   "found": 28664,
+   "right": 20374,
+   "other overload": 64,
+   "wrong": 0,
+   "recall": 99.7,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 99.7
+  },
+  "repowise": {
+   "sites": 28747,
+   "found": 28699,
+   "right": 20408,
+   "other overload": 19,
+   "wrong": 0,
+   "recall": 99.8,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 99.9
+  },
+  "codaris": {
+   "sites": 28747,
+   "found": 28672,
+   "right": 20382,
+   "other overload": 86,
+   "wrong": 0,
+   "recall": 99.7,
+   "precision": 100.0,
+   "f1": 99.9,
+   "strict_precision": 99.6
+  },
+  "errors_read": true
+ },
+ "regex": {
+  "language": "Rust",
+  "revision": "fde4946d4a3cb367338a21493ec91ec7106a12b4",
+  "first_seen_in_this_round": true,
+  "codegraph": {
+   "sites": 15877,
+   "found": 14587,
+   "right": 8250,
+   "other overload": 154,
+   "wrong": 243,
+   "recall": 91.9,
+   "precision": 97.2,
+   "f1": 94.5,
+   "strict_precision": 95.4
+  },
+  "repowise": {
+   "sites": 15877,
+   "found": 15322,
+   "right": 8897,
+   "other overload": 1,
+   "wrong": 8,
+   "recall": 96.5,
+   "precision": 99.9,
+   "f1": 98.2,
+   "strict_precision": 99.9
+  },
+  "codaris": {
+   "sites": 15877,
+   "found": 15669,
+   "right": 9006,
+   "other overload": 23,
+   "wrong": 44,
+   "recall": 98.7,
+   "precision": 99.5,
+   "f1": 99.1,
+   "strict_precision": 99.3
+  },
+  "errors_read": true
+ },
+ "ripgrep": {
+  "language": "Rust",
+  "revision": "496a9db8afade4e21334133af92fabff15f7cf4e",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 8848,
+   "found": 7859,
+   "right": 5083,
+   "other overload": 86,
+   "wrong": 155,
+   "recall": 88.8,
+   "precision": 97.1,
+   "f1": 92.8,
+   "strict_precision": 95.5
+  },
+  "repowise": {
+   "sites": 8848,
+   "found": 8782,
+   "right": 5687,
+   "other overload": 23,
+   "wrong": 8,
+   "recall": 99.3,
+   "precision": 99.9,
+   "f1": 99.6,
+   "strict_precision": 99.5
+  },
+  "codaris": {
+   "sites": 8848,
+   "found": 8788,
+   "right": 5688,
+   "other overload": 27,
+   "wrong": 9,
+   "recall": 99.3,
+   "precision": 99.8,
+   "f1": 99.6,
+   "strict_precision": 99.4
+  },
+  "errors_read": true
+ },
+ "ruby_csv": {
+  "language": "Ruby",
+  "revision": "b391479e02159cebf9dffa409c2f28f0c871a015",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 1981,
+   "found": 858,
+   "right": 705,
+   "other overload": 8,
+   "wrong": 28,
+   "recall": 43.3,
+   "precision": 96.2,
+   "f1": 59.7,
+   "strict_precision": 95.1
+  },
+  "repowise": {
+   "sites": 1981,
+   "found": 499,
+   "right": 383,
+   "other overload": 18,
+   "wrong": 30,
+   "recall": 25.2,
+   "precision": 93.0,
+   "f1": 39.6,
+   "strict_precision": 88.9
+  },
+  "codaris": {
+   "sites": 1981,
+   "found": 1703,
+   "right": 1307,
+   "other overload": 18,
+   "wrong": 85,
+   "recall": 86.0,
+   "precision": 94.0,
+   "f1": 89.8,
+   "strict_precision": 92.7
+  },
+  "errors_read": true
+ },
+ "ruby_optparse": {
+  "language": "Ruby",
+  "revision": "cb930f4543708caa427653bba07fb5315142fe38",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 755,
+   "found": 139,
+   "right": 95,
+   "other overload": 11,
+   "wrong": 0,
+   "recall": 18.4,
+   "precision": 100.0,
+   "f1": 31.1,
+   "strict_precision": 89.6
+  },
+  "repowise": {
+   "sites": 755,
+   "found": 188,
+   "right": 105,
+   "other overload": 20,
+   "wrong": 17,
+   "recall": 24.9,
+   "precision": 88.0,
+   "f1": 38.8,
+   "strict_precision": 73.9
+  },
+  "codaris": {
+   "sites": 755,
+   "found": 609,
+   "right": 293,
+   "other overload": 2,
+   "wrong": 15,
+   "recall": 80.7,
+   "precision": 95.2,
+   "f1": 87.3,
+   "strict_precision": 94.5
+  },
+  "errors_read": false
+ },
+ "ruby_rake": {
+  "language": "Ruby",
+  "revision": "09a299d8f43047b7685a65e1862163a23581346a",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 3032,
+   "found": 1326,
+   "right": 1027,
+   "other overload": 4,
+   "wrong": 25,
+   "recall": 43.7,
+   "precision": 97.6,
+   "f1": 60.4,
+   "strict_precision": 97.3
+  },
+  "repowise": {
+   "sites": 3032,
+   "found": 891,
+   "right": 688,
+   "other overload": 5,
+   "wrong": 31,
+   "recall": 29.4,
+   "precision": 95.7,
+   "f1": 45.0,
+   "strict_precision": 95.0
+  },
+  "codaris": {
+   "sites": 3032,
+   "found": 2628,
+   "right": 2006,
+   "other overload": 56,
+   "wrong": 273,
+   "recall": 86.7,
+   "precision": 88.3,
+   "f1": 87.5,
+   "strict_precision": 85.9
+  },
+  "errors_read": true
+ },
+ "ruby_rdoc": {
+  "language": "Ruby",
+  "revision": "c8b29449aefdc36ee634f2e79679089fe768d3e9",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 12681,
+   "found": 5039,
+   "right": 3093,
+   "other overload": 28,
+   "wrong": 216,
+   "recall": 39.7,
+   "precision": 93.5,
+   "f1": 55.8,
+   "strict_precision": 92.7
+  },
+  "repowise": {
+   "sites": 12681,
+   "found": 4290,
+   "right": 2792,
+   "other overload": 12,
+   "wrong": 245,
+   "recall": 33.8,
+   "precision": 92.0,
+   "f1": 49.5,
+   "strict_precision": 91.6
+  },
+  "codaris": {
+   "sites": 12681,
+   "found": 10934,
+   "right": 7566,
+   "other overload": 376,
+   "wrong": 2333,
+   "recall": 86.2,
+   "precision": 77.3,
+   "f1": 81.5,
+   "strict_precision": 73.6
+  },
+  "errors_read": true
+ },
+ "ruby_rexml": {
+  "language": "Ruby",
+  "revision": "baef63a3d43ea26c7c954c94096fdcf1b6ed7fb4",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 4198,
+   "found": 1713,
+   "right": 1105,
+   "other overload": 6,
+   "wrong": 70,
+   "recall": 40.8,
+   "precision": 94.1,
+   "f1": 56.9,
+   "strict_precision": 93.6
+  },
+  "repowise": {
+   "sites": 4198,
+   "found": 1137,
+   "right": 729,
+   "other overload": 52,
+   "wrong": 104,
+   "recall": 27.1,
+   "precision": 88.2,
+   "f1": 41.4,
+   "strict_precision": 82.4
+  },
+  "codaris": {
+   "sites": 4198,
+   "found": 3640,
+   "right": 2503,
+   "other overload": 222,
+   "wrong": 531,
+   "recall": 86.7,
+   "precision": 83.7,
+   "f1": 85.2,
+   "strict_precision": 76.9
+  },
+  "errors_read": true
+ },
+ "serilog_serilog": {
+  "language": "C#",
+  "revision": "f951c20cbccf2154eb09920437bd95e8b37f75c0",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 7393,
+   "found": 3109,
+   "right": 2489,
+   "other overload": 471,
+   "wrong": 321,
+   "recall": 42.1,
+   "precision": 90.2,
+   "f1": 57.4,
+   "strict_precision": 75.9
+  },
+  "repowise": {
+   "sites": 7393,
+   "found": 6472,
+   "right": 5406,
+   "other overload": 41,
+   "wrong": 93,
+   "recall": 87.5,
+   "precision": 98.3,
+   "f1": 92.6,
+   "strict_precision": 97.6
+  },
+  "codaris": {
+   "sites": 7393,
+   "found": 7020,
+   "right": 5803,
+   "other overload": 131,
+   "wrong": 32,
+   "recall": 95.0,
+   "precision": 99.5,
+   "f1": 97.2,
+   "strict_precision": 97.3
+  },
+  "errors_read": true
+ },
+ "slimphp_Slim": {
+  "language": "PHP",
+  "revision": "ac00f5b242be32668e39e11c72cf301b97bec331",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 1632,
+   "found": 1133,
+   "right": 1020,
+   "other overload": 2,
+   "wrong": 66,
+   "recall": 69.4,
+   "precision": 93.9,
+   "f1": 79.8,
+   "strict_precision": 93.8
+  },
+  "repowise": {
+   "sites": 1632,
+   "found": 1610,
+   "right": 1507,
+   "other overload": 13,
+   "wrong": 4,
+   "recall": 98.7,
+   "precision": 99.7,
+   "f1": 99.2,
+   "strict_precision": 98.9
+  },
+  "codaris": {
+   "sites": 1632,
+   "found": 1631,
+   "right": 1519,
+   "other overload": 0,
+   "wrong": 4,
+   "recall": 99.9,
+   "precision": 99.7,
+   "f1": 99.8,
+   "strict_precision": 99.7
+  },
+  "errors_read": false
+ },
+ "square_moshi": {
+  "language": "Kotlin",
+  "revision": "fda59acd68a0fc884c16f659fcaa899d67d3e7ec",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 1911,
+   "found": 1050,
+   "right": 891,
+   "other overload": 50,
+   "wrong": 52,
+   "recall": 54.9,
+   "precision": 94.8,
+   "f1": 69.6,
+   "strict_precision": 89.7
+  },
+  "repowise": {
+   "sites": 1911,
+   "found": 1821,
+   "right": 1616,
+   "other overload": 2,
+   "wrong": 4,
+   "recall": 95.3,
+   "precision": 99.8,
+   "f1": 97.5,
+   "strict_precision": 99.6
+  },
+  "codaris": {
+   "sites": 1911,
+   "found": 1892,
+   "right": 1701,
+   "other overload": 23,
+   "wrong": 12,
+   "recall": 99.0,
+   "precision": 99.3,
+   "f1": 99.2,
+   "strict_precision": 98.0
+  },
+  "errors_read": true
+ },
+ "square_okhttp": {
+  "language": "Kotlin",
+  "revision": "003f3f7f0ee98d3c135fcf0c21b4d57c7d3e5d75",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 29111,
+   "found": 17273,
+   "right": 12467,
+   "other overload": 443,
+   "wrong": 1639,
+   "recall": 59.3,
+   "precision": 88.7,
+   "f1": 71.1,
+   "strict_precision": 85.7
+  },
+  "repowise": {
+   "sites": 29111,
+   "found": 26063,
+   "right": 19416,
+   "other overload": 166,
+   "wrong": 443,
+   "recall": 89.5,
+   "precision": 97.8,
+   "f1": 93.5,
+   "strict_precision": 97.0
+  },
+  "codaris": {
+   "sites": 29111,
+   "found": 28895,
+   "right": 21917,
+   "other overload": 245,
+   "wrong": 591,
+   "recall": 99.3,
+   "precision": 97.4,
+   "f1": 98.3,
+   "strict_precision": 96.3
+  },
+  "errors_read": true
+ },
+ "twigphp_Twig": {
+  "language": "PHP",
+  "revision": "97de01a947855d7f2d0a5b6aa171389a231fd71a",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 10480,
+   "found": 5754,
+   "right": 3807,
+   "other overload": 50,
+   "wrong": 41,
+   "recall": 54.9,
+   "precision": 98.9,
+   "f1": 70.6,
+   "strict_precision": 97.7
+  },
+  "repowise": {
+   "sites": 10480,
+   "found": 10077,
+   "right": 7053,
+   "other overload": 183,
+   "wrong": 90,
+   "recall": 96.2,
+   "precision": 98.8,
+   "f1": 97.4,
+   "strict_precision": 96.3
+  },
+  "codaris": {
+   "sites": 10480,
+   "found": 10388,
+   "right": 7246,
+   "other overload": 0,
+   "wrong": 8,
+   "recall": 99.1,
+   "precision": 99.9,
+   "f1": 99.5,
+   "strict_precision": 99.9
+  },
+  "errors_read": false
+ },
+ "yhirose_cpp-httplib": {
+  "language": "C++",
+  "revision": "c4bf6f52ad933296dddbf524f0730a1a6a87b100",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 2348,
+   "found": 1993,
+   "right": 1611,
+   "other overload": 106,
+   "wrong": 0,
+   "recall": 84.9,
+   "precision": 100.0,
+   "f1": 91.8,
+   "strict_precision": 93.8
+  },
+  "repowise": {
+   "sites": 2348,
+   "found": 1735,
+   "right": 1383,
+   "other overload": 61,
+   "wrong": 0,
+   "recall": 73.9,
+   "precision": 100.0,
+   "f1": 85.0,
+   "strict_precision": 95.8
+  },
+  "codaris": {
+   "sites": 2348,
+   "found": 2298,
+   "right": 1879,
+   "other overload": 139,
+   "wrong": 0,
+   "recall": 97.9,
+   "precision": 100.0,
+   "f1": 98.9,
+   "strict_precision": 93.1
+  },
+  "errors_read": true
+ },
+ "zoxide": {
+  "language": "Rust",
+  "revision": "155acd3c836306a662b02983e4b77bcfe3a5e9dd",
+  "first_seen_in_this_round": false,
+  "codegraph": {
+   "sites": 198,
+   "found": 182,
+   "right": 152,
+   "other overload": 0,
+   "wrong": 9,
+   "recall": 91.9,
+   "precision": 94.4,
+   "f1": 93.1,
+   "strict_precision": 94.4
+  },
+  "repowise": {
+   "sites": 198,
+   "found": 190,
+   "right": 156,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 96.0,
+   "precision": 100.0,
+   "f1": 97.9,
+   "strict_precision": 100.0
+  },
+  "codaris": {
+   "sites": 198,
+   "found": 196,
+   "right": 162,
+   "other overload": 0,
+   "wrong": 0,
+   "recall": 99.0,
+   "precision": 100.0,
+   "f1": 99.5,
+   "strict_precision": 100.0
+  },
+  "errors_read": true
+ }
+}
