@@ -11,7 +11,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent / "referees"
 sys.path.insert(0, str(HERE))
-PARSERS = all(importlib.util.find_spec(m) for m in ("tree_sitter", "tree_sitter_java", "tree_sitter_typescript", "tree_sitter_cpp"))
+PARSERS = all(importlib.util.find_spec(m) for m in ("tree_sitter", "tree_sitter_java", "tree_sitter_typescript", "tree_sitter_cpp", "tree_sitter_c_sharp"))
 
 JAVA = """class A {
   void run(int a) { one(); }
