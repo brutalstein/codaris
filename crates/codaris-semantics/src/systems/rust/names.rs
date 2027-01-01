@@ -109,6 +109,8 @@ pub(super) enum Method {
     Known(Vec<Id>, Ty),
     /// A library's method, with the type it was found on.
     Outside(Ty),
+    /// Impls that only the form of the arguments tells apart: `From<&[u8]>` beside `From<Vec<u8>>`.
+    Several(Vec<Id>, Ty),
     /// Several impls fit and the arguments do not tell them apart.
     Unknown,
 }
@@ -225,7 +227,15 @@ impl Rust {
                 return found;
             }
         }
-        for import in imports.iter().filter(|i| i.name.is_none()) {
+        // `use shelf::Wood::*` does not say what `shelf` is; the same line in several functions is looked at once.
+        let stars = imports.iter().filter(|i| i.name.is_none());
+        let stars = stars.filter(|i| i.path.first() != Some(name));
+        let mut passed: Vec<&[Arc<str>]> = Vec::new();
+        for import in stars {
+            if passed.contains(&&import.path[..]) {
+                continue;
+            }
+            passed.push(&import.path);
             let found = match self.follow(module, &import.path, Space::Type, seen) {
                 Found::Module(other) if other != module => {
                     self.look(other, name, space, last, seen)
@@ -682,8 +692,10 @@ impl Rust {
             }
             // `impl From<A>` beside `impl From<B>`, `impl Foo<A>` beside `impl Foo<B>`.
             found.retain(|f| self.fits(*f, ty, args));
-            if found.len() != 1 {
-                return Some(Method::Unknown);
+            match found.len() {
+                0 => return Some(Method::Unknown),
+                1 => {}
+                _ => return Some(Method::Several(found, ty.clone())),
             }
         }
         if let [only] = found.as_slice() {
@@ -814,7 +826,7 @@ impl Rust {
             Some((
                 &one.this,
                 trait_of,
-                (!once).then_some((&one.of, &func.params)),
+                (!once).then_some((&one.of, &func.params, func.first)),
             ))
         };
         found.windows(2).all(|w| shape(&w[0]) == shape(&w[1]))
@@ -915,6 +927,9 @@ impl Rust {
         let found = self.through(ty, |ty| {
             if !ty.is_known() {
                 return Some(Method::Unknown);
+            }
+            if matches!(ty, Ty::Ext(of, _) if super::library::has_itself(of, name)) {
+                return Some(Method::Outside(ty.clone()));
             }
             // A holder's own methods come before those of what it holds.
             let own = matches!(

@@ -51,6 +51,8 @@ enum Callee {
     Makes(Ty, bool),
     Value(Ty),
     Outside(Option<Ty>, Arc<str>),
+    /// Impls of one trait that only the form of the argument tells apart.
+    Several(Vec<Id>, Ty),
     Unknown,
 }
 
@@ -198,6 +200,13 @@ impl<'a> Walk<'a> {
                 matches!(name, Some("vec" | "format")).then(|| named(By::Value))
             }
             "struct_expression" => Some(named(By::Value)),
+            "type_cast_expression" => Some(Form::of(field(node, "type"))),
+            "string_literal" | "raw_string_literal" => {
+                let bytes = self.text(node).starts_with('b');
+                let list = if bytes { List::Array } else { List::Named };
+                let held = By::Shared;
+                Some(Form { held, list })
+            }
             "call_expression" => {
                 let called = field(node, "function")?;
                 let method = field(called, "field").map(|f| self.text(f));
@@ -213,6 +222,11 @@ impl<'a> Walk<'a> {
                             ..inner
                         })
                     }
+                    ("field_expression", Some("as_bytes" | "as_slice")) => Some(Form {
+                        held: By::Shared,
+                        list: List::Slice,
+                    }),
+                    ("field_expression", Some("as_str")) => Some(named(By::Shared)),
                     ("field_expression", Some("to_vec" | "collect" | "to_owned" | "to_string")) => {
                         Some(named(By::Value))
                     }
@@ -601,7 +615,7 @@ impl<'a> Walk<'a> {
             }
             Callee::Makes(ty, true) | Callee::Value(ty) => ty,
             Callee::Makes(ty, false) => Ty::Fn(Vec::new(), Box::new(ty)),
-            Callee::Outside(..) | Callee::Unknown => Ty::Unknown,
+            Callee::Outside(..) | Callee::Several(..) | Callee::Unknown => Ty::Unknown,
         }
     }
 
@@ -618,6 +632,7 @@ impl<'a> Walk<'a> {
         match self.rust.on_type(&this, name, args, of, Some(&self.around)) {
             Some(Method::Known(ids, _)) if itself(&ids) => {}
             Some(Method::Known(ids, this)) => return Callee::Funcs(ids, Some(this)),
+            Some(Method::Several(ids, this)) => return Callee::Several(ids, this),
             Some(Method::Unknown) => return Callee::Unknown,
             _ => {}
         }
@@ -1208,6 +1223,57 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Of impls of one trait for several types, the one whose first parameter is written like the argument.
+    fn by_form(&self, ids: Vec<Id>, list: &[Node], method: bool) -> Option<Id> {
+        let mut same = ids.into_iter().filter(|id| {
+            let func = self.rust.func(*id);
+            let at = usize::from(!method && func.is_some_and(|f| f.has_self));
+            let Some((value, func)) = list.get(at).zip(func) else {
+                return false;
+            };
+            match self.form(*value) {
+                Some(form) => func.first == form,
+                // `value.as_ref()` is a reference, to whatever it is.
+                None => {
+                    let called = field(*value, "function").and_then(|f| field(f, "field"));
+                    called.is_some_and(|n| self.text(n) == "as_ref")
+                        && func.first.held == By::Shared
+                }
+            }
+        });
+        same.next().filter(|_| same.next().is_none())
+    }
+
+    /// The method of a trait that belongs to the value it is handed: `Shape::area(&square)`.
+    fn of_value(&self, list: &[Node], types: &[Ty], name: &str, of: Id) -> Option<(Vec<Id>, Ty)> {
+        let (value, ty) = (list.first()?, types.first()?);
+        let plain = match ty {
+            Ty::Own(id, _) => !self.rust.is_trait(*id),
+            ty => matches!(ty, Ty::Ext(..) | Ty::Tuple(_)),
+        };
+        if !plain {
+            return None;
+        }
+        let found = self
+            .rust
+            .on_type(ty, name, types, Some(of), Some(&self.around))?;
+        let Method::Known(mut ids, this) = found else {
+            return None;
+        };
+        if ids.len() > 1 {
+            // `&self` of the method takes up the `&` of the value.
+            let form = self.form(*value).map(|form| match value.kind() {
+                "reference_expression" | "type_cast_expression" => Form {
+                    held: By::Value,
+                    ..form
+                },
+                _ => form,
+            });
+            ids = self.rust.reached(ids, form?);
+        }
+        Some((ids, this))
+    }
+
     fn path_call(&mut self, callee: Node, list: &[Node], explicit: &[Ty], wanted: &Ty) -> Ty {
         let name_node = field(callee, "name").unwrap_or(callee);
         let name = self.text(name_node);
@@ -1224,10 +1290,28 @@ impl<'a> Walk<'a> {
         };
         // Arguments tell impls of `From` apart, so they come first where that is needed.
         let mut args = None;
-        if matches!(found, Callee::Unknown) {
+        if matches!(found, Callee::Unknown | Callee::Several(..)) {
             let types = self.arguments(list, &[]);
             found = self.callee(callee, &types);
             args = Some(types);
+        }
+        if let Callee::Several(ids, this) = found {
+            found = match self.by_form(ids, list, false) {
+                Some(one) => Callee::Funcs(vec![one], Some(this)),
+                None => Callee::Unknown,
+            };
+        }
+        // `Trait::method(&value)`: the value says whose method it is.
+        if let Callee::Funcs(ids, Some(Ty::Own(of, _))) = &found {
+            let has_self = self.rust.func(ids[0]).is_some_and(|f| f.has_self);
+            if has_self && self.rust.is_trait(*of) && self.around.names.is_empty() {
+                let of = *of;
+                let types = args.take().unwrap_or_else(|| self.arguments(list, &[]));
+                if let Some((ids, this)) = self.of_value(list, &types, name, of) {
+                    found = Callee::Funcs(ids, Some(this));
+                }
+                args = Some(types);
+            }
         }
         match found {
             Callee::Funcs(mut ids, mut this) => {
@@ -1285,7 +1369,7 @@ impl<'a> Walk<'a> {
                 let args = args.unwrap_or_else(|| self.arguments(list, &expects));
                 self.rust.outside(holder.as_ref(), &name, &args, wanted)
             }
-            Callee::Unknown => {
+            Callee::Several(..) | Callee::Unknown => {
                 self.site(name_node, name, Vec::new(), Bound::Unknown, Use::Call);
                 // Whichever `impl From<…>` it is, `Type::from` makes a `Type`.
                 match field(callee, "path").filter(|_| name == "from") {
@@ -1388,10 +1472,16 @@ impl<'a> Walk<'a> {
         let name = self.text(name_node);
         let mut found = self.rust.method(&ty, name, &[], &self.around);
         let mut args = None;
-        if matches!(found, Method::Unknown) {
+        if matches!(found, Method::Unknown | Method::Several(..)) {
             let types = self.arguments(list, &[]);
             found = self.rust.method(&ty, name, &types, &self.around);
             args = Some(types);
+        }
+        if let Method::Several(ids, on) = found {
+            found = match self.by_form(ids, list, true) {
+                Some(one) => Method::Known(vec![one], on),
+                None => Method::Unknown,
+            };
         }
         // Methods that the standard library writes with one of the project: `into` calls `From::from`, `to_string` calls
         // `Display::fmt`.
@@ -1432,7 +1522,7 @@ impl<'a> Walk<'a> {
                     wanted,
                 })
             }
-            Method::Unknown => {
+            Method::Several(..) | Method::Unknown => {
                 self.site(name_node, name, Vec::new(), Bound::Unknown, Use::Call);
                 Ty::Unknown
             }

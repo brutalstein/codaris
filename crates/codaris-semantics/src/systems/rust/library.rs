@@ -60,6 +60,28 @@ const PRIMITIVE: &[&str] = &[
     "i128", "isize", "f32", "f64",
 ];
 
+/// Methods that the library itself gives a type come before those of a trait of the project.
+pub(super) fn has_itself(of: &str, name: &str) -> bool {
+    let text = matches!(of, "str" | "String");
+    let list = of != "String" && is_list(of);
+    match name {
+        "len" | "is_empty" => text || list || is_map(of),
+        "as_str" | "into_bytes" | "push_str" => of == "String",
+        "as_bytes" | "chars" | "trim" | "to_lowercase" | "to_uppercase" | "parse" => text,
+        "as_slice" | "first" | "last" | "push" | "pop" | "to_vec" => list,
+        "is_ascii" | "to_ascii_lowercase" | "to_ascii_uppercase" | "eq_ignore_ascii_case" => {
+            text || matches!(of, "char" | "u8")
+        }
+        "is_ascii_digit" | "is_ascii_alphabetic" | "is_ascii_alphanumeric" => {
+            matches!(of, "char" | "u8")
+        }
+        "abs" | "pow" | "min_value" | "max_value" | "checked_add" | "wrapping_add" => {
+            is_primitive(of) && !matches!(of, "char" | "bool" | "str")
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn is_primitive(name: &str) -> bool {
     PRIMITIVE.contains(&name)
 }
@@ -412,6 +434,9 @@ impl Walk<'_> {
             // `http::Response<Body>`
             "Response" | "Request" if matches!(name, "body" | "body_mut" | "into_body") => {
                 on.arg(0)
+            }
+            "str" | "String" if matches!(name, "as_bytes" | "into_bytes") => {
+                Ty::ext("Vec", vec![ext("u8")])
             }
             "Arena" if name == "alloc" => on.arg(0),
             "DirEntry" | "TempDir" if name == "path" => ext("PathBuf"),

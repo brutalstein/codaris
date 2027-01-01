@@ -508,3 +508,19 @@ fn whole_prefers_overload_declaration_with_body() {
     assert_eq!(ambient.len(), 1);
     assert_eq!(program.place(ambient[0]).line, 1);
 }
+
+#[test]
+fn a_star_import_takes_the_place_of_the_module_of_its_name() {
+    check(&[
+        ("shelf/__init__.py", "from .shelf import *\n"),
+        (
+            "shelf/shelf.py",
+            "class shelf:\n    def put(self, a):\n        return self\n\ndef other():\n    return shelf()  #: shelf=shelf/shelf.py:1\n",
+        ),
+        ("shelf/wood.py", "def saw():\n    pass\n"),
+        (
+            "test.py",
+            "import shelf\nfrom shelf import wood\nshelf.shelf().put(1)  #: put=shelf/shelf.py:2\nwood.saw()  #: saw=shelf/wood.py:1\n",
+        ),
+    ]);
+}

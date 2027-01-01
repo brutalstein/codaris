@@ -653,6 +653,11 @@ impl Program {
                     return found;
                 }
             }
+            // `from .shelf import *` puts its `shelf` in the place of the module of that name.
+            let found = self.through_stars(file, name, space, seen);
+            if found.iter().any(|hit| !matches!(hit.slot, Slot::Outside)) {
+                return found;
+            }
             if !f.library {
                 let dir = f
                     .path
@@ -665,7 +670,6 @@ impl Program {
                     }
                 }
             }
-            let found = self.through_stars(file, name, space, seen);
             if found.is_empty() {
                 // A stub that leaves the name out: the module beside it.
                 if let Some(real) = f.path.strip_suffix('i').filter(|p| self.project.has(p)) {

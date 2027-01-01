@@ -39,3 +39,23 @@ Every idea that was tried on ranking and binding since 2026-12-30, one at a time
 | 30 | Order of files also from the project's history: how often and how lately a file changed, and past commits that read like the report | bug localisation literature | hit@1 / @5 / MRR of our first 20 files, 713 issues of 49 projects, by project | 71.9 / 88.9 / 78.9 | 71.9 / 89.5 / 79.2 (hit@1 +0.0) | reading the whole history at indexing | no: where the first file is wrong, history has the right one first in 11 of 200 |
 | 31 | Small budgets: at least 80 tokens for further files by name, instead of a 25th of the budget | own | fixed files named / issues with a changed line shown at 1k tokens, 157 issues | 73.6 / 47.1 | 77.3 / 46.5 (+3.7 [+1.1, +6.5] / −0.6 [−1.9, +0.0]) | none | yes |
 | 32 | The same with 130 tokens | own | same | 73.6 / 47.1 | 80.3 / 45.9 (+6.8 [+3.0, +11.2] / −1.3 [−3.6, +1.2]) | none | no: takes lines |
+| 33 | C and C++: words in a declaration that no grammar can know (`EXPORT_API`, `GUARDED_BY(x)`, `PUBLIC(const char *) name()`) are blanked by where they stand | where codegraph was ahead on libexpat | F1 of calls, libexpat / pugixml / cJSON; lines the grammar cannot read in 26 other projects | 60.5 / 70.4 / 99.9; 38,500 | 99.3 / 92.4 / 99.7; about 13,000 | none | yes |
+| 34 | C++: namespaces from the braces alone where the grammar lost its way | own | in 33 | – | – | none | in 33 |
+| 35 | Kotlin: which function of one name, by the language's own rules: a literal takes the type asked for, other numbers keep theirs, defaults are inherited, `@LowPriorityInOverloadResolution` and hidden functions come last or never, a module's own twin first, a class within a function belongs to it | calls that Repowise had right | F1, mean of clikt, kotlinx-io, serialization, datetime, arrow, kotlinpoet | 70.0 (a crash on one counts as 0; 84.0 without it) | 95.1, by the corrected referee | none | yes |
+| 36 | C#: the number of written type arguments rules methods out; `Task` is no `Task<T>`; a lambda handed to a local function knows its parameters; operators and destructors call too | calls that Repowise had right | F1, CommandLineParser / Polly / Newtonsoft | 93.6 / 97.5 / 96.8 | 96.0 / 97.9 / 97.4 | none | yes |
+| 37 | C#: an extension method of the project on a value of an unknown library type, unless many library types have a method of that name | Repowise binds by name there | recall / precision, CommandLineParser; Dapper | 96.6 / 95.5; 97.0 / 99.4 | 97.1 / 95.2; 97.2 / 99.4 | none | yes |
+| 38 | Java: `T... rest` only where no method takes the arguments as they are | the language's phases | F1, commons-csv / commons-lang / JavaPoet | 99.2 / 98.3 / 99.4 | 99.5 / 98.3 / 98.8 | none | no: types of libraries are not known well enough to rule the others out |
+| 39 | Java: private methods only within their file | calls that Repowise had right | F1, commons-csv / commons-lang | 99.2 / 98.3 | 99.5 / 98.4 | none | yes |
+| 40 | Python: `from .shelf import *` puts its `shelf` in the place of the module | both rivals had it right | F1, furl; 18 others | 88.7; – | 99.7; the same | none | yes |
+| 41 | Rust: a glob import is not asked for the name its own path starts with | both rivals had it right | F1, rust-url | 96.4 | 98.4 | none | yes |
+| 42 | Rust: `From<&[u8]>` beside `From<Vec<u8>>` by how the argument is written; `Trait::method(&value)` leads to the method of the value | own | F1, rust-csv / log | 98.7 / 92.5 | 99.9 / 94.7 | none | yes |
+| 43 | Rust: a method that the library itself gives a type comes before that of a trait of the project | the language's rules | F1, http / rust-url | 95.3 / 98.4 | 96.4 / 98.7 | none | yes |
+
+The idea of 35 to 43 is the same: look at each call that another tool had right and Codaris had not, find the rule of the language behind
+it, and write that rule. The projects named were fresh before and are tuning projects since.
+
+Read and not tried: spreading a score along the call graph to find the file of a report. An
+[audit of nine methods on 129 tasks](https://arxiv.org/abs/2612.04270) found it worse than plain text search for functions (31.6 to 36.8
+against 49.6 in the first five) and no better for files. Following links one step from a match is what
+[LARGER](https://arxiv.org/abs/2605.16352) gains most from (48.2 to 55.7 on MuLocBench); Codaris lists callers and callees beside a match
+already. That the same audit gains most on plain-language reports from text embeddings agrees with 18, whose gain was too small for its size.

@@ -43,6 +43,8 @@ struct Func {
     params: Vec<Written>,
     /// Takes a reference to a reference: `&&'static str`.
     twice: bool,
+    /// What the type of the first parameter is written as.
+    first: Form,
     has_self: bool,
     result: Written,
 }
@@ -465,6 +467,7 @@ impl<'a> Reader<'a> {
         let def = self.define(name, owner, kind, node);
         self.funcs.insert(node.start_byte(), def);
         let (mut params, mut has_self, mut twice) = (Vec::new(), false, false);
+        let mut first = Form::default();
         for one in field(node, "parameters").map(kids).unwrap_or_default() {
             let itself = one.kind() == "self_parameter"
                 || field(one, "pattern").is_some_and(|p| p.kind() == "self");
@@ -473,6 +476,9 @@ impl<'a> Reader<'a> {
             } else if one.kind() == "parameter" {
                 let ty = field(one, "type");
                 let inner = ty.and_then(|t| field(t, "type"));
+                if params.is_empty() {
+                    first = Form::of(ty);
+                }
                 let refers = |n: Option<Node>| n.is_some_and(|n| n.kind() == "reference_type");
                 twice |= refers(ty) && refers(inner);
                 params.push(self.written(ty));
@@ -488,6 +494,7 @@ impl<'a> Reader<'a> {
             generics: generics(node, self.source),
             params,
             twice,
+            first,
             has_self,
             result: result.map_or(Written::Tuple(Vec::new()), |r| written(r, self.source)),
         });

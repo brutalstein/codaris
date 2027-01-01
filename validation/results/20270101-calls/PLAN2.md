@@ -1,6 +1,6 @@
 # A second set of fresh projects, chosen after the first was used up
 
-Written on 2027-01-02, before one of these projects was cloned, indexed or scored. The first set ([PLAN.md](PLAN.md)) was scored once as it
+Written on 2027-01-01, before one of these projects was cloned, indexed or scored. The first set ([PLAN.md](PLAN.md)) was scored once as it
 was, and its mistakes were then used to make Codaris better, so it no longer says what a project nobody has looked at would give. This one does:
 Codaris **and the scorers** at commit `054e4e8` are what gets measured. All projects below are scored once and all scores are published, also
 where a rival is ahead. A project falls out only when its referee cannot run at all, and is then named with the reason.

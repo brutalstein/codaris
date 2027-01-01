@@ -1922,6 +1922,13 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         explicit: Vec<Ty>,
         on: Option<&Ty>,
     ) -> Ty {
+        let mut methods = methods;
+        // In Java what is private is so for the whole file, and for that alone.
+        let away =
+            |id: &Id| id.0 != self.file && self.all.func(*id).is_some_and(|f| f.marks.private);
+        if !SHARP && !methods.found.iter().all(|(id, _)| away(id)) {
+            methods.found.retain(|(id, _)| !away(id));
+        }
         let ids: Vec<Id> = methods.found.iter().map(|f| f.0).collect();
         let found = self
             .all

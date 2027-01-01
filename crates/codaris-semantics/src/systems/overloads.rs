@@ -537,3 +537,53 @@ class Test {
     assert_eq!(lines("a.cs", source, "Ok"), [vec![23], vec![22]]);
     assert_eq!(lines("a.cs", source, "Plain"), [vec![20, 27, 28]]);
 }
+
+#[test]
+fn rust_the_form_of_an_argument_chooses_the_impl() {
+    let source = "struct Row;
+impl From<Vec<u8>> for Row { fn from(a: Vec<u8>) -> Row { Row } }
+impl<'a> From<&'a [u8]> for Row { fn from(a: &'a [u8]) -> Row { Row } }
+fn test(s: String) {
+    let a = Row::from(vec![1]);
+    let b = Row::from(s.as_bytes());
+}
+fn bound<T: AsRef<[u8]>>(s: T) { let a = Row::from(s.as_ref()); }
+trait Area { fn area(&self) -> u8; fn is_ascii(&self) -> bool; }
+impl Area for Row { fn area(&self) -> u8 { 1 } fn is_ascii(&self) -> bool { true } }
+impl Area for u8 { fn area(&self) -> u8 { 1 } fn is_ascii(&self) -> bool { true } }
+fn shapes(n: u8) { Area::area(&Row); Area::area(&n); n.is_ascii(); }
+";
+    let all = [
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        ("src/lib.rs", source),
+    ];
+    let of = |name| -> Vec<Vec<u32>> {
+        let found = each(&all, name).into_iter();
+        let line = |place: &String| place.rsplit(':').next().and_then(|n| n.parse().ok());
+        found
+            .map(|(_, all)| all.iter().filter_map(line).collect())
+            .collect()
+    };
+    assert_eq!(of("from"), [vec![5], vec![6, 8]]);
+    assert_eq!(of("area"), [vec![12], vec![12], vec![]]);
+    assert_eq!(of("is_ascii").concat(), Vec::<u32>::new());
+}
+
+#[test]
+fn rust_many_globs_do_not_hide_a_crate() {
+    let test = "fn a() { use app::Kind::*; }
+fn b() { use app::Kind::*; }
+fn c() { use app::Kind::*; }
+fn d() { use app::Kind::*; }
+fn e() { app::Item::new(); }
+";
+    let all = [
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        (
+            "src/lib.rs",
+            "pub enum Kind { A }\npub struct Item;\nimpl Item { pub fn new() -> Item { Item } }\n",
+        ),
+        ("tests/all.rs", test),
+    ];
+    told_apart(&all, "new", &[("src/lib.rs:3", &["tests/all.rs:5"])]);
+}
