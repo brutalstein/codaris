@@ -364,3 +364,21 @@ fn c_a_definition_for_another_system_is_found_by_its_callers_too() {
     // Who asks for the one of the other system is told who would call it there.
     assert_eq!(uses(away), ["src/core.c:2"], "{found:?}");
 }
+
+#[test]
+fn kotlin_a_companion_can_be_of_the_type_it_stands_in() {
+    let source = "sealed class Format(val size: Int) {
+  companion object Default : Format(3)
+  fun write(text: String) {}
+}
+open class Left { companion object : Right() }
+open class Right { companion object : Left() }
+fun test(format: Format) {
+  format.write(\"a\")
+  Format.write(\"a\")
+  format.missing(1)
+  Left.missing(1)
+}
+";
+    assert_eq!(lines("Out.kt", source, "write"), [[8, 9]]);
+}

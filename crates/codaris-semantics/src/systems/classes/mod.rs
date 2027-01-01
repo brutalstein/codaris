@@ -575,6 +575,22 @@ impl<const SHARP: bool> Classes<SHARP> {
 
     /// Everything of a name that can be called on a value.
     fn methods(&self, ty: &Ty, name: &str) -> Methods {
+        let mut out = self.own_methods(ty, name);
+        if out.found.is_empty() && !self.companions.is_empty() {
+            let (own, beside) = self.beside(ty, |on| {
+                let methods = self.own_methods(on, name);
+                (!methods.found.is_empty()).then_some(methods)
+            });
+            if let Some(own) = own {
+                return own;
+            }
+            out.outside |= beside;
+        }
+        out
+    }
+
+    /// The same without what stands beside a type.
+    fn own_methods(&self, ty: &Ty, name: &str) -> Methods {
         let mut out = Methods::default();
         for one in self.line(ty) {
             match &one {
@@ -601,20 +617,16 @@ impl<const SHARP: bool> Classes<SHARP> {
                 Ty::Unknown => out.unknown = true,
             }
         }
-        if out.found.is_empty() && !self.companions.is_empty() {
-            let (own, beside) = self.beside(ty, |on| {
-                let methods = self.methods(on, name);
-                (!methods.found.is_empty()).then_some(methods)
-            });
-            if let Some(own) = own {
-                return own;
-            }
-            out.outside |= beside;
-        }
         out
     }
 
+    /// A companion can be one of the types it stands in, so what is beside is looked at once and no further.
     fn field(&self, ty: &Ty, name: &str) -> Option<Ty> {
+        self.own_field(ty, name)
+            .or_else(|| self.beside(ty, |on| self.own_field(on, name)).0)
+    }
+
+    fn own_field(&self, ty: &Ty, name: &str) -> Option<Ty> {
         if let Ty::Ext(maybe, inner) = ty {
             if &**maybe == library::MAYBE {
                 return match name {
@@ -651,7 +663,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                 _ => {}
             }
         }
-        self.beside(ty, |on| self.field(on, name)).0
+        None
     }
 
     /// The type of a parameter as it is written.
