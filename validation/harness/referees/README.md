@@ -25,7 +25,8 @@ TypeScript, JavaScript and Python.
 `rivals.py score <repo> <referee.json> <out>` lays all of them beside a referee. An edge is right only when it names the one definition that the
 compiler names. The same name in the same folder with other parameters is an `overload` and counts as wrong; `lenient_precision` says what it
 would be if it counted as right. Where a tool names several candidates for one call, each is an edge, so all but one are wrong. Which definition a line
-belongs to comes from `outline.py`, a plain Tree-sitter parse that shares no code with any of the tools. Left out for all tools alike: calls
+belongs to comes from `outline.py`, a plain Tree-sitter parse that shares no code with any of the tools. An accessor of C#
+(`get`, `set`) goes by the name of its property, and a class within a function of Kotlin is a class of its own. Left out for all tools alike: calls
 that the compiler makes and nobody wrote, callers that are no function, and places where the referee itself does not know.
 
 `rescore.py` counts the same again with other code and with Universal Ctags for the definitions. The two agree within two points in most languages.

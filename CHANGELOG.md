@@ -6,7 +6,7 @@ may change CLI output, MCP tool output and the index schema. An index written
 by a newer Codaris is refused, not misread; `codaris forget` rebuilds it.
 Measured claims and their limits are listed in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
-## [0.5.0] — 2026-12-31
+## [0.5.0] — 2027-01-01
 
 An index that no longer breaks, call graphs for nine more languages, and an order of files learned from real issues.
 Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
@@ -25,17 +25,18 @@ Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
 - **An edit is known the moment after it was made.** A question that came sooner than the system reported a change could be answered from the old state. Codaris now
   waits for its own mark, a file beside the index and never in the project.
 - **Packed files no longer hold up a project.** One file with everything on a line took up to 48 s and could end the whole indexing.
+- A source file that an engine cannot bear costs that file alone, not the answer.
 - A damaged index is told with what to do about it, wherever it is noticed, in the terminal and to the agent.
 - C and C++ outlines miss far less behind macros, `#if` branches and `typedef`; macros with arguments are symbols. A C header that uses a C++ word as a name is read as C.
 - Calls inside Java lambdas get the same answer on every run.
 
 ### Added
 
-- **Call graphs for Java, Kotlin, C#, C, C++, PHP and Ruby**, beside Rust and Go: `codaris trace`, `codaris_trace` and file impact, bound from source without a build. On 50 open projects,
-  against compilers, F1 is 97 to 100 on average, and 83 in Ruby.
+- **Call graphs for Java, Kotlin, C#, C, C++, PHP and Ruby**, beside Rust and Go: `codaris trace`, `codaris_trace` and file impact, bound from source without a build. In 36 open projects that
+  nobody had looked at, F1 against compilers is 93 or more, 90 in Kotlin and 80 in Ruby; up to 4 of 100 links are wrong, in Ruby 14.
 - `codaris context` tells callers apart by the type a call is made on in every one of these languages.
 - `codaris architecture` and the project map link the files of these languages too, by the names a file writes.
-- One of several overloads that the arguments do not settle is `possible`, not `inferred`.
+- Functions of one name are told apart by the number and types of the arguments, much as the compiler of the language does it. What they do not settle is `possible`, not `inferred`.
 - `validation/harness/robustness.py`, run in CI on Windows, macOS and Linux: damaged input, edits, branch switches, kills while indexing, six clients, every budget,
   no room, a damaged index.
 - [An installation page](docs/install.md) for every platform and client.
@@ -58,7 +59,8 @@ Every number, also where Codaris is behind: [Benchmarks](docs/BENCHMARKS.md).
 - In more than a third of real bug reports the first file is not the right one; in 89 % a right one is among the first ten. In JavaScript, TypeScript and Go fewer than half of the
   reports start at the right file.
 - Later answers in small and middle projects are slower than Semble's: 27 against 6 ms in Flask, 203 against 112 ms in Redis.
-- Ruby calls have an F1 of 82.7, against 96.6 or more in the other languages measured.
+- Who calls whom, in projects nobody had looked at: behind codegraph in C (F1 93.0 against 98.4), behind Repowise in Rust (93.5 against 94.6) and Java (98.9 against 99.9).
+- Ruby calls have an F1 of 80.3, Kotlin 90.4; every other language has 93 or more.
 - On its own Rust reports the new order is not better than the old one (52.2 % against 58.7 %, within chance).
 
 ## [0.4.0] — 2026-12-29

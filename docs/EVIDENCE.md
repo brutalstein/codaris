@@ -9,7 +9,8 @@ historical and are not rewritten.
 
 - 1,148 issues of SWE-bench Multilingual, SWE-bench Lite and Loc-Bench, opened once with a frozen order of files: a right file first in 64.0% against 37.7% for Semble 0.9.2,
   a changed line within 1,000 tokens in 43.0% against 17.6%. [Note](../validation/results/20261231-real-issues/NOTE.md), with what went down (Rust).
-- Calls of 50 projects against compilers: ahead of Repowise 0.66 and codegraph 1.6.7 on average in nine of nine languages, on twelve projects that nothing was tuned on too.
+- Calls of 36 projects nobody had looked at, against compilers, exact definitions only: ahead of Repowise 0.66 and codegraph 1.6.7 in nine of twelve languages; behind codegraph in C
+  (93.0 against 98.4) and behind Repowise in Rust (93.5 against 94.6) and Java (98.9 against 99.9). [Results](../validation/results/20270101-calls/RESULTS.md).
 - Beside Semble as MCP servers: first answer 2 to 18 times sooner, 4 to 14 times less memory; later answers slower in small and middle projects. [Note](../validation/results/20261231-rivals/NOTE.md).
 - Not proven: that an agent finishes more tasks or uses fewer tokens in all with 0.5.0. The runs with agents below are of older versions.
 

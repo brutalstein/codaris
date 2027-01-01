@@ -2,10 +2,13 @@
 
 2026-12-31, Linux, 4 cores, 15 GB. Repowise 0.66.0, codegraph 1.6.7, Semble 0.9.2, each at its default settings, without a language model.
 
-## Calls
+## Calls (replaced)
+
+**Do not quote these.** The rule was too kind to Codaris: another function of the right name in the right folder counted as right, and the places that were asked came from
+Codaris's own list of functions. Kept for the record; [the results of 2027-01-01](../20270101-calls/RESULTS.md) replace them.
 
 [`calls.json`](calls.json): 50 projects, 475,297 calls, with revisions. Referees: [referees/README.md](../../harness/referees/README.md); comparison:
-[`rivals.py`](../../harness/referees/rivals.py). Tables: [BENCHMARKS.md](../../../docs/BENCHMARKS.md#who-calls-whom).
+[`rivals.py`](../../harness/referees/rivals.py). The table that was made of them is no longer shown.
 
 - `first_seen_in_this_round`: just, regex, axum, chi and fzf. Their first scores, call by call: 99.2, 98.4, 96.3, 99.5, 98.7.
 - `errors_read: false`: only scores of these projects were ever looked at.

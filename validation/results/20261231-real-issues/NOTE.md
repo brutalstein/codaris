@@ -22,6 +22,8 @@ What did not go well:
 - JavaScript, TypeScript and Go start right in fewer than half of the issues.
 - `asked_ms` is a whole process per question for Codaris and a call inside a running process for Semble, on a busy machine. For times see
   [20261231-rivals](../20261231-rivals/NOTE.md).
+- `named@…` of Codaris is 0.2 to 0.3 too high in the files here: a name without its folder counted as naming the file. It no longer does; with the full path alone the four
+  budgets give 84.0, 87.2, 87.4 and 87.4, as in [BENCHMARKS.md](../../../docs/BENCHMARKS.md). Semble and every other measure stay the same.
 
 After this run the answer's text changed (a shorter header, more further files by name in small budgets: trial 31), and questions got faster with the same answers. The scores
 above are those of the frozen version.

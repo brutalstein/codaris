@@ -1,12 +1,82 @@
 # Calls in projects nobody had looked at
 
-Who calls what, in projects that were chosen by name and written down before they were cloned: [the first set](PLAN.md) and
-[the second](PLAN2.md). The numbers are F1 in percent of the links from a function to the definition it calls, the mean over the projects
+Who calls what, in projects that were chosen by name and written down before they were cloned: [the first set](PLAN.md),
+[the second](PLAN2.md) and [the third](PLAN3.md). The numbers are F1 in percent of the links from a function to the definition it calls, the mean over the projects
 of a language. Right is only the exact definition that the compiler, or for Ruby the running program, means. Every score of a first look is
 here, also where a rival is ahead. The rules are in [referees/README.md](../../harness/referees/README.md#codaris-beside-other-tools).
 
 These are first looks. What went wrong in them was used afterwards to make Codaris better, so later scores on the same projects are higher
 and prove less. They are not in these tables.
+
+## Third set: Codaris at `d8370e1`, 36 projects
+
+Ahead in 9 of 12 languages. Measured after everything below had been learned from the first two sets, so this is the best guess at what a
+project nobody has looked at gives. A second scorer, written apart from the first and with names found by ctags, says the same of who is ahead
+in all twelve ([`rescore.py`](../../harness/referees/rescore.py)).
+
+| Language | Projects | Codaris | codegraph | Repowise | Ahead |
+|---|---:|---:|---:|---:|---|
+| C | 3 | 93.0 | 98.4 | 97.7 | codegraph |
+| C# | 3 | 97.7 | 63.5 | 93.1 | Codaris |
+| C++ | 3 | 95.6 | 85.3 | 82.5 | Codaris |
+| Go | 3 | 100.0 | 99.3 | 87.1 | Codaris |
+| Java | 3 | 98.9 | 90.9 | 99.9 | Repowise |
+| JavaScript | 3 | 95.4 | 75.9 | 64.1 | Codaris |
+| Kotlin | 3 | 90.4 | 80.7 | 86.5 | Codaris |
+| PHP | 3 | 99.5 | 84.3 | 98.7 | Codaris |
+| Python | 3 | 99.5 | 91.9 | 98.2 | Codaris |
+| Ruby | 3 | 80.3 | 71.7 | 42.0 | Codaris |
+| Rust | 3 | 93.5 | 86.8 | 94.6 | Repowise |
+| TypeScript | 3 | 96.7 | 89.6 | 68.8 | Codaris |
+
+<details><summary>Every project: recall / precision = F1</summary>
+
+| Language | Project | Codaris | codegraph | Repowise |
+|---|---|---:|---:|---:|
+| C | akheron/jansson | 99.8 / 99.8 = 99.8 | 100.0 / 100.0 = 100.0 | 99.6 / 99.3 = 99.4 |
+| C | json-c/json-c | 65.7 / 99.6 = 79.2 | 95.4 / 99.7 = 97.5 | 92.7 / 96.4 = 94.5 |
+| C | redis/hiredis | 100.0 / 99.9 = 99.9 | 99.7 / 95.7 = 97.7 | 100.0 / 98.2 = 99.1 |
+| C# | JoshClose/CsvHelper | 97.5 / 96.1 = 96.8 | 71.8 / 87.0 = 78.7 | 91.9 / 98.2 = 95.0 |
+| C# | Tyrrrz/CliWrap | 97.0 / 98.8 = 97.9 | 45.6 / 63.2 = 53.0 | 75.9 / 98.0 = 85.6 |
+| C# | jbogard/MediatR | 97.1 / 99.8 = 98.4 | 80.0 / 46.7 = 59.0 | 97.3 / 100.0 = 98.7 |
+| C++ | jarro2783/cxxopts | 94.8 / 95.4 = 95.1 | 77.9 / 91.3 = 84.0 | 93.6 / 97.3 = 95.4 |
+| C++ | leethomason/tinyxml2 | 98.7 / 99.5 = 99.1 | 84.0 / 89.3 = 86.6 | 98.0 / 99.3 = 98.7 |
+| C++ | p-ranav/argparse | 89.9 / 95.2 = 92.5 | 83.0 / 87.6 = 85.2 | 40.1 / 80.6 = 53.5 |
+| Go | julienschmidt/httprouter | 100.0 / 100.0 = 100.0 | 100.0 / 100.0 = 100.0 | 96.0 / 100.0 = 98.0 |
+| Go | labstack/echo | 100.0 / 100.0 = 100.0 | 99.1 / 98.1 = 98.6 | 76.6 / 100.0 = 86.7 |
+| Go | pelletier/go-toml | 100.0 / 100.0 = 100.0 | 99.4 / 99.4 = 99.4 | 62.1 / 100.0 = 76.6 |
+| Java | JodaOrg/joda-time | 98.1 / 98.0 = 98.1 | 85.5 / 98.1 = 91.4 | 100.0 / 100.0 = 100.0 |
+| Java | apache/commons-io | 99.5 / 98.5 = 99.0 | 85.1 / 93.0 = 88.8 | 99.5 / 99.9 = 99.7 |
+| Java | stleary/JSON-java | 99.5 / 99.6 = 99.6 | 90.2 / 94.8 = 92.4 | 100.0 / 100.0 = 100.0 |
+| JavaScript | debug-js/debug | 100.0 / 100.0 = 100.0 | 37.5 / 100.0 = 54.5 | 25.0 / 100.0 = 40.0 |
+| JavaScript | jaredhanson/passport | 100.0 / 100.0 = 100.0 | 93.3 / 100.0 = 96.5 | 53.3 / 100.0 = 69.6 |
+| JavaScript | lukeed/polka | 100.0 / 75.8 = 86.2 | 92.0 / 65.7 = 76.7 | 76.0 / 90.5 = 82.6 |
+| Kotlin | Kotlin/kotlinx.collections.immutable | 93.6 / 95.5 = 94.5 | 82.6 / 75.1 = 78.6 | 93.4 / 97.4 = 95.4 |
+| Kotlin | cashapp/turbine | 94.2 / 98.7 = 96.4 | 74.6 / 82.5 = 78.3 | 100.0 / 100.0 = 100.0 |
+| Kotlin | mockk/mockk | 69.2 / 95.8 = 80.4 | 79.5 / 91.5 = 85.1 | 47.4 / 98.9 = 64.1 |
+| PHP | phpseclib/phpseclib | 98.0 / 99.1 = 98.5 | 79.9 / 93.8 = 86.3 | 96.1 / 96.9 = 96.5 |
+| PHP | thephpleague/csv | 99.9 / 100.0 = 99.9 | 78.0 / 96.8 = 86.3 | 99.6 / 99.7 = 99.6 |
+| PHP | vlucas/phpdotenv | 100.0 / 100.0 = 100.0 | 69.7 / 94.5 = 80.2 | 100.0 / 100.0 = 100.0 |
+| Python | encode/httpcore | 99.7 / 98.2 = 99.0 | 79.6 / 93.1 = 85.8 | 93.3 / 98.1 = 95.7 |
+| Python | jpadilla/pyjwt | 100.0 / 99.8 = 99.9 | 96.5 / 99.4 = 97.9 | 98.9 / 99.7 = 99.3 |
+| Python | pallets/itsdangerous | 99.2 / 100.0 = 99.6 | 87.5 / 97.2 = 92.1 | 99.2 / 100.0 = 99.6 |
+| Ruby | ruby/erb | 78.7 / 90.8 = 84.3 | 63.3 / 88.8 = 73.9 | 30.0 / 71.4 = 42.2 |
+| Ruby | ruby/irb | 95.5 / 93.2 = 94.3 | 81.8 / 90.9 = 86.1 | 54.1 / 94.6 = 68.9 |
+| Ruby | ruby/ostruct | 53.1 / 75.0 = 62.2 | 38.0 / 100.0 = 55.1 | 8.0 / 100.0 = 14.8 |
+| Rust | bitflags/bitflags | 84.6 / 100.0 = 91.7 | 85.0 / 98.0 = 91.0 | 90.3 / 99.5 = 94.7 |
+| Rust | dtolnay/semver | 92.6 / 92.6 = 92.6 | 92.6 / 91.3 = 91.9 | 91.1 / 93.0 = 92.0 |
+| Rust | rust-itertools/itertools | 96.2 / 96.0 = 96.1 | 68.6 / 88.7 = 77.3 | 95.5 / 98.6 = 97.0 |
+| TypeScript | honojs/node-server | 98.4 / 97.4 = 97.9 | 89.6 / 100.0 = 94.5 | 61.5 / 100.0 = 76.1 |
+| TypeScript | tinylibs/tinybench | 85.3 / 100.0 = 92.1 | 67.5 / 99.5 = 80.4 | 44.4 / 100.0 = 61.5 |
+| TypeScript | unjs/unstorage | 100.0 / 100.0 = 100.0 | 91.0 / 96.9 = 93.9 | 52.4 / 100.0 = 68.8 |
+
+</details>
+
+What this set showed was mended afterwards as well, and these projects count as tuning projects from now on. The mends are
+[trials 44 to 47](../../../docs/engineering/TRIALS.md): a header that the build makes (json-c 79.2 to 96.5), a comma at the end of type parameters in
+Kotlin (MockK 80.4 to 92.8), a module that hid a function of its name and a `#[cfg]` that nobody sets in Rust (bitflags 91.7 to 95.0, semver
+92.6 to 99.7). [`improved-on.json`](improved-on.json) has the scores of all 220 projects, with their revisions, after the mends. They show what is
+possible now and prove nothing about a project nobody has looked at.
 
 ## Second set: Codaris at `054e4e8`, 36 projects
 
@@ -170,9 +240,14 @@ C 76.1, 83.2, 72.6; C# 94.6, 71.8, 97.5; C++ 86.3, 88.0, 92.6; Go 98.2, 97.3, 89
 Kotlin 82.6, 65.6, 70.8; PHP 99.2, 86.6, 98.5; Python 99.1, 92.3, 93.3; Ruby 87.4, 68.5, 51.7; Rust 92.0, 85.0, 91.0; TypeScript 96.7, 82.4,
 69.1.
 
+A second change came between the second and the third set, for all tools alike, and was not carried back into the tables of the first two: an accessor
+of C#, `set { … }`, goes by the name of its property, by which every tool reports it; the Kotlin referee reports calls of an object's own
+`invoke`; and a class within a function of Kotlin is no longer taken for a part of that function.
+
 ## Count it again
 
-[`first-first-look.json.xz`](first-first-look.json.xz) and [`second-first-look.json.xz`](second-first-look.json.xz) hold every call that the
+[`first-first-look.json.xz`](first-first-look.json.xz), [`second-first-look.json.xz`](second-first-look.json.xz) and
+[`third-first-look.json.xz`](third-first-look.json.xz) hold every call that the
 referees bound and every link that each of the three tools gave, with the revision of each project.
 
 ```console

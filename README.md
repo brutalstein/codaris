@@ -99,16 +99,20 @@ Call graphs: TypeScript, JavaScript, Python, Rust, Go, Java, Kotlin, C#, C, C++,
 **Bug reports.** 1,148 reports from SWE-bench Multilingual, SWE-bench Lite and Loc-Bench, 210 projects. The order of files was frozen before these sets were opened.
 Codaris is ahead of [Semble](https://github.com/MinishLab/semble) on every measure and with every budget.
 
-**Who calls whom.** 475,297 calls of 50 open projects, checked against each language's own compiler or analyser, for Ruby against its running tests. F1, the mean over projects:
+**Who calls whom.** 36 open projects, three per language, named in advance and never looked at before: about 103,000 links from a function to one that it calls. The
+language's own compiler or analyser says what is right, for Ruby its running tests. F1, the mean over projects:
 
-| | Go | C | PHP | Java | Kotlin | Rust | C# | C++ | Ruby |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Codaris** | **99.7** | **99.7** | **99.4** | **99.4** | **98.8** | **98.6** | **98.0** | **96.6** | **82.7** |
-| Repowise | 88.4 | 98.5 | 97.2 | 99.2 | 89.4 | 97.5 | 96.0 | 86.3 | 46.9 |
-| codegraph | 98.4 | 98.9 | 76.4 | 82.0 | 71.5 | 91.8 | 55.6 | 86.5 | 50.2 |
+| | Go | Python | PHP | Java | C# | TS | C++ | JS | Rust | C | Kotlin | Ruby |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Codaris** | **100.0** | **99.5** | **99.5** | 98.9 | **97.7** | **96.7** | **95.6** | **95.4** | 93.5 | 93.0 | **90.4** | **80.3** |
+| Repowise | 87.1 | 98.2 | 98.7 | **99.9** | 93.1 | 68.8 | 82.5 | 64.1 | **94.6** | 97.7 | 86.5 | 42.0 |
+| codegraph | 99.3 | 91.9 | 84.3 | 90.9 | 63.5 | 89.6 | 85.3 | 75.9 | 86.8 | **98.4** | 80.7 | 71.7 |
+
+Codaris is ahead in nine of twelve languages, and **behind in C, Rust and Java**. In the 220 projects that it was improved on since, it is behind in Java only;
+that shows less, so those scores [stand apart](docs/BENCHMARKS.md#who-calls-whom).
 
 **Waiting.** The first answer in a new project, index included, takes 0.14 s in Flask, 2 s in Redis and 19 s in Kubernetes with its 32,000 files; later answers take
-27, 203 and 318 ms. Semble needs 2 to 18 times as long for the first one and 4 to 14 times the memory, but its later answers are faster in small and middle projects (6 and 112 ms).
+27, 203 and 318 ms. Semble needs 2 to 18 times as long for the first one and 4 to 14 times the memory, but **its later answers are faster** in small and middle projects (6 and 112 ms).
 
 [Every table, what was tuned on what, and where Codaris is behind](docs/BENCHMARKS.md)
 
