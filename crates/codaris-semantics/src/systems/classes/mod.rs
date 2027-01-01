@@ -3,7 +3,7 @@
 //!
 //! A call bound to a method that others override is known for that method; `replaced_by` says what can run in its place.
 
-mod choose;
+pub(super) mod choose;
 mod kotlin;
 mod library;
 mod read;
@@ -96,6 +96,8 @@ pub(super) struct Classes<const SHARP: bool> {
     used: HashSet<Arc<str>>,
     methods: HashMap<Id, HashMap<Arc<str>, Vec<Id>>>,
     above: HashMap<Id, Vec<Ty>>,
+    /// Arguments that cannot be left out, where a method takes that from the one it replaces.
+    shorter: HashMap<Id, usize>,
     below: HashMap<Id, Vec<Id>>,
     extensions: HashMap<Arc<str>, Vec<Id>>,
     replaces: HashMap<Id, Vec<Id>>,
@@ -694,6 +696,20 @@ impl<const SHARP: bool> Classes<SHARP> {
 
     /// How well the type arguments of one type go together. `IRule<int?>` is an `IRule<T>`, and better an `IRule<T?>`.
     fn alike(&self, left: &[Ty], right: &[Ty]) -> Option<u32> {
+        // Kotlin knows at run time what Java forgets: `Column<String>` is no `Column<out EntityID<T>>`.
+        if library::numbers_are_strict() && left.len() == right.len() {
+            let apart = |l: &Ty, r: &Ty| match (l, r) {
+                (Ty::Own(..) | Ty::Ext(..), Ty::Param(_, bounds)) => {
+                    bounds.iter().any(|b| self.fits(l, b).is_none())
+                }
+                (Ty::Own(..) | Ty::Ext(..), Ty::Own(..) | Ty::Ext(..)) => {
+                    self.fits(l, r).is_none() && self.fits(r, l).is_none()
+                }
+                _ => false,
+            };
+            let any = left.iter().zip(right).any(|(l, r)| apart(l, r));
+            return (!any).then_some(4);
+        }
         if !SHARP || left.len() != right.len() {
             return Some(4);
         }
@@ -868,6 +884,14 @@ impl<const SHARP: bool> Classes<SHARP> {
                     };
                 }
                 if a == b {
+                    // A `Task` that brings nothing is no `Task<int>`; the other way round one is.
+                    if SHARP && left.len() != right.len() {
+                        match (&**a, left.is_empty()) {
+                            ("Task" | "ValueTask", true) | ("ValueTask", _) => return None,
+                            ("Task", false) => return Some(2),
+                            _ => {}
+                        }
+                    }
                     let inner = left.iter().zip(right).map(|(l, r)| self.fits(l, r));
                     return match &**a {
                         // `int[]` is no `long[]`.
@@ -899,7 +923,14 @@ impl<const SHARP: bool> Classes<SHARP> {
                             let apart = left.iter().zip(right).any(|(l, r)| {
                                 self.fits(l, r).is_none() && self.fits(r, l).is_none()
                             });
-                            (!apart).then_some(3)
+                            // A type parameter becomes what is given, which then is the very type.
+                            let taken = |(l, r): (&Ty, &Ty)| {
+                                l == r || l.is_known() && matches!(r, Ty::Param(..))
+                            };
+                            let same = SHARP
+                                && left.len() == right.len()
+                                && left.iter().zip(right).all(taken);
+                            (!apart).then_some(3 + u32::from(same))
                         }
                     };
                 }
@@ -1109,6 +1140,7 @@ impl<const SHARP: bool> Classes<SHARP> {
     fn link_overrides(&mut self) {
         let mut ids: Vec<Id> = self.above.keys().copied().collect();
         ids.sort_unstable();
+        let mut shorter: HashMap<Id, usize> = HashMap::new();
         let (mut down, mut up) = (
             BTreeMap::<Id, BTreeSet<Id>>::new(),
             BTreeMap::<Id, BTreeSet<Id>>::new(),
@@ -1142,6 +1174,12 @@ impl<const SHARP: bool> Classes<SHARP> {
                             (!self.is_interface(*t) || self.is_interface(*parent)).then_some(*same)
                         });
                         if let Some(near) = near {
+                            // Kotlin says what may be left out where a method is first declared.
+                            let least = |id: Id| self.func(id).map_or(usize::MAX, |f| f.least);
+                            if !SHARP && near != *method && least(*method) < least(near) {
+                                let held = shorter.entry(near).or_insert(usize::MAX);
+                                *held = (*held).min(least(*method));
+                            }
                             down.entry(*method).or_default().insert(near);
                             up.entry(near).or_default().insert(*method);
                         }
@@ -1149,6 +1187,7 @@ impl<const SHARP: bool> Classes<SHARP> {
                 }
             }
         }
+        self.shorter = shorter;
         let list = |map: BTreeMap<Id, BTreeSet<Id>>| {
             let each = map.into_iter();
             each.map(|(id, all)| (id, all.into_iter().collect()))

@@ -4,6 +4,7 @@ use super::super::{arc, field, host, kids, line, span, text, DefInfo, Span, Writ
 use super::ways::{way, By, Way};
 use crate::lower::has_token;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 use tree_sitter::Node;
 
@@ -90,6 +91,8 @@ pub(crate) struct Decl {
     /// `using namespace a::b;`, by the namespace it stands in.
     pub(super) opened: Vec<(Arc<str>, Vec<Arc<str>>)>,
     pub(super) macros: Vec<Arc<str>>,
+    /// Names that stand for something else: `#define CHAR_TYPE char`.
+    pub(super) words: Vec<Arc<str>>,
     pub(super) spaces: Vec<Arc<str>>,
     /// Namespaces that a macro of this file opens: `#define BEGIN namespace app {`.
     pub(super) hidden: Vec<Arc<str>>,
@@ -111,6 +114,8 @@ pub(super) struct Reader<'a> {
     pub spans: Vec<Span>,
     /// Definitions by the byte where their node starts.
     pub starts: HashMap<usize, u32>,
+    /// Namespaces as the braces show them; only for a file that the grammar did not read whole.
+    braced: Vec<(Range<usize>, Arc<str>)>,
 }
 
 pub(super) const TYPES: &[&str] = &[
@@ -459,6 +464,88 @@ fn has_word(node: Node, source: &str, word: &str) -> bool {
     found
 }
 
+/// Where the braces of each namespace open and close, and its whole name; an outer one comes before those in it.
+/// Nothing for a text whose braces do not match.
+fn braced(plain: &str) -> Vec<(Range<usize>, Arc<str>)> {
+    let text = plain.as_bytes();
+    let mut out: Vec<(Range<usize>, Arc<str>)> = Vec::new();
+    // For each open brace, the namespace it opens.
+    let mut open: Vec<Option<usize>> = Vec::new();
+    let is_name = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
+    let behind = |from: usize, end: &[u8]| {
+        let found = text[from..].windows(end.len()).position(|w| w == end);
+        found.map_or(text.len(), |at| from + at + end.len())
+    };
+    let mut at = 0;
+    while at < text.len() {
+        match text[at] {
+            b'/' if text.get(at + 1) == Some(&b'/') => at = behind(at, b"\n"),
+            b'/' if text.get(at + 1) == Some(&b'*') => at = behind(at + 2, b"*/"),
+            b'#' if plain[..at].trim_end_matches([' ', '\t']).ends_with('\n') || at == 0 => loop {
+                let end = behind(at, b"\n");
+                let more = plain[at..end].trim_end().ends_with('\\');
+                at = end;
+                if !more || at >= text.len() {
+                    break;
+                }
+            },
+            b'"' if at > 0 && text[at - 1] == b'R' => {
+                let mark = text[at..].iter().position(|b| *b == b'(').unwrap_or(0);
+                let end = [b")", &text[at + 1..(at + mark).max(at + 1)], b"\""].concat();
+                at = behind(at + 1, &end);
+            }
+            quote @ (b'"' | b'\'') if quote == b'"' || at == 0 || !is_name(&text[at - 1]) => {
+                at += 1;
+                while at < text.len() && !matches!(text[at], b'\n') && text[at] != quote {
+                    at += 1 + usize::from(text[at] == b'\\');
+                }
+                at += 1;
+            }
+            b'{' => {
+                open.push(None);
+                at += 1;
+            }
+            b'}' => {
+                let Some(closed) = open.pop() else {
+                    return Vec::new();
+                };
+                if let Some(one) = closed {
+                    out[one].0.end = at;
+                }
+                at += 1;
+            }
+            b if is_name(&b) => {
+                let end = at + text[at..].iter().take_while(|b| is_name(b)).count();
+                let word = &plain[at..end];
+                let seen_through = plain[..at].trim_end().ends_with("inline");
+                at = end;
+                if word == "namespace" {
+                    let head = text[end..]
+                        .iter()
+                        .position(|b| matches!(b, b'{' | b';' | b'='));
+                    let head = head.map_or(end, |n| end + n);
+                    if text.get(head) == Some(&b'{') {
+                        let around = open.iter().rev().find_map(|one| *one);
+                        let around = around.map_or(arc(""), |one| out[one].1.clone());
+                        let name = plain[end..head].rsplit("]]").next().unwrap_or("");
+                        let parts = name.split("::").map(str::trim);
+                        let parts = parts.filter(|p| !p.is_empty() && !seen_through);
+                        let space = parts.fold(around, |all, part| join(&all, part));
+                        open.push(Some(out.len()));
+                        out.push((head..text.len(), space));
+                        at = head + 1;
+                    }
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    match open.is_empty() {
+        true => out,
+        false => Vec::new(),
+    }
+}
+
 /// Where something is declared.
 #[derive(Clone)]
 struct Place {
@@ -477,7 +564,23 @@ impl<'a> Reader<'a> {
             infos: Vec::new(),
             spans: Vec::new(),
             starts: HashMap::new(),
+            braced: Vec::new(),
         }
+    }
+
+    /// Takes the namespaces from the braces alone, for a file whose grammar lost its way.
+    pub fn trust_braces(&mut self, plain: &str) {
+        self.braced = braced(plain);
+    }
+
+    /// The namespace around a place, where the braces know more than the tree does.
+    fn place_of(&self, at: usize, place: &Place) -> Option<Place> {
+        let within = self.braced.iter().rev().find(|(r, _)| r.contains(&at))?;
+        let deeper = place.owner.is_none() && within.1.len() > place.space.len();
+        deeper.then(|| Place {
+            space: within.1.clone(),
+            ..place.clone()
+        })
     }
 
     pub fn file(&mut self, root: Node) {
@@ -510,7 +613,11 @@ impl<'a> Reader<'a> {
 
     fn items(&mut self, node: Node, place: &Place) {
         for one in kids(node) {
-            self.item(one, place);
+            let other = match self.braced.is_empty() {
+                true => None,
+                false => self.place_of(one.start_byte(), place),
+            };
+            self.item(one, other.as_ref().unwrap_or(place));
         }
     }
 
@@ -529,6 +636,9 @@ impl<'a> Reader<'a> {
                 }
             }
             "preproc_def" => {
+                if let (Some(name), Some(_)) = (field(node, "name"), field(node, "value")) {
+                    self.decl.words.push(arc(text(name, self.source)));
+                }
                 let value = field(node, "value").map_or("", |v| text(v, self.source));
                 let mut words = value.split(|c: char| !c.is_alphanumeric() && c != '_');
                 while words.any(|w| w == "namespace") {
@@ -904,5 +1014,32 @@ impl<'a> Reader<'a> {
                     .any(|(a, b)| (*a..=*b).contains(&line(node))),
             },
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::braced;
+
+    #[test]
+    fn braces_tell_where_a_namespace_ends() {
+        let source = "namespace app { // }
+#define OPEN namespace lost {
+namespace { const char *a = \"}\"; char b = '{'; }
+namespace v1::in { struct A {}; }
+}
+using namespace std;
+";
+        let found = braced(source);
+        let names: Vec<_> = found.iter().map(|(_, name)| &**name).collect();
+        assert!(
+            names.contains(&"app") && names.contains(&"app::v1::in"),
+            "{names:?}"
+        );
+        assert!(!names
+            .iter()
+            .any(|n| n.contains("lost") || n.contains("std")));
+        assert_eq!(Some(found[0].0.end), source.find("}\nusing"));
+        assert!(braced("namespace app { } }").is_empty());
     }
 }

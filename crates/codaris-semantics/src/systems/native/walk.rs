@@ -91,6 +91,11 @@ impl<'a> Walk<'a> {
     }
 
     fn site(&mut self, node: Node, to: Vec<Id>, bound: Bound, kind: Use) {
+        // Overloads that conditions tell apart: with this many left, nothing is known of the call.
+        let (to, bound) = match to.len() > super::super::classes::choose::MAX_LEFT {
+            true => (Vec::new(), Bound::Unknown),
+            false => (to, bound),
+        };
         self.sites.push(Site {
             line: line(node),
             from: self.from,
@@ -1207,6 +1212,14 @@ impl<'a> Walk<'a> {
                 self.held = self.cast(to);
             }
             return explicit.into_iter().next().unwrap_or(Ty::Unknown);
+        }
+        // `STR("text")`: another way to write the text.
+        if let ([one], true) = (&kids(list)[..], self.all.macros.contains(word)) {
+            if one.kind() == "string_literal" && !word.bytes().any(|b| b.is_ascii_lowercase()) {
+                self.site(name, Vec::new(), Bound::External, Use::Call);
+                self.held = Held::fixed(Some(true));
+                return given.types.into_iter().next().unwrap_or(Ty::Unknown);
+            }
         }
         if let Some((on, _)) = self.local(word).cloned() {
             self.site(name, Vec::new(), Bound::External, Use::Call);

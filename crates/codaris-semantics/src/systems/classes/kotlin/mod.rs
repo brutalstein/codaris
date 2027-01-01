@@ -63,9 +63,11 @@ pub(super) fn sites<const SHARP: bool>(all: &Classes<SHARP>, file: u32, source: 
     let path = all.paths.get(file as usize).map_or("", String::as_str);
     let mut reader = read::Reader::new(source, path);
     reader.file(tree.root_node());
-    let mut walk = walk::Walk::new(all, file, source, &reader);
-    walk.file(tree.root_node());
-    walk.sites
+    super::library::with_strict_numbers(|| {
+        let mut walk = walk::Walk::new(all, file, source, &reader);
+        walk.file(tree.root_node());
+        walk.sites
+    })
 }
 
 /// What a function in a property gives.
@@ -118,7 +120,40 @@ impl<const SHARP: bool> Classes<SHARP> {
     }
 
     /// Works out every type that is only seen from a value.
+    /// What `expect fun open(size: Int = 3)` lets a call leave out, its `actual` lets it leave out as well.
+    fn share_defaults(&mut self) {
+        let mut twins: HashMap<(&str, &str, &str), Vec<Id>> = HashMap::new();
+        for (file, decl) in self.files.iter().enumerate().filter(|(_, d)| d.kotlin) {
+            for func in decl.funcs.iter().filter(|f| !f.params.is_empty()) {
+                let Some(ty) = decl.types.get(func.owner as usize) else {
+                    continue;
+                };
+                let holder = if ty.facade { "" } else { &*ty.name };
+                let key = (&*ty.space, holder, &*func.name);
+                twins.entry(key).or_default().push((file as u32, func.def));
+            }
+        }
+        let mut shorter: Vec<(Id, usize)> = Vec::new();
+        for all in twins.values().filter(|all| (2..32).contains(&all.len())) {
+            for one in all {
+                let Some(own) = self.func(*one) else { continue };
+                let same = all.iter().filter(|other| other.0 != one.0);
+                let same = same.filter_map(|other| self.func(*other));
+                let least = same.filter(|f| f.params == own.params).map(|f| f.least);
+                if let Some(least) = least.min().filter(|n| *n < own.least) {
+                    shorter.push((*one, least));
+                }
+            }
+        }
+        self.shorter.extend(shorter);
+    }
+
     pub(super) fn infer(&mut self) {
+        self.share_defaults();
+        super::library::with_strict_numbers(|| self.infer_all());
+    }
+
+    fn infer_all(&self) {
         for (file, decl) in self.files.iter().enumerate().filter(|(_, d)| d.kotlin) {
             let file = file as u32;
             for ty in &decl.types {
@@ -328,7 +363,35 @@ impl<const SHARP: bool> Classes<SHARP> {
             }
         }
         of(decl.space.as_deref().unwrap_or(""), name, &mut out[1]);
+        for tier in &mut out {
+            self.own_module(file, tier);
+        }
         out
+    }
+
+    /// Several modules of a project can each have a function of one package, name and shape: the caller's own is meant.
+    fn own_module(&self, file: u32, all: &mut Vec<Id>) {
+        let module = |file: u32| {
+            let path = self.paths.get(file as usize).map_or("", String::as_str);
+            path.find("/src/").map_or("", |at| &path[..at])
+        };
+        if all.len() < 2 {
+            return;
+        }
+        let here = module(file);
+        let (own, other): (Vec<Id>, Vec<Id>) = all.iter().partition(|id| module(id.0) == here);
+        if own.is_empty() || other.is_empty() {
+            return;
+        }
+        // The tests of one module know nothing of those of another.
+        let tests = |file: u32| {
+            let path = self.paths.get(file as usize).map_or("", String::as_str);
+            let set = path.split("/src/").nth(1).and_then(|p| p.split('/').next());
+            set.is_some_and(|s| s.to_ascii_lowercase().ends_with("test"))
+        };
+        all.retain(|id| {
+            !other.contains(id) || !tests(id.0) && !own.iter().any(|o| self.same_shape(*o, *id))
+        });
     }
 
     /// The type of a value that stands outside classes.

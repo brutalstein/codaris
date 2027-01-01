@@ -162,6 +162,7 @@ pub(super) struct Native {
     known_types: HashSet<Arc<str>>,
     known_funcs: HashSet<Arc<str>>,
     macros: HashSet<Arc<str>>,
+    words: HashSet<Arc<str>>,
     /// Namespaces that a macro opens: what stands in them reads as if it stood outside.
     hidden: HashSet<Arc<str>>,
     above: HashMap<Id, Vec<Ty>>,
@@ -447,6 +448,8 @@ impl Native {
                     Named::Own(id) => Ty::Own(id, args),
                     Named::Stands(ty) => ty,
                     Named::Outside => match path.last() {
+                        // `typedef CHAR_TYPE char_t;`, where the build says what it is.
+                        Some(last) if path.len() == 1 && self.words.contains(last) => Ty::Unknown,
                         Some(last) => Ty::Ext(last.clone(), args),
                         None => Ty::Unknown,
                     },
@@ -830,7 +833,12 @@ impl Native {
     }
 
     /// Those of `found` that a call with these arguments can mean, on a value held as `on`.
-    fn pick(&self, found: Vec<(Ref, Names)>, given: &Given, on: Held) -> Vec<(Ref, Names)> {
+    fn pick(&self, mut found: Vec<(Ref, Names)>, given: &Given, on: Held) -> Vec<(Ref, Names)> {
+        // What stands in where a name is set gives way to what is there without it.
+        let count = |r: &Ref| self.func(*r).map_or(0, |f| f.params.len());
+        let here = found.iter().filter(|(r, _)| !self.is_away(*r));
+        let here: Vec<usize> = here.map(|(r, _)| count(r)).collect();
+        found.retain(|(r, _)| !self.is_away(*r) || !here.contains(&count(r)));
         let picked = self.best(&found, given, on, true);
         match picked.is_empty() {
             // What was understood of `const` and `&` may be wrong; the types count more.
@@ -1270,6 +1278,9 @@ impl Index for Native {
             return Default::default();
         };
         let mut reader = Reader::new(path, source);
+        if tree.root_node().has_error() && source.contains("namespace") {
+            reader.trust_braces(&codaris_syntax::plain_c(source));
+        }
         reader.file(tree.root_node());
         (reader.decl, reader.infos, reader.spans)
     }
@@ -1287,6 +1298,7 @@ impl Index for Native {
         for (file, decl) in files.iter().enumerate() {
             let file = file as u32;
             own.macros.extend(decl.macros.iter().cloned());
+            own.words.extend(decl.words.iter().cloned());
             own.hidden.extend(decl.hidden.iter().cloned());
             for space in &decl.spaces {
                 own.spaces.entry(space.clone()).or_default();

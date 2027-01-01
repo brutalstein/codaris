@@ -242,7 +242,9 @@ def halved(project, place):
     while at is not None:
         around.append(outline.defs[at])
         at = outline.defs[at].parent
-    return any(re.search(r"\b(expect|actual)\b", opening(outline, d).split("(")[0]) for d in around)
+    # Where the grammar lost its way, the line itself says it.
+    bare_line = outline.lines[place[2] - 1].split("(")[0] if place[1] is None and 0 < place[2] <= len(outline.lines) else ""
+    return any(re.search(r"\b(expect|actual)\b", head) for head in [bare_line, *(opening(outline, d).split("(")[0] for d in around)])
 
 
 def module(file):
@@ -307,8 +309,13 @@ def declared(project, target):
 def hidden(project, place):
     """A function that the plain parse does not see: behind a macro in C and C++, after a construct that Tree-sitter's Kotlin grammar does not read."""
     file, _, first = place[:3]
-    head = " ".join(project.outline(file).lines[first - 1:first + 3])
-    return first > 0 and (ending(file) == "C" or ending(file) == ".kt" and re.search(r"\bfun\b[^=]*\(", head) is not None)
+    outline = project.outline(file)
+    if first <= 0 or ending(file) != ".kt":
+        return first > 0 and ending(file) == "C"
+    rows = range(first, min(first + 4, len(outline.lines) + 1))
+    row = next((r for r in rows if re.search(r"\bfun\b", outline.lines[r - 1])), None)
+    # The `fun` of a function that the parse does see is none; a lambda may stand just above one.
+    return row is not None and not outline.at.get(row) and re.search(r"\bfun\b[^=]*\(", " ".join(outline.lines[row - 1:first + 3])) is not None
 
 
 def score(repository, referee, out, show=None):

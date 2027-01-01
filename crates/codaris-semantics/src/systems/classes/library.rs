@@ -2,6 +2,7 @@
 //! their methods hand on, and what a lambda given to them receives. Everything else of a library stays opaque.
 
 use super::super::{arc, Ty};
+use std::cell::Cell;
 use std::sync::Arc;
 
 const BASIC: &[&str] = &[
@@ -11,8 +12,8 @@ const BASIC: &[&str] = &[
 
 /// Numbers by how much they take in.
 const NUMBERS: &[&str] = &[
-    "byte", "sbyte", "short", "ushort", "char", "int", "uint", "long", "ulong", "float", "double",
-    "decimal",
+    "ubyte", "byte", "sbyte", "short", "ushort", "char", "int", "uint", "long", "ulong", "float",
+    "double", "decimal",
 ];
 
 /// Types that no other can stand in for.
@@ -163,6 +164,27 @@ pub(super) fn wider(left: Ty, right: Ty) -> Ty {
     }
 }
 
+thread_local! {
+    /// Kotlin turns no number into another by itself.
+    static STRICT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Is it Kotlin that is being read?
+pub(super) fn numbers_are_strict() -> bool {
+    STRICT.get()
+}
+
+/// While it runs, no number stands for one of another type.
+pub(super) fn with_strict_numbers<T>(run: impl FnOnce() -> T) -> T {
+    let before = STRICT.replace(true);
+    let out = run();
+    STRICT.set(before);
+    out
+}
+
+/// A whole number that is written out, which Kotlin takes for whichever type is asked for.
+pub(super) const WHOLE: &str = "int#";
+
 /// Can a library value of one type be given where another is asked for? `None` where it cannot.
 pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
     if given == "?" || wanted == "?" {
@@ -170,6 +192,15 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
     }
     if wanted == "object" {
         return Some(1);
+    }
+    if given == WHOLE {
+        return match wanted {
+            "int" => Some(4),
+            "long" => Some(3),
+            "short" | "byte" => Some(2),
+            "Number" | "Comparable" => Some(1),
+            _ => None,
+        };
     }
     // `java.lang.reflect.Type` is what a class is, and little else.
     if wanted == "Type" {
@@ -181,6 +212,7 @@ pub(super) fn converts(given: &str, wanted: &str) -> Option<u32> {
     }
     let rank = |name: &str| NUMBERS.iter().position(|n| *n == name);
     match (rank(given), rank(wanted)) {
+        (Some(_), Some(_)) if STRICT.get() => return None,
         // The nearest wider number wins.
         (Some(a), Some(b)) => {
             // A character is a number, and no number a character without a cast.
@@ -558,6 +590,18 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
         (holder, "size") if holds_items(holder) || maps(holder) => {
             return Ty::ext("int", Vec::new())
         }
+        (
+            "StringBuilder" | "StringBuffer",
+            "Append" | "AppendLine" | "AppendFormat" | "AppendJoin" | "Insert" | "Replace"
+            | "Remove" | "Clear" | "append" | "insert" | "replace" | "reverse" | "deleteCharAt"
+            | "delete",
+        ) => return on.clone(),
+        ("Enumerable", "Empty" | "Repeat" | "Range") => {
+            return Ty::ext(
+                "IEnumerable",
+                vec![given.first().cloned().unwrap_or(Ty::Unknown)],
+            )
+        }
         (_, "toString" | "ToString") => return Ty::ext("string", Vec::new()),
         (
             "string",
@@ -684,6 +728,86 @@ pub(super) fn call(on: &Ty, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty
 }
 
 /// Methods of something that holds items.
+/// Names that many library types have too: that the project adds one of them says little about a value of a library.
+pub(super) fn is_common(name: &str) -> bool {
+    matches!(
+        name,
+        "Add"
+            | "AddRange"
+            | "Aggregate"
+            | "All"
+            | "Any"
+            | "Append"
+            | "Average"
+            | "Cast"
+            | "Close"
+            | "Concat"
+            | "Contains"
+            | "Copy"
+            | "CopyTo"
+            | "Count"
+            | "Distinct"
+            | "ElementAt"
+            | "Equals"
+            | "Except"
+            | "First"
+            | "FirstOrDefault"
+            | "Flush"
+            | "ForEach"
+            | "Format"
+            | "Get"
+            | "GetAttribute"
+            | "GetCustomAttribute"
+            | "GetCustomAttributes"
+            | "GetEnumerator"
+            | "GetString"
+            | "GetType"
+            | "GetValue"
+            | "GroupBy"
+            | "IndexOf"
+            | "Insert"
+            | "Invoke"
+            | "Join"
+            | "Last"
+            | "LastOrDefault"
+            | "Max"
+            | "Min"
+            | "OfType"
+            | "OrderBy"
+            | "Parse"
+            | "Read"
+            | "ReadAsync"
+            | "Remove"
+            | "RemoveAll"
+            | "Replace"
+            | "Reverse"
+            | "Select"
+            | "SelectMany"
+            | "SequenceEqual"
+            | "Set"
+            | "SetValue"
+            | "Single"
+            | "Skip"
+            | "Split"
+            | "StartsWith"
+            | "Sum"
+            | "Take"
+            | "ToArray"
+            | "ToDictionary"
+            | "ToList"
+            | "ToString"
+            | "Trim"
+            | "TryAdd"
+            | "TryGetValue"
+            | "Union"
+            | "Where"
+            | "Write"
+            | "WriteAsync"
+            | "WriteLine"
+            | "Zip"
+    )
+}
+
 fn through(item: &Ty, name: &str, method: &str, given: &[Ty], back: Option<&Ty>) -> Ty {
     let word = |name: &str, args| Ty::ext(name, args);
     let same = |item: Ty| {

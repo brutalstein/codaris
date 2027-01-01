@@ -35,6 +35,15 @@ pub(super) fn modified(node: Node, source: &str, word: &str) -> bool {
     marks.into_iter().any(|m| text(m, source) == word)
 }
 
+/// Does an annotation say this? They are blanked in what the tree was read from, and stand before it in the source.
+fn noted(node: Node, source: &str, what: &str) -> bool {
+    let before = node.prev_sibling().map_or(0, |n| n.end_byte());
+    let end = field(node, "name").map_or(node.start_byte(), |n| n.start_byte());
+    source
+        .get(before..end)
+        .is_some_and(|head| head.contains(what))
+}
+
 /// The name without the signs that let it be a keyword.
 pub(super) fn bare(name: &str) -> &str {
     name.trim_matches('`')
@@ -48,10 +57,14 @@ fn path(name: &str, args: Vec<Written>) -> Written {
 pub(super) fn same_on_jvm(name: &str, args: Vec<Written>) -> Written {
     let array = |item: &str| path("[]", vec![path(item, Vec::new())]);
     match name {
-        "Int" | "UInt" => path("int", args),
-        "Long" | "ULong" => path("long", args),
-        "Short" | "UShort" => path("short", args),
-        "Byte" | "UByte" => path("byte", args),
+        "Int" => path("int", args),
+        "UInt" => path("uint", args),
+        "Long" => path("long", args),
+        "ULong" => path("ulong", args),
+        "Short" => path("short", args),
+        "UShort" => path("ushort", args),
+        "Byte" => path("byte", args),
+        "UByte" => path("ubyte", args),
         "Double" => path("double", args),
         "Float" => path("float", args),
         "Boolean" => path("bool", args),
@@ -61,6 +74,11 @@ pub(super) fn same_on_jvm(name: &str, args: Vec<Written>) -> Written {
         "Unit" | "Nothing" => path("void", args),
         "Array" => path("[]", args),
         "ByteArray" => array("byte"),
+        "ShortArray" => array("short"),
+        "FloatArray" => array("float"),
+        "DoubleArray" => array("double"),
+        "UByteArray" => array("ubyte"),
+        "UIntArray" => array("uint"),
         "IntArray" => array("int"),
         "LongArray" => array("long"),
         "CharArray" => array("char"),
@@ -597,6 +615,8 @@ impl<'a> Reader<'a> {
             private: modified(node, self.source, "private"),
             body: body.is_some(),
             near,
+            hidden: noted(node, self.source, "DeprecationLevel.HIDDEN"),
+            late: noted(node, self.source, "LowPriorityInOverloadResolution"),
             ..Marks::default()
         };
         let generics = self.generics(node);
@@ -802,6 +822,13 @@ impl<'a> Reader<'a> {
 
 pub(super) fn number(text: &str) -> &'static str {
     let hex = text.starts_with("0x") || text.starts_with("0X");
+    let lower = text.to_ascii_lowercase();
+    if lower.ends_with("ul") {
+        return "ulong";
+    }
+    if lower.ends_with('u') {
+        return "uint";
+    }
     match text.as_bytes().last() {
         Some(b'L') => "long",
         Some(b'f' | b'F') if !hex => "float",

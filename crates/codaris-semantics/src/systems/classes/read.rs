@@ -11,7 +11,7 @@ pub(super) struct Marks {
     /// Belongs to the type, not to a value of it.
     pub fixed: bool,
     pub private: bool,
-    /// C#: written for one interface, and called through that alone.
+    /// C#: written for one interface, and called through that alone. Kotlin: there for programs built earlier.
     pub hidden: bool,
     /// A constructor.
     pub makes: bool,
@@ -21,6 +21,8 @@ pub(super) struct Marks {
     pub body: bool,
     /// Kotlin: written inside another function, and only to be called there.
     pub near: bool,
+    /// Kotlin: meant only where nothing else is: `@LowPriorityInOverloadResolution`.
+    pub late: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -708,9 +710,18 @@ impl<'a> Reader<'a> {
             extends: false,
             body: field(node, "body").is_some(),
             near: false,
+            late: false,
         };
         let own = generics(node, self.source);
         self.push_func(def, name, owner, own, &list, result, marks);
+    }
+
+    /// An operator or a destructor: no call names it, and it calls others.
+    fn unnamed(&mut self, node: Node, name: &str, at: u32) {
+        let holder = self.decl.types[at as usize].name.clone();
+        let def = self.define(name, Some(&holder), "method", node);
+        self.starts.insert(node.start_byte(), def);
+        self.scan(node, Some(at));
     }
 
     fn members(&mut self, body: Node, at: u32) {
@@ -729,7 +740,16 @@ impl<'a> Reader<'a> {
                         self.scan(body, Some(at));
                     }
                 }
+                "operator_declaration" | "destructor_declaration" => {
+                    let name = match field(one, "operator") {
+                        Some(sign) => format!("operator {}", text(sign, self.source)),
+                        None => format!("~{}", self.decl.types[at as usize].name),
+                    };
+                    self.unnamed(one, &name, at);
+                }
                 "conversion_operator_declaration" => {
+                    let name = field(one, "type").map_or("", |t| text(t, self.source));
+                    self.unnamed(one, &format!("operator {name}"), at);
                     let list = field(one, "parameters").map(|p| params(p, self.source));
                     let from = list.and_then(|l| l.into_iter().next()).map(|p| p.ty);
                     let to = field(one, "type").map(|t| written(t, self.source));
@@ -738,7 +758,6 @@ impl<'a> Reader<'a> {
                     if let (Some(from), Some(to), true) = (from, to, unasked) {
                         self.decl.types[at as usize].turns.push((from, to));
                     }
-                    self.scan(one, Some(at));
                 }
                 "field_declaration" | "constant_declaration" | "event_field_declaration" => {
                     let holder = child(one, "variable_declaration").unwrap_or(one);

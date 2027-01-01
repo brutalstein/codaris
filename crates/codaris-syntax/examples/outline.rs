@@ -1,5 +1,6 @@
 //! What is read from a file: its definitions, or with `--tree` the whole syntax tree, or for a folder the share of files
-//! with syntax errors. `cargo run --release --example outline -- <path> [--tree]`
+//! with syntax errors, or with `--errors` every line that a grammar could not read.
+//! `cargo run --release --example outline -- <path> [--tree | --errors | --plain]`
 
 use codaris_syntax::{analyze, supports_path, syntax_tree};
 use std::path::{Path, PathBuf};
@@ -27,6 +28,31 @@ fn main() {
         };
         if args.iter().any(|a| a == "--tree") {
             println!("{}", syntax_tree(file, &source).unwrap_or_default());
+        }
+        if args.iter().any(|a| a == "--plain") {
+            print!("{}", codaris_syntax::plain_c(&source));
+            continue;
+        }
+        if args.iter().any(|a| a == "--errors") {
+            let tree = syntax_tree(file, &source).unwrap_or_default();
+            let lines: Vec<&str> = source.lines().collect();
+            let mut behind = 0;
+            for one in tree.lines() {
+                let one = one.trim_start();
+                let Some(rest) = one.strip_prefix("ERROR ").or(one.strip_prefix("MISSING ")) else {
+                    continue;
+                };
+                let mut span = rest.split(['-', ' ']).map(str::parse::<usize>);
+                let (Some(Ok(from)), Some(Ok(to))) = (span.next(), span.next()) else {
+                    continue;
+                };
+                if from > behind {
+                    let text = lines.get(from - 1).unwrap_or(&"").trim();
+                    println!("{}:{from}-{to}: {text}", file.display());
+                    behind = to;
+                }
+            }
+            continue;
         }
         let Ok(Some(analysis)) = analyze(file, &source) else {
             continue;

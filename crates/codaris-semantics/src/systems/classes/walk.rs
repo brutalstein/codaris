@@ -240,7 +240,10 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         match node.kind() {
             "method_declaration"
             | "constructor_declaration"
-            | "compact_constructor_declaration" => {
+            | "compact_constructor_declaration"
+            | "operator_declaration"
+            | "conversion_operator_declaration"
+            | "destructor_declaration" => {
                 self.function(node, def);
             }
             "property_declaration" | "indexer_declaration" | "event_declaration" => {
@@ -1700,7 +1703,15 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
             }
             if let Some(on) = self.local(word).cloned() {
                 let given = self.given(list);
+                // What a lambda that is handed to a function of the function is given.
+                let first = given.nodes.iter().position(|n| LAMBDAS.contains(&n.kind()));
+                if let (Ty::Fn(takes, _), Some(first)) = (&on, first) {
+                    self.awaited = takes
+                        .get(first)
+                        .map_or_else(Vec::new, |ty| self.receives(ty));
+                }
                 self.lambdas(&given, &[], 0);
+                self.awaited.clear();
                 let near = self.near.iter().rfind(|(n, _)| *n == word);
                 match near.filter(|_| matches!(on, Ty::Fn(..))) {
                     Some(&(_, def)) => {
@@ -1777,10 +1788,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         }
         let methods = self.all.methods(on, word);
         if !methods.found.is_empty() {
-            let fits = !self
+            let count = explicit.len();
+            let (types, names) = (&given.types, &given.names);
+            let found = self
                 .all
-                .pick(methods.found.clone(), &given.types, &given.names, 0)
-                .is_empty();
+                .typed(methods.found.clone(), count, types, names, 0);
+            let fits = !self.all.pick(found, types, names, 0).is_empty();
             // An extension method can take over where the arguments fit no own one.
             if fits || !SHARP {
                 return self.finish(name, methods, given, explicit, Some(on));
@@ -1808,7 +1821,7 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
                     // A receiver that is not known fits everything, which says nothing.
                     let open = matches!(first, Ty::Param(..));
                     on.is_known()
-                        && (open || !is_outside(on))
+                        && (open || !is_outside(on) || !library::is_common(word))
                         && self.all.fits(on, &first).is_some()
                 })
                 .map(|id| (*id, Names::new()))
@@ -1872,6 +1885,12 @@ impl<'a, const SHARP: bool> Walk<'a, SHARP> {
         };
         self.site(name, Vec::new(), bound, Use::Call);
         match (bound, on) {
+            // `Enumerable.Empty<Order>()`
+            (Bound::External, Ty::Ext(holder, _))
+                if &**holder == "Enumerable" && !explicit.is_empty() =>
+            {
+                library::call(on, word, &explicit, back)
+            }
             (Bound::External, Ty::Ext(..)) => match library::call(on, word, &types, back) {
                 Ty::Unknown if is_outside(on) => outside(),
                 ty if ty == outside() => hinted(word),

@@ -119,6 +119,30 @@ void test(Server server) {
 }
 
 #[test]
+fn cpp_names_that_the_build_sets_still_choose() {
+    let source = "#define CHAR_TYPE char
+#define STR(x) x
+typedef CHAR_TYPE char_t;
+struct Row {
+  void name(const char_t *text) {}
+#ifdef HAS_VIEW
+  void name(view_t text) {}
+#endif
+  void name(int id) {}
+};
+void test(Row row) {
+  row.name(\"a\");
+  row.name(STR(\"a\"));
+  row.name(3);
+}
+";
+    assert_eq!(
+        lines("a.cpp", source, "name"),
+        [vec![12, 13], vec![], vec![14]]
+    );
+}
+
+#[test]
 fn cpp_macros_that_open_a_block_hide_nothing() {
     let source = "namespace app {
 void run() {
@@ -381,4 +405,135 @@ fun test(format: Format) {
 }
 ";
     assert_eq!(lines("Out.kt", source, "write"), [[8, 9]]);
+}
+
+#[test]
+fn kotlin_two_functions_each_have_a_class_of_one_name() {
+    let source = "open class Base { fun run() {} }
+fun one() {
+  class Own : Base()
+  Own().run()
+}
+fun two() {
+  class Own : Base()
+  Own().run()
+}
+";
+    assert_eq!(lines("a.kt", source, "Own"), [vec![4], vec![8]]);
+}
+
+#[test]
+fn kotlin_numbers_stay_what_they_are() {
+    let source = "fun put(a: Long, b: Int) {}
+fun put(a: Int, b: Long) {}
+fun low(a: Byte) {}
+fun low(a: String) {}
+infix fun Byte.and(b: Int): Int = toInt() and b
+fun test(a: Int, b: Long, c: Byte) {
+  put(a, b)
+  put(b, a)
+  low(0x42)
+  low(a.toByte())
+  c and a
+  a and a
+}
+";
+    assert_eq!(lines("a.kt", source, "put"), [vec![8], vec![7]]);
+    assert_eq!(lines("a.kt", source, "low"), [vec![9, 10], vec![]]);
+    assert_eq!(lines("a.kt", source, "and"), [vec![11]]);
+}
+
+#[test]
+fn kotlin_what_may_be_left_out_is_said_once() {
+    let source = "interface Sink { fun write(a: ByteArray, from: Int = 0, to: Int = a.size) }
+class Buffer : Sink { override fun write(a: ByteArray, from: Int, to: Int) {} }
+fun Sink.write(a: java.nio.ByteBuffer) {}
+fun test(b: Buffer) { b.write(ByteArray(3)) }
+";
+    assert_eq!(lines("a.kt", source, "write"), [vec![], vec![4], vec![]]);
+}
+
+#[test]
+fn kotlin_some_functions_are_there_for_others() {
+    let source = "class Date
+@LowPriorityInOverloadResolution
+fun go(a: Date) {}
+fun <T> go(a: T) {}
+@Deprecated(\"\", level = DeprecationLevel.HIDDEN)
+fun Date.plus(n: Int) {}
+fun Date.plus(n: Long) {}
+fun test(a: Date) {
+  go(a)
+  a.plus(3)
+}
+";
+    assert_eq!(lines("a.kt", source, "go"), [vec![], vec![9]]);
+    assert_eq!(lines("a.kt", source, "plus"), [vec![], vec![10]]);
+}
+
+#[test]
+fn kotlin_an_object_is_built_by_what_is_around_it() {
+    let source = "open class Base(a: Int)
+fun make(): Int = 1
+fun test() = object : Base(make()) {
+  val one = make()
+  fun two() = make()
+}
+";
+    assert_eq!(lines("a.kt", source, "make"), [vec![3, 4, 5]]);
+}
+
+#[test]
+fn kotlin_type_arguments_rule_out() {
+    let source = "class Id<T>
+open class Expr<T>
+class Column<T> : Expr<T>()
+infix fun <T> Expr<T>.eq(a: T) {}
+infix fun <T, E : Id<T>> Expr<E>.eq(a: T) {}
+fun test(a: Column<String>, b: Column<Id<Int>>) {
+  a eq \"x\"
+}
+";
+    assert_eq!(lines("a.kt", source, "eq"), [vec![7], vec![]]);
+}
+
+#[test]
+fn csharp_type_arguments_and_tasks_choose() {
+    let source = "using System; using System.Collections.Generic; using System.Threading.Tasks;
+class Parser {
+  public object Parse<T>(string a) { return null; }
+  public object Parse(string a, params Type[] all) { return null; }
+  public void Run(Func<int, Task> job) {}
+  public void Run<R>(Func<int, Task<R>> job) {}
+}
+static class More {
+  public static object Parse<A, B>(this Parser one, string a) { return null; }
+  public static object Ok<T>(T one) { return null; }
+  public static object Ok<T>(IEnumerable<T> all) { return null; }
+}
+class Test {
+  static Task Plain() { return null; }
+  static Task<int> Value() { return null; }
+  void Go(Parser one, IEnumerable<int> all) {
+    one.Parse<int, long>(\"a\");
+    one.Parse<int>(\"a\");
+    one.Parse(\"a\", typeof(int));
+    one.Run(_ => Plain());
+    one.Run(_ => Value());
+    More.Ok(all);
+    More.Ok(3);
+    Each(own => own.Run(_ => Value()));
+    void Each(Action<Parser> then) {}
+  }
+  public static implicit operator int(Test a) { Plain(); return 1; }
+  ~Test() { Plain(); }
+}
+";
+    assert_eq!(
+        lines("a.cs", source, "Parse"),
+        [vec![18], vec![19], vec![17]]
+    );
+    assert_eq!(lines("a.cs", source, "Run"), [vec![20], vec![21, 24]]);
+    assert_eq!(lines("a.cs", source, "Ok"), [vec![23], vec![22]]);
+    assert_eq!(lines("a.cs", source, "Plain"), [vec![20, 27, 28]]);
 }

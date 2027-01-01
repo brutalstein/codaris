@@ -62,11 +62,13 @@ fun main(args: Array<String>) {
     fun from(e: PsiElement): String { val f = e.getParentOfType<KtDeclarationWithBody>(true); return if (f == null) "null" else "[" + q(path(f.containingFile) ?: "") + "," + line(f) + "]" }
     fun put(at: PsiElement, name: String, call: ResolvedCall<*>?) {
         if (call == null) { open++; return }
-        if (call is VariableAsFunctionResolvedCall) return
+        // `Shelf(3)` of an object with an `invoke` of its own; of a function in a variable nobody wrote one.
+        if (call is VariableAsFunctionResolvedCall) return put(at, name, call.functionCall)
         var t: DeclarationDescriptor = call.resultingDescriptor
         if (t is org.jetbrains.kotlin.types.error.ErrorFunctionDescriptor || org.jetbrains.kotlin.types.error.ErrorUtils.isError(t)) { open++; return }
         if (t is CallableMemberDescriptor) { t = DescriptorUtils.unwrapFakeOverride(t as CallableMemberDescriptor); if ((t as CallableMemberDescriptor).kind == CallableMemberDescriptor.Kind.SYNTHESIZED && t !is ConstructorDescriptor) { return } }
         if (vague(t)) { open++; return }
+        if (t.name.asString() == "invoke" && (t.containingDeclaration as? ClassDescriptor)?.let { org.jetbrains.kotlin.builtins.functions.FunctionClassDescriptor::class.java.isInstance(it) } == true) return
         var s = try { DescriptorToSourceUtils.getSourceFromDescriptor(t.original) } catch (e: Throwable) { null }
         if (s == null && t is ConstructorDescriptor) s = DescriptorToSourceUtils.getSourceFromDescriptor(t.containingDeclaration)
         if (s is KtPrimaryConstructor) s = s.getContainingClassOrObject()

@@ -1,6 +1,8 @@
 //! Macros that decorate a declaration (`API int open(void)`, `void lock() ACQUIRE(mu) {`) leave a parser without them
 //! at a loss. They are written over with blanks: every other byte keeps its place, and no line moves.
 
+mod rows;
+
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -9,9 +11,12 @@ use std::collections::HashSet;
 pub fn plain_c(source: &str) -> Cow<'_, str> {
     let quiet = quiet(source);
     let unfolded = unfold(quiet.as_deref().unwrap_or(source)).or(quiet);
-    match undress(unfolded.as_deref().unwrap_or(source)) {
+    let text = unfolded.as_deref().unwrap_or(source).as_bytes();
+    let rows = rows::trimmed(text, &tokens(text)).and_then(|t| String::from_utf8(t).ok());
+    let rows = rows.or(unfolded);
+    match undress(rows.as_deref().unwrap_or(source)) {
         Some(text) => text.into(),
-        None => unfolded.map_or(source.into(), Into::into),
+        None => rows.map_or(source.into(), Into::into),
     }
 }
 
@@ -328,6 +333,17 @@ const NO_TYPES: &[&[u8]] = &[
     b"throw",
 ];
 
+/// Words that say how far a pointer reaches: the word before them is a type.
+const REACHES: &[&[u8]] = &[
+    b"CONST",
+    b"FAR",
+    b"HUGE",
+    b"NEAR",
+    b"RESTRICT",
+    b"UNALIGNED",
+    b"VOLATILE",
+];
+
 /// Words of the languages that may stand before a type.
 const KEYWORDS: &[&[u8]] = &[
     b"_Atomic",
@@ -440,6 +456,8 @@ fn undress(source: &str) -> Option<String> {
     let mut named: Vec<usize> = Vec::new();
     let mut empty: Vec<(usize, usize)> = Vec::new();
     let mut last_gone = false;
+    // Was what went last written behind parameters?
+    let mut last_behind = false;
     let mut at = 0;
     // Where the parameters of the last `template <` end.
     let mut template = 0;
@@ -686,6 +704,13 @@ fn undress(source: &str) -> Option<String> {
                 while matches!(word_at(behind), b"const" | b"override" | b"final") {
                     behind += 1;
                 }
+                // `API Shelf(Shelf &&other) NOEXCEPT: size_(0) {`
+                while all.get(behind).is_some_and(|t| t.kind == Kind::Loud) {
+                    behind += 1;
+                    if sign(behind) == b'(' {
+                        behind = skip(behind, b'(', b')', 40).unwrap_or(behind);
+                    }
+                }
                 let named = classes.contains(word_at(one - 1));
                 if next > bare && sign(behind) == b'{' && !token.apart {
                     return true;
@@ -711,7 +736,11 @@ fn undress(source: &str) -> Option<String> {
             let after = before.is_none_or(|b| {
                 token.apart || b.kind == Kind::Sign && matches!(text[b.from], b';' | b'}' | b'{')
             });
-            next == bare && token.first && ends && !open && after
+            // `DWORD`, and on the next line `open_shelf(int of) {`: its type.
+            let typed = all.get(next).is_some_and(|n| n.kind == Kind::Word)
+                && sign(next + 1) == b'('
+                && skip(next + 1, b'(', b')', 400).is_some_and(|b| sign(b) == b'{');
+            next == bare && token.first && ends && !open && after && !typed
         };
         // `void lock() ACQUIRE(mu) {`
         let behind = || {
@@ -723,11 +752,20 @@ fn undress(source: &str) -> Option<String> {
                 }
                 one -= 1;
             }
-            let closed = one > 0 && sign(one - 1) == b')' || last_gone;
+            // `END_TEST` and then `START_TEST(opens) {`: the second is a function, not one more word behind the first.
+            let closed = one > 0 && sign(one - 1) == b')' || last_gone && last_behind;
+            // `void lock() ACQUIRE(mu) RELEASE(other) {`
+            let mut end = next;
+            while all.get(end).is_some_and(|t| t.kind == Kind::Loud) && sign(end + 1) == b'(' {
+                let Some(more) = skip(end + 1, b'(', b')', 400) else {
+                    break;
+                };
+                end = more;
+            }
             // `Lock(Mutex *mu) ACQUIRE(mu) : mu_(mu) {`
             let starts =
-                sign(next) == b':' && is_word(next + 1) && matches!(sign(next + 2), b'(' | b'{');
-            closed && (sign(next) == b'{' || starts || next == bare && matches!(sign(next), b';'))
+                sign(end) == b':' && is_word(end + 1) && matches!(sign(end + 2), b'(' | b'{');
+            closed && (sign(end) == b'{' || starts)
         };
         // `VersionSet *const versions_ GUARDED_BY(mu);`: a type and a name stand before it.
         let held = || {
@@ -763,6 +801,30 @@ fn undress(source: &str) -> Option<String> {
                 }
             }
             next > bare && token.first && ends && odd
+        };
+        // `ERROR_DEF(Error, NotFound)` and more of the kind, each on a line of its own up to the end of a class.
+        let filled = || {
+            let opened = last_gone
+                || before.is_some_and(|b| matches!(text[b.from], b'{' | b';' | b'}' | b':'));
+            if !token.first || next == bare || !opened {
+                return false;
+            }
+            let mut one = at;
+            while all
+                .get(one)
+                .is_some_and(|t| t.kind == Kind::Loud && t.first)
+            {
+                let behind = match sign(one + 1) {
+                    b'(' => skip(one + 1, b'(', b')', 60).unwrap_or(one + 1),
+                    _ => one + 1,
+                };
+                let names = |n: usize| is_word(n) || matches!(sign(n), b',' | b':' | b'<' | b'>');
+                if behind > one + 1 && !(one + 2..behind - 1).all(names) {
+                    return false;
+                }
+                one = behind;
+            }
+            sign(one) == b'}' && all[one].first && sign(one + 1) == b';'
         };
         // `WARNINGS_POP()` as the last line of a class or a file.
         let last = || {
@@ -893,14 +955,48 @@ fn undress(source: &str) -> Option<String> {
             && all
                 .get(next)
                 .is_some_and(|n| n.kind == Kind::Loud && !n.first)
-            && sign(next + 1) == b'*';
+            && sign(next + 1) == b'*'
+            // `SHELF_API FILE *open(`
+            && (REACHES.contains(&word_at(next)) || !word_at(at).contains(&b'_'))
+            && !matches!(word_at(next), b"FILE" | b"DIR");
+        // `typedef uint16_t type UNALIGNED;`
+        let plain = |one: usize| {
+            all[one].kind == Kind::Word && !all[one].first && !KEYWORDS.contains(&word_at(one))
+        };
+        let trails = next == bare
+            && at > 2
+            && sign(next) == b';'
+            && word_at(at - 3) == b"typedef"
+            && plain(at - 2)
+            && plain(at - 1);
+        // `SHELF_PUBLIC(const char *) shelf_name(int of) {`: the type is what is given.
+        let wraps = || {
+            let typed = bare + 1..next.saturating_sub(1);
+            let first = word_at(bare + 1).first();
+            let is_type = first.is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+                && typed
+                    .into_iter()
+                    .all(|n| is_word(n) || matches!(sign(n), b'*' | b'&' | b':' | b'<' | b'>'));
+            let named = is_word(next) && sign(next + 1) == b'(' && !classes.contains(word_at(next));
+            let behind = skip(next + 1, b'(', b')', 400);
+            next > bare + 2 && front && is_type && named && behind.is_some_and(|b| sign(b) == b'{')
+        };
+        if wraps() {
+            gone.push((token.from, all[bare].to));
+            gone.push((all[next - 1].from, all[next - 1].to));
+            (last_gone, last_behind) = (false, false);
+            at = next;
+            continue;
+        }
         let is_gone = names
+            || trails
             || fields()
             || reach()
             || joined()
             || setting()
             || foreign()
             || last()
+            || filled()
             || front && makes()
             || front && !is_type && (declares() || alone())
             || behind()
@@ -912,6 +1008,7 @@ fn undress(source: &str) -> Option<String> {
             }
             gone.push((token.from, all[next - 1].to));
         }
+        last_behind = is_gone && behind();
         last_gone = is_gone;
         at = if is_gone { next } else { at + 1 };
     }
@@ -1364,6 +1461,25 @@ mod tests {
         ] {
             assert!(undress(source).is_none(), "{source}");
         }
+    }
+
+    #[test]
+    fn a_wrapped_type_comes_out() {
+        let text =
+            "int a;\nPUBLIC(const char *) name(const T *const of)\n{\n}\nPUBLIC(int) size(void);\n";
+        let out = undress(text).unwrap();
+        assert!(out.contains("       const char *  name(const T"));
+        assert!(out.contains("PUBLIC(int) size"));
+    }
+
+    #[test]
+    fn tests_between_macros_stay() {
+        let text = "ST(a) {\n  f();\n}\nEND_TEST\n\nSTART_TEST(opens) {\n  g();\n}\nEND_TEST\n";
+        let out = undress(text).unwrap();
+        assert!(out.contains("START_TEST(opens) {") && !out.contains("END_TEST"));
+        let text = "void lock()\n    ACQUIRE(a)\n    RELEASE(b) {\n}\n";
+        let out = undress(text).unwrap();
+        assert!(!out.contains("ACQUIRE") && !out.contains("RELEASE"));
     }
 
     #[test]

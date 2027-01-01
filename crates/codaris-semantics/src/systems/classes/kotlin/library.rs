@@ -30,7 +30,10 @@ fn entry(on: &Ty) -> Option<(Ty, Ty)> {
 pub(super) fn is_known(name: &str) -> bool {
     made(name, &[], None).is_known()
         || block(name).is_some()
-        || matches!(name, "println" | "error" | "TODO" | "check" | "require")
+        || matches!(
+            name,
+            "println" | "error" | "TODO" | "check" | "require" | "minOf" | "maxOf"
+        )
 }
 
 /// Functions that every value has and that only run a block.
@@ -193,6 +196,26 @@ pub(super) fn call(on: &Ty, name: &str, given: &[Ty], back: Option<&Ty>) -> Ty {
         ("KClass", "java" | "javaObjectType" | "javaPrimitiveType") => {
             return ext("Class", args.clone())
         }
+        (_, "toInt") if library::is_basic(kind) => return ext("int", Vec::new()),
+        (_, "toLong") if library::is_basic(kind) => return ext("long", Vec::new()),
+        (_, "toShort") if library::is_basic(kind) => return ext("short", Vec::new()),
+        (_, "toByte") if library::is_basic(kind) => return ext("byte", Vec::new()),
+        (_, "toDouble") if library::is_basic(kind) => return ext("double", Vec::new()),
+        (_, "toFloat") if library::is_basic(kind) => return ext("float", Vec::new()),
+        (_, "toUInt") if library::is_basic(kind) => return ext("uint", Vec::new()),
+        (_, "toULong") if library::is_basic(kind) => return ext("ulong", Vec::new()),
+        (_, "toUShort") if library::is_basic(kind) => return ext("ushort", Vec::new()),
+        (_, "toUByte") if library::is_basic(kind) => return ext("ubyte", Vec::new()),
+        (_, "toChar") if library::is_basic(kind) => return ext("char", Vec::new()),
+        (
+            "int" | "long" | "uint" | "ulong" | "bool" | "byte" | "short",
+            "and" | "or" | "xor" | "inv" | "shl" | "shr" | "ushr" | "not" | "coerceIn"
+            | "coerceAtLeast" | "coerceAtMost",
+        ) => return on.clone(),
+        ("string", "encodeToByteArray" | "toByteArray") => {
+            return ext("[]", vec![ext("byte", Vec::new())])
+        }
+        ("string", "toCharArray") => return ext("[]", vec![ext("char", Vec::new())]),
         ("Class", "kotlin") => return ext("KClass", args.clone()),
         ("KClass" | "Class", "cast" | "safeCast" | "createInstance" | "newInstance") => {
             return arg(0)

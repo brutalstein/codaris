@@ -5,7 +5,7 @@ use super::super::{Id, Names, Ty, Written};
 use super::{kotlin, library, At, Classes, Func, MAX_ALIKE};
 
 /// More definitions than this are no answer to what a call means.
-pub(super) const MAX_LEFT: usize = 4;
+pub(in super::super) const MAX_LEFT: usize = 4;
 
 /// What is known of a lambda's result before its callee is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,8 +55,17 @@ impl<const SHARP: bool> Classes<SHARP> {
         called: &[Option<&str>],
         skip: usize,
     ) -> Vec<(Id, Names)> {
-        let best = self.fitting(found, args, called, skip);
-        self.closest(best, args, called, skip)
+        // One that is meant only where nothing else is.
+        let late = |id: &Id| !SHARP && self.func(*id).is_some_and(|f| f.marks.late);
+        let (last, first): (Vec<_>, Vec<_>) = found.into_iter().partition(|(id, _)| late(id));
+        if !last.is_empty() {
+            let best = self.fitting(first.clone(), args, called, skip);
+            if !best.is_empty() {
+                return self.closest(best, args, called, skip);
+            }
+        }
+        let all = last.into_iter().chain(first).collect();
+        self.closest(self.fitting(all, args, called, skip), args, called, skip)
     }
 
     /// Leaves out the methods that the type arguments of a call rule out: with some written, those with another number of type
@@ -105,7 +114,9 @@ impl<const SHARP: bool> Classes<SHARP> {
                         || (0..args.len()).any(|index| tells(index, name))
                 })
         };
-        if found.len() > 1 && found.iter().any(|(id, _)| can(id)) {
+        // `Parse<Head, Tail>(args)` is no `Parse<T>(args)`.
+        let strict = SHARP && explicit > 0;
+        if strict || found.len() > 1 && found.iter().any(|(id, _)| can(id)) {
             found.retain(|(id, _)| can(id));
         }
         found
@@ -127,9 +138,13 @@ impl<const SHARP: bool> Classes<SHARP> {
         let mut most = 0;
         for (id, names) in found {
             let Some(func) = self.func(id) else { continue };
+            if !SHARP && func.marks.hidden {
+                continue;
+            }
             let room = func.params.len().saturating_sub(skip);
             // With the value it is called on among the arguments.
-            let least = func.least + usize::from(SHARP && func.marks.extends && skip == 0);
+            let least = self.shorter.get(&id).copied().unwrap_or(func.least);
+            let least = least + usize::from(SHARP && func.marks.extends && skip == 0);
             if count < least || count > room && !func.open {
                 continue;
             }
@@ -171,6 +186,8 @@ impl<const SHARP: bool> Classes<SHARP> {
                 let direct = self.fits(given, &wanted);
                 // `T... rest` given the array whole.
                 let array = matches!(given, Ty::Ext(n, _) if &**n == "[]");
+                // Kotlin asks for a `*` before it.
+                let array = array && !library::numbers_are_strict();
                 let whole = func.open && array && count == room && place + 1 == func.params.len();
                 let whole = whole.then(|| self.fits(given, &self.whole(id, place, &bound)));
                 score = score.zip(direct.max(whole.flatten())).map(|(a, b)| a + b);
@@ -292,7 +309,10 @@ impl<const SHARP: bool> Classes<SHARP> {
             (true, Back::Either) => Some(1 + u32::from(nothing(result)) * 2),
             (false, Back::Nothing) => None,
             (false, _) if nothing(result) => None,
-            (false, _) => self.fits(result, &asked).map(|n| 2 + n.min(2)),
+            (false, _) => {
+                let most = if SHARP { 4 } else { 2 };
+                self.fits(result, &asked).map(|n| 2 + n.min(most))
+            }
         }
     }
 }

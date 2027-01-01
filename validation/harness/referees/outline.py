@@ -68,6 +68,8 @@ def named(node, ext):
             found = inner[-1] if inner else found
             while found.child_by_field_name("declarator") is not None:
                 found = found.child_by_field_name("declarator")
+    if node.type == "accessor_declaration":  # `set { … }` has no name of its own but that of its property, by which every tool reports it
+        found = None
     if found is None and node.type in UNNAMED:
         above = node.parent
         for _ in range(3):  # const f = (…) => …; { f: function () … }; a.b = …; class { f = () => … }; property { get … }
