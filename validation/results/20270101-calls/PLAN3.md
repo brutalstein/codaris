@@ -2,7 +2,7 @@
 
 Written on 2027-01-01, before one of these projects was cloned, indexed or scored. The mistakes of the [first](PLAN.md) and the
 [second set](PLAN2.md) were used to make Codaris better, so those two no longer say what a project nobody has looked at would give. This one
-does. The commit that adds this file is what gets measured, Codaris **and the scorers** as they are in it. All projects below are scored once
+does. What gets measured is Codaris **and the scorers** as they are in the last commit before the projects are cloned; RESULTS.md names it. All projects below are scored once
 and all scores are published, also where a rival is ahead. A project falls out only when its referee cannot run at all, and is then named with
 the reason.
 

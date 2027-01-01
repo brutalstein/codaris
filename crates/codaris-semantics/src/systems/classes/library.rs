@@ -176,10 +176,14 @@ pub(super) fn numbers_are_strict() -> bool {
 
 /// While it runs, no number stands for one of another type.
 pub(super) fn with_strict_numbers<T>(run: impl FnOnce() -> T) -> T {
-    let before = STRICT.replace(true);
-    let out = run();
-    STRICT.set(before);
-    out
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            STRICT.set(self.0);
+        }
+    }
+    let _back = Back(STRICT.replace(true));
+    run()
 }
 
 /// A whole number that is written out, which Kotlin takes for whichever type is asked for.

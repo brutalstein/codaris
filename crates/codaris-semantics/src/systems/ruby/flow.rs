@@ -66,6 +66,7 @@ pub(super) struct Reached {
 }
 
 /// What one file adds in a round.
+#[derive(Default)]
 struct Added {
     bodies: Vec<Held>,
     vars: Vec<(Var, Ty)>,
@@ -131,9 +132,13 @@ impl Ruby {
                 }
             };
             for (key, ty) in names.iter().zip(consts) {
-                put(self.state.consts.entry(key.clone()).or_default(), ty);
+                put(
+                    self.state.consts.entry(key.clone()).or_default(),
+                    ty.unwrap_or_default(),
+                );
             }
             for (file, added) in added.into_iter().enumerate() {
+                let added = added.unwrap_or_default();
                 for (held, new) in self.state.bodies[file].iter_mut().zip(added.bodies) {
                     for (slot, ty) in held.slots.iter_mut().zip(new.slots) {
                         put(slot, ty);

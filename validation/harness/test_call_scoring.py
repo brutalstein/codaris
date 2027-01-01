@@ -123,6 +123,11 @@ class CallScoringTests(unittest.TestCase):
                              tool=[edge((3, 3, "go"), (2, 2, "take"), "a.cpp", "a.cpp"), edge((3, 3, "go"), (1, 1, "S"), "a.cpp", "a.cpp")])
         self.assertEqual((said["tool"]["edges"], said["tool"]["precision"], said["tool"]["recall"], said["tool"]["not written as a call"]), (1, 100, 100, 1))
 
+    def test_an_accessor_goes_by_the_name_of_its_property(self):
+        text = "class A {\n  int one;\n  static void Keep(int a) {}\n  public int One {\n    get { return one; }\n    set { Keep(value); }\n  }\n}\n"
+        said, _ = self.score({"A.cs": text}, {"sites": [["A.cs", 6, "Keep", ["A.cs", 3, "Keep"]]]}, tool=[edge((4, 7, "One"), (3, 3, "Keep"), "A.cs", "A.cs")])
+        self.assertEqual((said["tool"]["precision"], said["tool"]["recall"]), (100, 100))
+
 
 if __name__ == "__main__":
     unittest.main()

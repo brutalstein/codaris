@@ -336,8 +336,17 @@ fn threads(jobs: usize) -> usize {
 /// These languages nest expressions deeper than a default thread stack allows.
 const STACK: usize = 16 * 1024 * 1024;
 
-/// Runs `work` over all jobs on a few threads, keeping their order.
-fn spread<J: Sync, T: Send>(jobs: &[J], work: impl Fn(&J) -> T + Sync) -> Vec<T> {
+/// Runs `work` over all jobs on a few threads, keeping their order. A mistake of ours that one file brings to light costs that file
+/// and no other: `None`. Tests are to see it.
+fn spread<J: Sync, T: Send>(jobs: &[J], work: impl Fn(&J) -> T + Sync) -> Vec<Option<T>> {
+    let work = |job: &J| {
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(job)));
+        match done {
+            Ok(out) => Some(out),
+            Err(cause) if cfg!(debug_assertions) => std::panic::resume_unwind(cause),
+            Err(_) => None,
+        }
+    };
     let count = threads(jobs.len());
     if count == 1 {
         return jobs.iter().map(work).collect();
@@ -433,7 +442,12 @@ impl<L: Index> Held<L> {
                 let away = host::elsewhere(&paths[*at], text);
                 (L::read(&paths[*at], text), away)
             });
-            for ((at, _), ((decl, infos, spans), away)) in texts.iter().zip(read) {
+            for ((at, _), read) in texts.iter().zip(read) {
+                let Some(((decl, infos, spans), away)) = read else {
+                    unread += 1;
+                    versions[*at] = None;
+                    continue;
+                };
                 slots[*at] = Some((Arc::new(decl), Arc::new(infos), spans, away));
             }
         }
@@ -534,7 +548,9 @@ impl<L: Index> Held<L> {
         }
         let found = spread(&texts, |(file, text)| self.index.sites(*file, text));
         for ((file, _), sites) in texts.iter().zip(found) {
-            self.sites.insert(*file, Arc::new(sites));
+            self.unread += usize::from(sites.is_none());
+            self.sites
+                .insert(*file, Arc::new(sites.unwrap_or_default()));
         }
     }
 }

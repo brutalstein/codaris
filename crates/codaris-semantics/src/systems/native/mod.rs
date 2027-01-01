@@ -267,6 +267,9 @@ impl Native {
     /// Namespaces a written path can mean, the nearest first.
     fn spaces_of(&self, path: &[Arc<str>], at: &At, depth: u32) -> Vec<Arc<str>> {
         let mut out: Vec<Arc<str>> = Vec::new();
+        let Some(first) = path.first() else {
+            return out;
+        };
         let mut put = |space: Arc<str>| {
             if !out.contains(&space) {
                 out.push(space);
@@ -275,7 +278,7 @@ impl Native {
         let whole = path.join("::");
         for near in at.near.iter().rev() {
             if let Near::Short(_, space) = near {
-                if matches!(near, Near::Short(name, _) if *name == path[0]) {
+                if matches!(near, Near::Short(name, _) if *name == *first) {
                     let rest = path[1..]
                         .iter()
                         .fold(space.clone(), |all, part| join(&all, part));
@@ -291,7 +294,7 @@ impl Native {
                 put(full);
             }
             // `namespace fs = std::filesystem;`
-            let named = self.spaces.get(space).and_then(|s| s.aliases.get(&path[0]));
+            let named = self.spaces.get(space).and_then(|s| s.aliases.get(first));
             for at in named.into_iter().flatten().take(4) {
                 let to = &self.files[at.0 as usize].aliases[at.1 as usize].to;
                 if let (Written::Path(to, _), true) = (to, depth < 4) {
@@ -316,7 +319,7 @@ impl Native {
                 put(full);
             }
         }
-        if self.hidden.contains(&path[0]) {
+        if self.hidden.contains(first) {
             let rest = arc(&path[1..].join("::"));
             if self.spaces.contains_key(&rest) && !out.contains(&rest) {
                 out.push(rest);
@@ -1470,5 +1473,17 @@ fn missing(found: &Found) -> Bound {
     match found.outside && !found.unknown {
         true => Bound::External,
         false => Bound::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{At, Native};
+
+    #[test]
+    fn a_name_without_words_is_in_no_namespace() {
+        assert!(Native::default()
+            .spaces_of(&[], &At::default(), 0)
+            .is_empty());
     }
 }
