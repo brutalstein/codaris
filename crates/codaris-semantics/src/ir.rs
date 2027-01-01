@@ -347,6 +347,8 @@ pub enum This {
     None,
     Def(DefId),
     Object(ExprId),
+    /// `app.set = function () {}`: what stands before the dot.
+    Holder(ExprId),
 }
 
 #[derive(Clone, Copy)]

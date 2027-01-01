@@ -1,6 +1,6 @@
 //! Functions of one name that only their arguments, `const`, a reference or the system they are for tell apart.
 
-use super::tests::each;
+use super::tests::{each, told_apart};
 
 /// Lines of the uses of each definition of a name, in the order in which they are written.
 fn lines(path: &str, source: &str, name: &str) -> Vec<Vec<u32>> {
@@ -170,4 +170,197 @@ fn run() { open(); }
     assert_eq!(at, [here]);
     // Whoever changes either of them learns of the call.
     assert_eq!(lines("src/lib.rs", source, "open"), [[5], [5]]);
+}
+
+#[test]
+fn sharp_the_value_an_extension_is_called_on_chooses_too() {
+    let source = "static class Words {
+  public static string Say(this int one, bool loud = false) { return \"\"; }
+  public static string Say(this double one, bool loud = false) { return \"\"; }
+  public static string Say(this DateOnly one) { return \"\"; }
+  public static string Say<T>(this T one) where T : struct, Enum { return \"\"; }
+  public static string Say(this TimeSpan one, int exact, bool loud = false) { return \"\"; }
+  public static string Say(this TimeSpan one, bool loud = false) { return \"\"; }
+}
+enum Color { Red }
+class Test {
+  void Run(DateOnly day, Color color, TimeSpan span) {
+    3.Say();
+    2.5.Say(true);
+    day.Say();
+    color.Say();
+    span.Say(loud: true);
+    span.Say(3);
+  }
+}
+";
+    assert_eq!(
+        lines("Out.cs", source, "Say"),
+        [[12], [13], [14], [15], [17], [16]]
+    );
+}
+
+#[test]
+fn sharp_conversions_and_type_parameters_choose_as_the_compiler_does() {
+    let source = "class Layout {
+  public static implicit operator Layout(string text) { return null; }
+}
+class Log {
+  void Check(Layout layout, string wanted) {}
+  void Check(int one, string wanted) {}
+  void Put(string text) {}
+  void Put(object any) {}
+  void Put<T>(T any) {}
+  void Later(Order one, CancellationToken stop = default) {}
+  void Later(Order one, Action<Order> job, CancellationToken stop = default) {}
+  void Test(Order order) {
+    Check(\"a\", \"b\");
+    Put(\"a\");
+    Put(order);
+    Later(order, o => { });
+    Later(order);
+  }
+}
+class Order {}
+";
+    assert_eq!(lines("Log.cs", source, "Check"), [vec![13], vec![]]);
+    assert_eq!(lines("Log.cs", source, "Put"), [vec![14], vec![], vec![15]]);
+    assert_eq!(lines("Log.cs", source, "Later"), [[17], [16]]);
+}
+
+#[test]
+fn sharp_a_private_type_of_a_parent_is_not_handed_down() {
+    let source = "class Logger { public void Info() {} }
+class Base { private class Logger { public void Info() {} } }
+class Test : Base {
+  Logger log = new Logger();
+  void Run() { log.Info(); }
+}
+";
+    assert_eq!(lines("Test.cs", source, "Info"), [vec![5], vec![]]);
+}
+
+#[test]
+fn java_what_a_function_returns_tells_what_its_lambda_takes() {
+    let source = "class Shelf extends java.util.ArrayList<String> {
+  Shelf() {}
+  Shelf(int size) {}
+  Shelf(java.util.List<String> all) {}
+  void put(Integer one) {}
+  void put(String one) {}
+  java.util.function.Predicate<String> test() { return one -> { put(one); return true; }; }
+  Shelf copy() { return new Shelf(size()); }
+}
+";
+    assert_eq!(lines("Shelf.java", source, "put"), [vec![], vec![7]]);
+    let makers = lines("Shelf.java", source, "Shelf");
+    assert!(makers.contains(&vec![8]), "{makers:?}");
+}
+
+#[test]
+fn kotlin_functions_that_wait_are_others() {
+    let source = "interface Raise<E>
+typealias Effect<E, A> = suspend Raise<E>.() -> A
+typealias Eager<E, A> = Raise<E>.() -> A
+fun <E, A> Effect<E, A>.get(): A = TODO()
+fun <E, A> Eager<E, A>.get(): A = TODO()
+suspend fun <E, A> Effect<E, A>.go(): A = get()
+fun <E, A> Eager<E, A>.go(): A = get()
+fun <A, B, R> ((A, B) -> R).curried(): (A) -> (B) -> R = TODO()
+fun <A, B, C, R> ((A, B, C) -> R).curried(): (A) -> (B) -> (C) -> R = TODO()
+fun <A, B, R> ((A) -> (B) -> R).flat(): (A, B) -> R = TODO()
+fun <A, B, C, R> ((A) -> (B) -> (C) -> R).flat(): (A, B, C) -> R = TODO()
+fun test() {
+  val two = { a: String, b: String -> a + b }
+  two.curried().flat()
+  val three = { a: String, b: String, c: String -> a + b + c }
+  three.curried().flat()
+}
+";
+    assert_eq!(lines("Out.kt", source, "get"), [[6], [7]]);
+    assert_eq!(lines("Out.kt", source, "curried"), [[14], [16]]);
+    assert_eq!(lines("Out.kt", source, "flat"), [[14], [16]]);
+}
+
+#[test]
+fn rust_types_of_one_block_are_not_those_of_the_next() {
+    let source = "type Outcome<T, E = Failure> = Result<T, E>;
+struct Failure;
+impl Failure { fn code(&self) {} }
+fn fails() -> Outcome<()> { Err(Failure) }
+fn one() {
+    struct Foo;
+    impl Foo { fn new() -> Self { Foo } }
+    Foo::new();
+}
+fn two() {
+    struct Foo;
+    impl Foo { fn new() -> Self { Foo } }
+    Foo::new();
+    fails().unwrap_err().code();
+}
+";
+    // In the order of their places as text: line 12 before line 7.
+    assert_eq!(lines("src/lib.rs", source, "new"), [[13], [8]]);
+    assert_eq!(lines("src/lib.rs", source, "code"), [[14]]);
+}
+
+#[test]
+fn go_a_dot_import_needs_no_name() {
+    let all = [
+        ("go.mod", "module example.com/log\n"),
+        ("log.go", "package log\n\nfunc New() *Log { return nil }\n\ntype Log struct{}\n\nfunc (l *Log) Info() {}\n"),
+        (
+            "log_test.go",
+            "package log_test\n\nimport . \"example.com/log\"\n\nfunc test() {\n\tl := New()\n\tl.Info()\n}\n",
+        ),
+    ];
+    told_apart(&all, "New", &[("log.go:3", &["log_test.go:6"])]);
+    told_apart(&all, "Info", &[("log.go:7", &["log_test.go:7"])]);
+}
+
+#[test]
+fn cpp_test_macros_are_functions_with_the_members_of_their_fixture() {
+    let source = "class ShelfTest : public testing::Test {
+ protected:
+  void Fill(int n) {}
+  Shelf shelf_;
+};
+TEST_F(ShelfTest, Opens) {
+  Fill(3);
+  Helper();
+}
+void Helper() {}
+";
+    assert_eq!(lines("shelf_test.cc", source, "Fill"), [[7]]);
+    assert_eq!(lines("shelf_test.cc", source, "Helper"), [[8]]);
+}
+
+#[test]
+fn c_a_definition_for_another_system_is_found_by_its_callers_too() {
+    let away = match cfg!(windows) {
+        true => "src/unix/fs.c",
+        false => "src/win/fs.c",
+    };
+    let near = match cfg!(windows) {
+        true => "src/win/fs.c",
+        false => "src/unix/fs.c",
+    };
+    let body = "int fs_open(int n) { return n; }\n";
+    let all = [
+        (away, body),
+        (near, body),
+        (
+            "src/core.c",
+            "int fs_open(int n);\nint run(void) { return fs_open(1); }\n",
+        ),
+    ];
+    let found = each(&all, "fs_open");
+    let uses = |path: &str| {
+        let own = found.iter().filter(|(at, _)| at.starts_with(path));
+        own.flat_map(|(_, uses)| uses.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(uses(near), ["src/core.c:2"], "{found:?}");
+    // Who asks for the one of the other system is told who would call it there.
+    assert_eq!(uses(away), ["src/core.c:2"], "{found:?}");
 }

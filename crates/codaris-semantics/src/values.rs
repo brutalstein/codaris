@@ -32,6 +32,7 @@ impl Program {
                         }
                         This::Def(class) => return Ty::This((file, class)),
                         This::Object(object) => return self.object_this(file, object),
+                        This::Holder(object) => return self.expr_type(file, object),
                         This::None if f.is_js && def.kind == DefKind::Function => {
                             return Ty::Inst((file, owner), empty);
                         }

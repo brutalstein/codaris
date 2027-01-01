@@ -192,7 +192,8 @@ def truth_of(project, referee):
             defs = project.outline(file).defs
             if exact:  # said by the referee: a decorator and a default value belong to what is around the function
                 here = [defs[i] for i in project.outline(file).at.get(caller[1], ()) if defs[i].name] if caller else []
-                inside = bool(here) and here[-1].kind == "function"
+                # `@Get("/orders")` above a method is run by its class, though the language server gives it to the method.
+                inside = bool(here) and here[-1].kind == "function" and here[-1].start <= line <= here[-1].end
             else:
                 around = [d for d in defs if d.start <= line <= d.end and d.name]
                 inside = bool(around) and around[-1].kind == "function"
@@ -361,6 +362,8 @@ def score(repository, referee, out, show=None):
                 verdict = "referee does not know"  # what a template builds of what it is given
             elif any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", row) for n in names - AS_CONSTRUCTOR for row in project.outline(file).lines[a - 1:b]):
                 verdict = "named, not called"
+            elif referee.get("callers") == "exact" and any(re.search(r"@(\w+\.)*" + re.escape(n) + r"(?!\w)", row) for n in names for row in project.outline(file).lines[max(a - 12, 0):a]):
+                verdict = "decorator above it"
             else:
                 verdict = "nothing there names it"
             count[verdict] += 1

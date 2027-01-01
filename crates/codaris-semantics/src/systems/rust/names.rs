@@ -3,7 +3,9 @@
 use super::super::{arc, text, unify, Bound, DefInfo, Id, Index, Names, Site, Span, Ty, Written};
 use super::library::{ext, is_holder, is_list, is_map, is_primitive, is_range};
 use super::walk::Walk;
-use super::{last_name, macros, tree, Decl, Form, Func, Generics, Home, Impl, Reader, Shape, Type};
+use super::{
+    last_name, macros, tree, Decl, Form, Func, Generics, Home, Impl, Reader, Shape, Type, BLOCK,
+};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -235,7 +237,28 @@ impl Rust {
                 return found;
             }
         }
-        Found::Nothing
+        // What a block does not have is meant from around it.
+        match own.parent.filter(|_| self.is_block(module)) {
+            Some(around) => self.look(around, name, space, last, seen),
+            None => Found::Nothing,
+        }
+    }
+
+    fn is_block(&self, module: u32) -> bool {
+        self.modules
+            .get(module as usize)
+            .is_some_and(|m| &*self.files[m.file as usize].modules[m.local as usize].name == BLOCK)
+    }
+
+    /// The module that is written as one: the nearest around a block.
+    fn real_module(&self, mut module: u32) -> u32 {
+        while self.is_block(module) {
+            match self.modules[module as usize].parent {
+                Some(around) => module = around,
+                None => break,
+            }
+        }
+        module
     }
 
     pub(super) fn variant(&self, id: Id, name: &str) -> Found {
@@ -263,8 +286,8 @@ impl Rust {
         let mut at = 1;
         let mut found = match &**first {
             "crate" => Found::Module(scope.map_or(0, |m| m.root)),
-            "self" => Found::Module(module),
-            "super" => above(module),
+            "self" => Found::Module(self.real_module(module)),
+            "super" => above(self.real_module(module)),
             "" => {
                 at = 2;
                 path.get(1).map_or(Found::Nothing, named)
@@ -414,12 +437,16 @@ impl Rust {
                 let Shape::Alias(real) = &ty.shape else {
                     return Ty::Own(id, args);
                 };
-                let inner = Around {
+                let mut args = args;
+                let mut inner = Around {
                     module: self.home_module(id),
-                    names: bind(&ty.generics, &args),
-                    this: None,
-                    of: None,
+                    ..Around::default()
                 };
+                for left in ty.defaults.iter().skip(args.len()) {
+                    inner.names = bind(&ty.generics, &args);
+                    args.push(self.resolve(left, &inner, depth + 1));
+                }
+                inner.names = bind(&ty.generics, &args);
                 self.resolve(real, &inner, depth + 1)
             }
             Found::Outside(_, name) => match &*name {

@@ -460,7 +460,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Package {
     funcs: HashMap<Arc<str>, Vec<Id>>,
     types: HashMap<Arc<str>, Id>,
@@ -921,6 +921,27 @@ impl Index for Go {
                 names.insert(name, own.map_or(Import::Outside, Import::Own));
             }
             go.imports.push(names);
+        }
+        // `import . "x"`, as tests from outside write it: the names of `x` stand without it.
+        for file in 0..files.len() {
+            let own = go.package_of[file];
+            let Some(Import::Own(from)) = go.imports[file].get(".").copied() else {
+                continue;
+            };
+            if from == own {
+                continue;
+            }
+            let other = go.packages[from].clone();
+            let package = &mut go.packages[own];
+            for (name, ids) in other.funcs {
+                package.funcs.entry(name).or_insert(ids);
+            }
+            for (name, id) in other.types {
+                package.types.entry(name).or_insert(id);
+            }
+            for (name, place) in other.vars {
+                package.vars.entry(name).or_insert(place);
+            }
         }
         for (file, decl) in files.iter().enumerate() {
             for func in &decl.funcs {

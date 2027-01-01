@@ -208,7 +208,8 @@ impl Program {
                         let alias = |v| !matches!(f.exprs[v as usize].kind, Expr::Call(..));
                         whole && hits.len() == 1 && var.ty.is_none() && var.value.is_some_and(alias)
                     } else {
-                        var.from == From::Value && var.constant
+                        // `var express = require(".")` and no other value: as good as a constant.
+                        var.from == From::Value && (var.constant || hits.len() == 1)
                     };
                     // `const { a } = b`, `const a = b.c`: what the member or name leads to.
                     if fixed && depth < 4 && !self.is_py(*file) {
@@ -331,6 +332,19 @@ impl Program {
             match self.hit_type(hit) {
                 Ty::Func(at, _) | Ty::Class(at, _) if fixed && self.stands_for(at, called) => {
                     self.add_target(at, found);
+                }
+                // `const debug = quiet ? () => {} : (...args) => log(args)`
+                Ty::Union(all)
+                    if fixed
+                        && all.iter().all(
+                            |t| matches!(t, Ty::Func(at, _) if self.stands_for(*at, called)),
+                        ) =>
+                {
+                    for one in all.iter() {
+                        if let Ty::Func(at, _) = one {
+                            self.add_target(*at, found);
+                        }
+                    }
                 }
                 Ty::Outside => found.outside = true,
                 _ => found.value = true,

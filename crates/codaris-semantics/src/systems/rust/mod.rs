@@ -64,6 +64,8 @@ struct Type {
     name: Arc<str>,
     module: u32,
     generics: Generics,
+    /// What stands for type parameters that are left out.
+    defaults: Vec<Written>,
     shape: Shape,
 }
 
@@ -139,6 +141,17 @@ struct Import {
     /// `None`: everything in there.
     name: Option<Arc<str>>,
 }
+
+/// The name of a module that is a block with types of its own. No path can say it.
+const BLOCK: &str = "{}";
+
+const TYPE_ITEMS: &[&str] = &[
+    "struct_item",
+    "union_item",
+    "enum_item",
+    "trait_item",
+    "type_item",
+];
 
 #[derive(Clone, Debug, PartialEq)]
 struct Module {
@@ -299,6 +312,14 @@ fn generics(node: Node, source: &str) -> Generics {
         }
     }
     out
+}
+
+/// `type Result<T, E = Error>`: what stands for a type parameter that nobody gives.
+fn defaults(node: Node, source: &str) -> Vec<Written> {
+    let all = field(node, "type_parameters").map(kids).unwrap_or_default();
+    let all = all.into_iter().filter(|n| n.kind() == "type_parameter");
+    all.map(|n| field(n, "default_type").map_or(Written::Unknown, |t| written(t, source)))
+        .collect()
 }
 
 fn fields(body: Option<Node>, source: &str) -> Fields {
@@ -471,7 +492,7 @@ impl<'a> Reader<'a> {
             result: result.map_or(Written::Tuple(Vec::new()), |r| written(r, self.source)),
         });
         if let Some(body) = field(node, "body") {
-            self.items(body, true);
+            self.inner_items(body);
         }
     }
 
@@ -521,6 +542,26 @@ impl<'a> Reader<'a> {
         self.depth -= 1;
     }
 
+    /// Items inside a function. `Foo` of one test function is not the `Foo` of the next, so a block with types is a module of its own.
+    fn inner_items(&mut self, node: Node) {
+        let own =
+            node.kind() == "block" && kids(node).iter().any(|n| TYPE_ITEMS.contains(&n.kind()));
+        if !own {
+            return self.items(node, true);
+        }
+        let outer = self.module;
+        self.decl.modules.push(Module {
+            parent: Some(outer),
+            name: arc(BLOCK),
+            imports: Vec::new(),
+            files: Vec::new(),
+        });
+        self.module = self.decl.modules.len() as u32 - 1;
+        self.modules.insert(node.start_byte(), self.module);
+        self.items(node, true);
+        self.module = outer;
+    }
+
     fn item(&mut self, node: Node, inner: bool, path: Option<Arc<str>>) {
         let name = field(node, "name").map(|n| self.text(n));
         match node.kind() {
@@ -561,7 +602,7 @@ impl<'a> Reader<'a> {
                 self.items(body, false);
                 self.module = outer;
             }
-            "struct_item" | "union_item" | "enum_item" | "trait_item" | "type_item" => {
+            kind if TYPE_ITEMS.contains(&kind) => {
                 if let Some(name) = name {
                     self.type_item(node, name);
                 }
@@ -589,7 +630,7 @@ impl<'a> Reader<'a> {
                     self.decl.consts.push((self.module, arc(name), ty));
                 }
                 if let Some(value) = field(node, "value") {
-                    self.items(value, true);
+                    self.inner_items(value);
                 }
             }
             "macro_definition" => {
@@ -616,7 +657,7 @@ impl<'a> Reader<'a> {
             }
             "macro_invocation" | "line_comment" | "block_comment" => {}
             // Items can stand in any block of a function.
-            _ if inner && node.named_child_count() > 0 => self.items(node, true),
+            _ if inner && node.named_child_count() > 0 => self.inner_items(node),
             _ => {}
         }
     }
@@ -651,6 +692,7 @@ impl<'a> Reader<'a> {
             name: arc(name),
             module: self.module,
             generics: generics(node, self.source),
+            defaults: defaults(node, self.source),
             shape,
         });
         if kind == "trait" {

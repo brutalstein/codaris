@@ -486,6 +486,8 @@ fn lines_for(host: Host, path: &str, source: &str) -> Lines {
         {
             let mut out = Host::c_lines(source, &|name| host.c(name));
             out.extend(host.c_unlikely(source));
+            out.sort_unstable();
+            out.dedup();
             out
         }
         _ => Lines::new(),
@@ -537,5 +539,15 @@ mod tests {
         let source = "#if defined(_WIN32) && !defined(__CYGWIN__)\nint a;\n#elif VERSION > 3\nint b;\n#else\nint c;\n#endif\n";
         assert_eq!(lines_for(LINUX, "a.c", source), [(1, 3)]);
         assert_eq!(lines_for(WINDOWS, "a.c", source), [(3, 5), (5, 7)]);
+    }
+
+    #[test]
+    fn c_folders_and_names_that_nothing_sets_are_for_others() {
+        let away = |path: &str, source: &str| lines_for(LINUX, path, source);
+        assert_eq!(away("src/win/fs.c", "int a;\n"), [(1, u32::MAX)]);
+        assert_eq!(away("src/unix/fs.c", "int a;\n"), []);
+        assert_eq!(away("util/env_windows.cc", "int a;\n"), [(1, u32::MAX)]);
+        let source = "#define FAST\n#ifdef FAST\nint a;\n#endif\n#ifdef SLOW\nint b;\n#endif\n";
+        assert_eq!(away("a.c", source), [(5, 7)]);
     }
 }

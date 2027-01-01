@@ -288,6 +288,10 @@ impl<'a> Walk<'a> {
     }
 
     fn block(&mut self, node: Node, wanted: &Ty) -> Ty {
+        let outer = self.around.module;
+        if let Some(own) = self.modules.get(&node.start_byte()) {
+            self.around.module = self.rust.module(self.file, *own);
+        }
         self.scopes.push(HashMap::new());
         let all = kids(node);
         // Functions written in a block are known in all of it.
@@ -322,6 +326,7 @@ impl<'a> Walk<'a> {
             };
         }
         self.scopes.pop();
+        self.around.module = outer;
         last
     }
 

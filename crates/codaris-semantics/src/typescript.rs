@@ -1955,6 +1955,12 @@ impl<'a> Lower<'a> {
                 };
                 if &*self.names.text(name) == "prototype" || prototype {
                     self.prototype_of(object, value);
+                } else if let Expr::Def(def) = self.file.exprs[value as usize].kind {
+                    let own = &self.file.defs[def as usize];
+                    let free = own.this == This::None && !own.is_arrow;
+                    if self.file.is_js && free && own.kind == DefKind::Function {
+                        self.d(def).this = This::Holder(object);
+                    }
                 }
                 let text = (
                     self.names.text(name),

@@ -226,7 +226,7 @@ fn no_value(argument: &[Token], text: &[u8]) -> bool {
         return true;
     }
     // `WARNING_OFF(c++98-compat)`
-    let sign = |at: usize| argument.get(at).map(|t| word(t)) == Some(b"+");
+    let sign = |at: usize| argument.get(at).map(word) == Some(b"+");
     if sign(1) && sign(2) && argument.get(3).is_some_and(|t| word(t)[0].is_ascii_digit()) {
         return true;
     }
