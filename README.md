@@ -102,11 +102,20 @@ Codaris is ahead of [Semble](https://github.com/MinishLab/semble) on every measu
 **Who calls whom.** 36 open projects, three per language, named in advance and never looked at before: about 103,000 links from a function to one that it calls. The
 language's own compiler or analyser says what is right, for Ruby its running tests. F1, the mean over projects:
 
-| | Go | Python | PHP | Java | C# | TS | C++ | JS | Rust | C | Kotlin | Ruby |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Codaris** | **100.0** | **99.5** | **99.5** | 98.9 | **97.7** | **96.7** | **95.6** | **95.4** | 93.5 | 93.0 | **90.4** | **80.3** |
-| Repowise | 87.1 | 98.2 | 98.7 | **99.9** | 93.1 | 68.8 | 82.5 | 64.1 | **94.6** | 97.7 | 86.5 | 42.0 |
-| codegraph | 99.3 | 91.9 | 84.3 | 90.9 | 63.5 | 89.6 | 85.3 | 75.9 | 86.8 | **98.4** | 80.7 | 71.7 |
+| | Codaris | Repowise | codegraph |
+|---|---:|---:|---:|
+| Go | **100.0** | 87.1 | 99.3 |
+| Python | **99.5** | 98.2 | 91.9 |
+| PHP | **99.5** | 98.7 | 84.3 |
+| Java | 98.9 | **99.9** | 90.9 |
+| C# | **97.7** | 93.1 | 63.5 |
+| TypeScript | **96.7** | 68.8 | 89.6 |
+| C++ | **95.6** | 82.5 | 85.3 |
+| JavaScript | **95.4** | 64.1 | 75.9 |
+| Rust | 93.5 | **94.6** | 86.8 |
+| C | 93.0 | 97.7 | **98.4** |
+| Kotlin | **90.4** | 86.5 | 80.7 |
+| Ruby | **80.3** | 42.0 | 71.7 |
 
 Codaris is ahead in nine of twelve languages, and **behind in C, Rust and Java**. In the 220 projects that it was improved on since, it is behind in Java only;
 that shows less, so those scores [stand apart](docs/BENCHMARKS.md#who-calls-whom).
