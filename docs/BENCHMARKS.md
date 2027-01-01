@@ -1,7 +1,8 @@
 # Benchmarks
 
 What Codaris 0.5.0 was measured on, against whom, and where it is ahead, level or behind. The question, the measures and the rule for a claim were
-[written down before](engineering/MEASURING_BAR_20261230.md) the numbers. *Ahead* means that the 95% interval of the difference lies above zero.
+[written down before](engineering/MEASURING_BAR_20261230.md) the numbers. *Ahead* means that the 95% interval of the difference lies above zero. For calls it
+only means the higher mean: three projects to a language are too few for an interval.
 
 Everything ran on one Linux machine (4 cores, 15 GB) from 2026-12-30 to 2027-01-01. Raw results: [real issues](../validation/results/20261231-real-issues/NOTE.md),
 [calls](../validation/results/20270101-calls/RESULTS.md), [speed](../validation/results/20261231-rivals/NOTE.md). Results of earlier versions are [kept as they were](benchmarks-before-0.5.md).
