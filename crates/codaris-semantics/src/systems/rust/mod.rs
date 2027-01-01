@@ -401,6 +401,22 @@ impl<'a> Reader<'a> {
         self.infos.len() as u32 - 1
     }
 
+    /// `#[cfg(loom)]`: a switch that somebody has to set by hand.
+    fn is_off(&self, node: Node) -> bool {
+        let mut before = node.prev_named_sibling();
+        while let Some(one) = before.filter(|n| n.kind() == "attribute_item") {
+            let name = self.text(one).strip_prefix("#[cfg(");
+            let name = name.and_then(|n| n.strip_suffix(")]")).map(str::trim);
+            let usual = ["test", "unix", "windows", "debug_assertions"];
+            let word = |n: &&str| n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+            if name.filter(word).is_some_and(|n| !usual.contains(&n)) {
+                return true;
+            }
+            before = one.prev_named_sibling();
+        }
+        false
+    }
+
     fn uses(&mut self, node: Node, before: &[Arc<str>]) {
         let path = |node: Node| -> Vec<Arc<str>> {
             let mut all = before.to_vec();
@@ -574,7 +590,7 @@ impl<'a> Reader<'a> {
         match node.kind() {
             "function_item" => self.func(node, Home::Module, None, inner),
             "use_declaration" => {
-                if let Some(argument) = field(node, "argument") {
+                if let Some(argument) = field(node, "argument").filter(|_| !self.is_off(node)) {
                     self.uses(argument, &[]);
                 }
             }

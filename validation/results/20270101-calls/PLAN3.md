@@ -25,3 +25,5 @@ branch on the day of cloning.
 | Python | jpadilla/pyjwt, pallets/itsdangerous, encode/httpcore |
 
 Rivals: Repowise 0.66.0 and codegraph 1.6.7 with their default settings. Rules: [referees/README.md](../../harness/referees/README.md#codaris-beside-other-tools).
+
+`lucia-auth/oslo` could not be cloned any more on the day; `unjs/unstorage` took its place before anything was indexed or scored.

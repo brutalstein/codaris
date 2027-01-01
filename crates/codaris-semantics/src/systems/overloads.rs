@@ -587,3 +587,45 @@ fn e() { app::Item::new(); }
     ];
     told_apart(&all, "new", &[("src/lib.rs:3", &["tests/all.rs:5"])]);
 }
+
+#[test]
+fn rust_a_child_module_does_not_hide_a_function_of_its_name() {
+    let parser = "use crate::write::*;
+#[cfg(loom)]
+use crate::other::save;
+#[cfg(not(loom))]
+use crate::write::save;
+fn test() { put(); save(); }
+mod put { use super::*; }
+";
+    let all = [
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        ("src/lib.rs", "mod write;\nmod other;\nmod parser;\n"),
+        ("src/write.rs", "pub fn put() {}\npub fn save() {}\n"),
+        ("src/other.rs", "pub fn save() {}\n"),
+        ("src/parser.rs", parser),
+    ];
+    told_apart(&all, "put", &[("src/write.rs:1", &["src/parser.rs:6"])]);
+    let saves = [
+        ("src/other.rs:1", &[][..]),
+        ("src/write.rs:2", &["src/parser.rs:6"]),
+    ];
+    told_apart(&all, "save", &saves);
+}
+
+#[test]
+fn c_a_header_that_the_build_makes_hides_no_function() {
+    let test = "#include \"kit.h\"\nint main(void) { return kit_open(); }\n";
+    let all = [
+        (
+            "kit_open.c",
+            "#include \"kit_open.h\"\nint kit_open(void) { return 1; }\n",
+        ),
+        ("kit_open.h", "int kit_open(void);\n"),
+        ("tests/one.c", test),
+    ];
+    told_apart(&all, "kit_open", &[("kit_open.c:2", &["tests/one.c:2"])]);
+    let other = "#include <kit.h>\nint main(void) { return kit_open(); }\n";
+    let all = [all[0], all[1], ("tests/one.c", other)];
+    told_apart(&all, "kit_open", &[("kit_open.c:2", &["?tests/one.c:2"])]);
+}

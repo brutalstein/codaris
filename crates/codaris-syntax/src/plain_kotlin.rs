@@ -458,8 +458,8 @@ impl Pass<'_> {
                     line += bytes[from..at].iter().filter(|b| **b == b'\n').count();
                     self.blank(from, at);
                 }
-                // `prices[id, ]`
-                b',' if bytes.get(skip_blank(bytes, at + 1)) == Some(&b']') => {
+                // `prices[id, ]`, `<Key, Value, >`
+                b',' if matches!(bytes.get(skip_blank(bytes, at + 1)), Some(b']' | b'>')) => {
                     self.blank(at, at + 1);
                     at += 1;
                 }
@@ -513,6 +513,7 @@ mod tests {
             "context(_: Session)\nfun f() {}",
             "                   \nfun f() {}",
         );
+        becomes("fun <A,\n B,\n> f() {}", "fun <A,\n B \n> f() {}");
         becomes("val a = suspend { 1 }", "val a =         { 1 }");
         becomes("  is Order if (o.open) -> 1", "  is Order             -> 1");
         becomes("val a = $$\"cost $$price\"", "val a =   \"cost $$price\"");

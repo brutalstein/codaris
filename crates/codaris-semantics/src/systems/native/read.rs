@@ -83,6 +83,8 @@ pub(super) struct Alias {
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Decl {
     pub(super) includes: Vec<Arc<str>>,
+    /// Those of them that stand in quotes, and so are not a library's.
+    pub(super) own_includes: Vec<Arc<str>>,
     pub(super) types: Vec<Type>,
     pub(super) funcs: Vec<Func>,
     pub(super) aliases: Vec<Alias>,
@@ -626,6 +628,9 @@ impl<'a> Reader<'a> {
             "preproc_include" => {
                 if let Some(path) = field(node, "path") {
                     let path = text(path, self.source);
+                    if path.starts_with('"') {
+                        self.decl.own_includes.push(arc(path.trim_matches('"')));
+                    }
                     let path = path.trim_matches(|c| matches!(c, '"' | '<' | '>'));
                     self.decl.includes.push(arc(path));
                 }

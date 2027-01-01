@@ -142,6 +142,8 @@ pub(super) struct Native {
     ways: HashMap<Arc<str>, Option<Way>>,
     paths: Vec<String>,
     edges: Vec<Vec<u32>>,
+    /// Includes a header in quotes that is not there: the build makes it.
+    short: Vec<bool>,
     /// Files that a file takes in, itself among them; worked out when first asked for.
     reach: Vec<OnceLock<Arc<HashSet<u32>>>>,
     types: HashMap<Id, u32>,
@@ -637,6 +639,17 @@ impl Native {
         let most = open.iter().map(|r| self.near(from, r.0)).max();
         // One of a far corner of the project is less likely meant than a library's.
         let least = usize::from(self.paths[from as usize].contains('/'));
+        // Unless a header is missing that could say so, and the program has one function of that name.
+        let missing = || {
+            self.reach(from)
+                .iter()
+                .any(|f| self.short.get(*f as usize) == Some(&true))
+        };
+        let least = if open.len() == 1 && least > 0 && missing() {
+            0
+        } else {
+            least
+        };
         open.retain(|r| Some(self.near(from, r.0)) == most && most >= Some(least));
         let shapes = open.iter().filter_map(|r| self.func(*r));
         let one_file = open.iter().map(|r| r.0).collect::<HashSet<_>>().len() == 1;
@@ -1246,11 +1259,15 @@ impl Native {
                 out.extend(all);
             }
             self.edges[at] = out;
+            let found = |own: &Arc<str>| {
+                let name = own.rsplit('/').next().unwrap_or(own);
+                by_name.contains_key(name)
+            };
+            self.short.push(!decl.own_includes.iter().all(found));
         }
     }
 }
 
-/// Puts types in the place of type parameters.
 /// Is a type known through and through?
 fn settled(ty: &Ty) -> bool {
     match ty {
@@ -1259,6 +1276,7 @@ fn settled(ty: &Ty) -> bool {
     }
 }
 
+/// Puts types in the place of type parameters.
 fn put(ty: &Ty, names: &Names, depth: u32) -> Ty {
     if depth > 16 {
         return Ty::Unknown;

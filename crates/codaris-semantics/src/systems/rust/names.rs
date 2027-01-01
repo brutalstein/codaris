@@ -215,9 +215,6 @@ impl Rust {
                 found => return found,
             }
         }
-        if let Some(child) = child.filter(|_| value) {
-            return child;
-        }
         if !matches!(outside, Found::Nothing) {
             return outside;
         }
@@ -246,6 +243,9 @@ impl Rust {
             if !matches!(found, Found::Nothing | Found::Outside(..)) {
                 return found;
             }
+        }
+        if let Some(child) = child.filter(|_| value) {
+            return child;
         }
         // What a block does not have is meant from around it.
         match own.parent.filter(|_| self.is_block(module)) {

@@ -50,8 +50,12 @@ Every idea that was tried on ranking and binding since 2026-12-30, one at a time
 | 41 | Rust: a glob import is not asked for the name its own path starts with | both rivals had it right | F1, rust-url | 96.4 | 98.4 | none | yes |
 | 42 | Rust: `From<&[u8]>` beside `From<Vec<u8>>` by how the argument is written; `Trait::method(&value)` leads to the method of the value | own | F1, rust-csv / log | 98.7 / 92.5 | 99.9 / 94.7 | none | yes |
 | 43 | Rust: a method that the library itself gives a type comes before that of a trait of the project | the language's rules | F1, http / rust-url | 95.3 / 98.4 | 96.4 / 98.7 | none | yes |
+| 44 | C: a function that only one file of the program defines is meant where a header in quotes is not there, because the build makes it | json-c, third fresh set | F1, json-c; 18 others of C and C++ | 79.2; – | 96.5; the same | none | yes |
+| 45 | Kotlin: a comma behind the last type parameter, `<A, B,>`, is taken out before parsing | MockK, third fresh set | F1, MockK | 80.4 | 92.8 | none | yes |
+| 46 | Rust: what a glob import brings comes before a child module of that name, as a value | bitflags, third fresh set | F1, bitflags | 91.7 | 95.0 | none | yes |
+| 47 | Rust: an import under a `#[cfg(name)]` that is no usual switch is left out | semver, third fresh set | F1, semver | 92.6 | 99.7 | none | yes |
 
-The idea of 35 to 43 is the same: look at each call that another tool had right and Codaris had not, find the rule of the language behind
+The idea of 35 to 47 is the same: look at each call that another tool had right and Codaris had not, find the rule of the language behind
 it, and write that rule. The projects named were fresh before and are tuning projects since.
 
 Read and not tried: spreading a score along the call graph to find the file of a report. An
